@@ -91,8 +91,14 @@ flowchart LR
 
 The page is one card on the ground of the window. All blocks of a page share one
 left and one right edge (`PageFrame`), and text keeps a width in which it can be
-read. Below 860px the rail becomes a drawer, and below 720px controls grow to a
-size that a finger can hit.
+read.
+
+**Below 860px the page is that of a phone.** It has no rail and no card: it is white, black in the
+dark, goes up to the edges of the window, and scrolls beneath what steers it. That floats over the
+page as pieces of [glass](console-redesign/tokens-and-primitives.md#glass): round buttons at the top,
+the field to write in, and [the bar at the foot](console-redesign/shell.md#the-bar-at-the-foot-of-a-phone).
+A finger presses 44px, one edge of 16px holds for all that is on the page and over it, and what is
+one line high is a capsule.
 
 ## What every screen promises
 
@@ -124,11 +130,14 @@ size that a finger can hit.
 
 ## Decisions
 
-- **Nothing is glass.** What shows through a bar is a blot of the color of what lies
-  beneath, which changes with every line and is another one in the next bar. Text over
-  it has no fixed contrast, and a blur costs time on every step of the scrolling. With the
-  ground of the page, the top bar, the tabs below it and the page are one surface. That the
-  page goes on is said by the letters, which fade at the edge of the bar and are not cut.
+- **Only a phone has glass, and only what floats over its page.** A window on a computer has room
+  for bars beside the page, and there a bar that lets the page through is a blot that changes with
+  every line. A phone has no such room: a solid bar takes a tenth of the page away at each end, and
+  the system around the page, the browser as well as every other app, floats over what it shows.
+  Three ways were compared there. Solid bars look like a page of the computer made narrow. Clear
+  glass has no fixed contrast. Glass so thick that words on it have 4.5 to 1 over anything, also over
+  the ink of a button, keeps the promise of every screen and still says that the page goes on. The
+  cost of the blur is that of a few small pieces and not of a whole bar.
 - **No logo on a working screen.** The person knows which program is open; the
   first line of the navigation is for what changes, the workspace. The mark is in
   the browser tab and under Settings › This computer.

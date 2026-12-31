@@ -122,8 +122,8 @@ a drawing have the way back there.
 ## The bar at the foot of a phone
 
 Below 860 px `BottomBar.vue` floats over the end of the page: Inbox, Projects, Board, Schedule
-(`PHONE_PAGES` in `nav.ts`) and **More**. Projects is a page with the list of the rail (`projects/ProjectsPage.vue`), with **+** at
-the foot and the closed ones below; it is marked on the page of a project and on the plan too. More is marked while a page is open that is behind
+(`PHONE_PAGES` in `nav.ts`) and **More**. Projects is a page with the list of the rail (`projects/ProjectsPage.vue`), with the
+closed ones below; it is marked on the plan too, and shows its list also when there is one project only. More is marked while a page is open that is behind
 it only. The numbers and dots are those of the rail. The top bar has no menu button then, so the navigation is
 there once.
 
@@ -137,15 +137,23 @@ Docs, which the rail has in a menu. While the page shows one thing and the bar i
 button at the top opens it, and it has the pages of the bar as well. It closes with a change of
 the page or the workspace. "Open folder" of the search opens it with the menu of workspaces.
 
+**What a person does most on a page is beside it**: a round button in ink with a **+**, as high as the bar
+(`FootButton.vue`), for a new task, project or event. It comes and goes with the page, and the bar gives it the room.
+
+**A project has its parts there.** Chat, Work, Plan and Notes take the place of the pages while a project is
+open (`usePartsAtFoot` in `ui/bar.ts`), Work with the number that waits, and **+** beside them makes what the open
+part has. The arrow at the top leads back to the list of projects, and with it to the pages. So the thumb that
+goes from page to page also goes from part to part, and the top of the window has one bar.
+
 **It steps aside for one thing.** A page that shows a single thing calls
 `useOneThing(() => …)` (`ui/bar.ts`) with the way back from it, `{ label, to }`, or with `true`
 when it is in no list. The bar at the foot is gone then, and `PageBar` has the way back as an
-arrow at the left. An open chat, spec, file, note, commit, review, agent and workflow do so. A
+chevron in a round button at the left, without words. An open chat, spec, file, note, commit, review, agent and workflow do so. A
 drawing and an open terminal are in no list: the menu button stands at the top there.
 
 **A wide window has it too where the list is not beside the thing.** A task at full width, an open note, commit,
-review, agent and workflow stand in the place of their list and say so with `over`: the bar has the
-way back at every width then, with its words, "‹ Shipping", in place of the name of the page. A
+review, agent and workflow stand in the place of their list and say so with `over`: the bar of a wide window has the
+way back then, with its words, "‹ Shipping", in place of the name of the page. A
 spec and a file have their list beside them and need none. With `afterName` the bar keeps the name
 and has the way back after it, because what it names is still there: the list of the settings beside
 a workflow, the tabs of the Library over a note. The code is in `ui/WayBackLink.vue`.
@@ -159,7 +167,7 @@ the padding of what scrolls. `inspect.mjs` fails on a page whose end stays under
 
 **What a person writes stands at the foot, within reach of the thumb.** `ui/FootPlace.vue` is
 the place for it: the frame, every dialog and the window of the chat have one after what
-scrolls, directly above the bar of the pages, or on the keyboard while that is up. A page puts
+scrolls, directly above the bar at the foot, or on the keyboard while that is up. A page puts
 something there by `<AtFoot>` and positions nothing itself. In a wider window `AtFoot` leaves
 its content where the page has it.
 
@@ -167,7 +175,7 @@ its content where the page has it.
 |---|---|---|
 | `field` | what a person writes in: a note, a message, a comment | while another field was asked for later; `leave` gives it a way out |
 | `step` | the main step of what is open, such as "Merge", above the field | while somebody writes |
-| `button` | the first step of a list (`FootButton.vue`), a round button over its end | while one thing is open, and with the keyboard |
+| `button` | what is done with a selection, such as "Comment" | with the keyboard |
 
 The place sets `--foot-room` to its own height, so what is behind it ends above it. At rest a
 field is one line: **+**, its placeholder and the microphone
@@ -177,10 +185,10 @@ no place for its field, because it lies at the foot itself ([a new
 task](agents-move-the-work.md#a-new-task)). `inspect.mjs` fails on a field for something new in the upper half.
 
 **A search or a filter is no field in a tight bar** but an icon that opens one over the bar
-(`BarSearch.vue`). Where the bar has room it is a word among the other tools, without a frame, and
+(`BarSearch.vue`, and `SideFilter.vue` for a project), with a cross beside it that closes it. Where the bar has room it is a word among the other tools, without a frame, and
 gets a ground and its width while somebody searches (`SearchField.vue`).
 
-**What a finger presses is 40px high.** `--touch` is 40px below 860 px and 0 above. A row takes
+**What a finger presses is 44px high.** `--touch` is 44px below 860 px and 0 above. A row takes
 `min-height: max(28px, var(--touch))`; what must stay small to look at has the class `.reach`,
 which makes the room around it part of it. Small buttons, tabs and segments have that without the
 class ([Shape](tokens-and-primitives.md#shape)).
@@ -194,11 +202,16 @@ what scrolls. From left to right:
 
 | Place | What is there |
 |---|---|
-| Way back | An arrow: that of the one thing on a phone, or the one to the view before where the rail does not have it |
+| Way back | That of the one thing on a phone, or the one to the view before where the rail does not have it |
 | Name | The page, as `nav.ts` calls it, or the tabs of the Library. Not the workspace, which the rail names. The page of a project names itself. |
 | `beside` | What is open in the page: a drawing, the files, the tabs, the project |
 | `tools` | What can be done with the page or with what is open |
 | After a hairline, in a wide bar | The chat window and the terminal, the same on every page |
+
+On a phone the bar has no ground, and its parts are pieces of [glass](tokens-and-primitives.md#glass) over
+the page. A page of the bar at the foot has its name there in large letters, at the left. A project has
+its mark and its name in the middle, and a press opens the list of projects. The name of a thing that has a heading of its own, such as a task,
+comes into the middle once the heading has scrolled away.
 
 A page puts its parts there with `<InBar place="…">`, a `Teleport` that needs no
 registration: the part belongs to the page, and goes with it. Where there is no bar,

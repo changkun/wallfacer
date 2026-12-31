@@ -73,7 +73,8 @@ Everything that is written belongs to one project: a task, a chat, a note, a fil
 repository, so the project names the specs that belong to it, each with those below it.
 
 **A workspace begins with one project, and shows none.** There is a choice of project only when there
-are two. So who does not need them never meets the word.
+are two. So who does not need them never meets the word. On a phone, the page Projects has its one row, because the
+project itself has its parts where the other pages were.
 
 Work can be moved to another project. A closed project keeps everything and leaves the lists.
 

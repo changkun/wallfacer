@@ -49,7 +49,8 @@ not fit scrolls inside it.
   The chosen row lies on `--bg-active`. The ground of a row reaches a little beyond the
   edge that the field, the types and the headings share. On a phone the panel is the
   window: the rows, then the types once something is typed, then the field, which ends
-  above the keyboard.
+  above the keyboard. The field and the cross beside it are two round pieces, and the rows
+  fade out before them.
   How it finds things is part of the [shell](shell.md).
 - **Menus and lists** (`AppMenu.vue` for commands, `AppSelect.vue` for a value):
   `ui/place.ts` puts them beside their button and keeps them inside the window.
@@ -84,7 +85,8 @@ up. `--sheet-side` is the distance of all of them from the edge. [A new
 task](agents-move-the-work.md#a-new-task) says what is where.
 
 On a phone a small dialog, and a wide one with `sheet`, lies at the foot of the window and is as high
-as its content, with the page in sight above. The others take the whole window.
+as its content, with the page in sight above. It is 8px inside the window, with round corners (`--r-sheet`). The
+others take the whole window. Neither is glass, because what is written there is read and changed.
 
 The title, the buttons beside it and the cross are centered on one line, `--head-line`, whatever their
 height.
@@ -227,7 +229,7 @@ when a folder that holds it has changed, and its version tells whether it is new
   against a server that checks versions. `files/compare.test.ts` covers the
   differences between two texts, `files/lineHistory.test.ts` who changed the line of the
   cursor, `files/editorTheme.test.ts` the colors of the editor.
-- `tests/designSystem.test.ts`: no blur anywhere, the bars that a page scrolls
+- `tests/designSystem.test.ts`: no blur but that of the [glass](tokens-and-primitives.md#glass) of a phone, the bars that a page scrolls
   beneath, and colors only from the tokens.
 - The browser checks (`frontend/scripts/ui-shots/`) open `search`,
   `search-type`, `search-typed`, `search-nothing`, `search-actions`, `shortcuts`,
@@ -241,8 +243,8 @@ when a folder that holds it has changed, and its version tells whether it is new
   and a key is none.
 - **A question without a title has no head.** The message is then the first thing
   in the card.
-- **The ground behind a dialog is a tint and has no blur**, for the reasons in the
-  [console redesign](../console-redesign.md).
+- **The ground behind a dialog is a tint and has no blur**, on a phone too: what lies below stays the
+  page that the person was on.
 - **The editor has a theme of its own** (`files/editorTheme.ts`), made of the
   tokens, so that code follows the palette and light or dark like everything else.
 - **Who changed a line is no link.** The page of the commit exists, but a press behind the end of

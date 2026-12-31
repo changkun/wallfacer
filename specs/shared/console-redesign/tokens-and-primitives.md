@@ -159,9 +159,16 @@ sentence that is typed exactly as it stands.
 
 | | Values |
 |---|---|
-| Radius | `--r-xs` 4px inside a control and for the marks of a state, `--r-sm` 6px for controls and rows, `--r-md` 8px for a button on a phone, `--r-lg` 10px for cards and menus, `--r-xl` 12px for the page and its columns, `--r-float` 16px for the field to write in and for what floats and has one in it: dialogs and the chat |
-| Height | `--h-control` 28px for fields, lists to choose from and tabs, 40px at 860px and below; `--h-button` 28px for buttons, 36px there; `--h-control-sm` 24px for small buttons and lists, 30px there, where tabs and `.seg` have it too; rows of the rail 28px, and 40px in the drawer; `--touch`, the least height of what is pressed, 40px at 860px and below |
+| Radius | `--r-xs` 4px inside a control and for the marks of a state, `--r-sm` 6px for controls and rows, `--r-md` 8px for what is as high as a line, `--r-lg` 10px for cards and menus, `--r-xl` 12px for the page and its columns, `--r-float` 16px for the field to write in and for what floats and has one in it: dialogs and the chat |
+| Height | `--h-control` 28px for fields, lists to choose from and tabs, 44px on a phone; `--h-button` 28px for buttons, 38px there; `--h-control-sm` 24px for small buttons and lists, 34px there, where `.seg` has it too; rows of the rail 28px; `--touch`, the least height of what is pressed, 44px on a phone |
 | Shadow | `--sh-pop` for what floats over the page. A field has a faint one, so that it is seen where to write: `--sh-write` the box for a longer text, `--sh-field` a field of one line. A card has a hairline and no shadow |
+
+**On a phone what is round is rounder**, because the window itself is: `--r-xs` 6px, `--r-sm` 12px,
+`--r-md` a capsule, `--r-lg` 18px, `--r-xl` 22px, `--r-float` 28px. So a button and a field of one line
+are capsules there, a button with an icon alone is a circle, and what holds more than a line, such as
+code or a card, has `--r-lg`. A sheet has `--r-sheet`, 36px, and lies 8px inside the window, so that its
+corners run parallel to those of the device. `--phone-side`, 16px, is the one distance from the edge of
+the window for all that is on the page and over it.
 
 Everything that can be pressed or typed in has the same radius and the same height,
 so a button has the corners and the edges of the field beside it. What lies inside a surface takes the radius
@@ -178,9 +185,9 @@ fill, and where there is only a finger nothing has it: `scripts/hover.ts` puts e
 
 `styles/cover.css` has the class of a bar that a page scrolls beneath, `.cover`: the top bar,
 the head of a column of the board, the head of a chat, and the tabs over a spec and of an open
-task. With `.cover--foot` it is what a page ends at: the field of a chat and of an open task, and
-the pages at the foot of a phone. Its ground is that of what it lies on (`--cover`, else `--bg`), and nothing
-shows through.
+task. With `.cover--foot` it is what a page ends at: the field of a chat and of an open task.
+Its ground is that of what it lies on (`--cover`, else `--bg`), and nothing shows through. On a phone
+these bars have no ground: see [Glass](#glass).
 
 - **Letters run out into the bar.** With `.cover--head` the ground goes on for 10px below the bar and
   fades, at a foot for 20px above it. A web page and a drawing have a ground of their own (`.own-ground`), which
@@ -190,6 +197,33 @@ shows through.
   page of several panes, each of which leaves it.
 - **A foot is not in what scrolls.** The field of a chat and of an open task stands beside the
   pane of the messages, so it also stays where it is when a pane is drawn beyond its end.
+
+## Glass
+
+On a phone `styles/glass.css` draws what floats over the page. It is imported last and has all rules
+of the material; no component has one.
+
+| Is glass | Is not |
+|---|---|
+| The round buttons of the bar and the capsule that several of them share, the name of a project in it | The page and everything on it: cards, rows, fields, tabs, code |
+| The field to write in at the foot | The one main button, which is ink |
+| The bar at the foot | A sheet, a window and what lies in one |
+| A menu, a list to choose from, a panel, a notice | What lies on a piece of glass |
+
+- **It lets a color through and no letter**: a blur of 20px below `--glass`, 72 % white in light and 86 %
+  grey in the dark. What has many words, such as a menu, is thicker (`--glass-thick`). Grey words on it take
+  `--ink-2`, so that all have 4.5 to 1 over any ground.
+- **What scrolls beneath fades at the edge of the window.** A bar has no ground of its own. The page
+  runs out into its color there and is blurred a little, so that a line under a button is not taken
+  for one to read. Between two pieces the page is pressed.
+- **Buttons that belong together share a piece**, such as a filter and **…**. A choice, a list and a button with a
+  word have one each.
+- **Who asks for less has none.** With less transparency or more contrast in the settings of the device, and
+  in a browser that has no blur, the same pieces have the ground of a card. Safari does not tell a page of the wish for
+  less transparency, so the words have their contrast without it as well.
+
+A **choice of a few** (`.tabs`, `.seg`) is a track with the open one on a lighter piece. Where the track
+floats it is glass, and the open one a tint.
 
 ## A list at the side
 
@@ -262,12 +296,12 @@ own.
 | `.tabs`, `.tab` | tabs, drawn by `ui/PageTabs.vue`. Their words begin where the text below them does, so the ground of the first one reaches out to the left |
 | `.eyebrow`, `.link`, `.muted`, `.count` | text with a role |
 
-**What is seen is lower than what a finger presses.** On a phone a small button (`.sm`, `.quiet`), a
-button in the top bar, a tab and a segment are drawn 30px high, every other button 36px, and all are
-pressed 40px high: their `::after` reaches over the upper and the lower edge, as `.reach` does. Beside another control it ends
+**What is seen is lower than what a finger presses.** On a phone a small button (`.sm`, `.quiet`) and a segment
+are drawn 34px high, every other button 38px, and all are
+pressed 44px high: their `::after` reaches over the upper and the lower edge, as `.reach` does. Beside another control it ends
 in the middle of the room between the two (`--between`, which is the gap of the line). A box that cuts
-off what stands out of it, such as a line of tabs that scrolls, is itself `--touch` high. Only the one
-step at the foot of a phone is drawn as high as it is pressed.
+off what stands out of it, such as a line of tabs that scrolls, is itself `--touch` high. What floats
+over the page of a phone, and the one step at its foot, is drawn as high as it is pressed.
 
 **A button is wider than it is high.** There is more room beside its words than above them, in every
 size and on every device; a button that is only made higher for a finger becomes a block. A row of
@@ -276,7 +310,7 @@ measures this on every screen, and that the words are in the middle of the butto
 picture on the middle of the words beside it.
 
 A row in a card is 40px high for a pointer and at most 46px for a finger, with its line and a
-control of 40px in it. Nothing is added for the control.
+control of 44px in it. Nothing is added for the control.
 
 **A group has no frame.** Its rows are `--h-control` high with 4px between them, and no line divides
 them. The heading, the names and the fields begin on the left edge of the page and every value ends
@@ -286,6 +320,12 @@ an arrow, and only what a person writes in has a ground. The words of a button t
 the same edge as every other control. In a group of the settings (`ui/SettingsCard.vue`) `.row-field`
 is a word with a field beside it at any width, and `.row-stacks` puts what is beside its text below
 it where the group is narrow.
+
+**On a phone a group lies on one piece** (`--bg-group`, `--r-xl`), with a line between two rows that begins
+where their names do. Its heading and the sentence below it are on the edge of the names. A field in it is a
+capsule inside the row, a switch is as large as a finger, and there is no ground under a pointer. A
+row is as wide as the window there, and without the piece nothing would say which value belongs to
+which group.
 
 The page is one column in the middle (`ui/PageFrame.vue`): 720px for settings (`column`), 804px for
 text and lists (`reading`).
@@ -297,11 +337,12 @@ lists to choose from, switches.
 
 `tests/designSystem.test.ts` reads the files. It computes the contrasts of every
 palette, and refuses a color, a weight, a radius or a size of type that is
-written in a component and has a token, a state that changes the weight, a blur, a movement or a time for one outside `motion.css` and the tokens, a small button with a frame,
+written in a component and has a token, a state that changes the weight, a blur outside `glass.css` or for a wide window, a movement or a time for one outside `motion.css` and the tokens, a small button with a frame,
 a palette that sets a derived value, and the monospace font, the strong weight or
 a round shape where this page does not name it. `stores/prefs.test.ts` holds the list
 of palettes in step with the script in `index.html` that sets the palette before
-the first paint.
+the first paint. For glass it has the list of what may be made of it, and computes the contrast of
+its words over white, over black and over the ink of a button.
 
 ## Decisions
 
@@ -311,8 +352,9 @@ the first paint.
   was a third: beside a white button and a black one it read as a button that cannot be
   pressed, and on a phone as a block. Words are for what stands in every row and on every
   card, because a page of frames reads as a form to fill in.
-- Buttons are not capsules. Beside a field with small corners a capsule looks
-  like a part of another product, and rows of them are restless.
+- Buttons are capsules on a phone and nowhere else. On a computer a capsule stands beside fields and
+  cards with small corners, looks like a part of another product, and rows of them are restless. On a
+  phone the fields are capsules too, and what is around the page, the system and its keyboard, is as round.
 - Rank is a matter of grey and not of weight. A board shows some twenty names at
   once, and in bold they would all call at the same time.
 - A fill marks what is open. A white sheet with a shadow, a line below a tab and a

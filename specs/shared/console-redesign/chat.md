@@ -117,7 +117,7 @@ field, a few ways to begin, and at the top what the person may want to go on wit
   kind or state, its name and the time (`projects/recent.ts`). What waits or runs is beside the chat and is left out.
 - **Get started**, in a project that has none of these: a new task, a new note and the guide, each with a sentence.
 
-Nothing is there until all lists are known, so that one never takes the place of the other. On a phone the work is the tab beside the chat.
+Nothing is there until all lists are known, so that one never takes the place of the other. On a phone the work is the part beside the chat in the bar at the foot.
 
 A computer goes on with the chat that was open last for an hour after its last message
 (`RESUMED_MS` in `chats.ts`), and begins anew after that. A narrow screen has three addresses:

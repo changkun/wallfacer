@@ -156,7 +156,8 @@ At the right, in tabs: **Work**, **Plan**, **Notes**. The tab is kept in the bro
 - **+** makes a task, a spec or a note in this project, by the open tab.
 
 Below 1100 px the parts do not fit beside each other. The page then has the tabs Chat, Work, Plan and Notes in its
-bar, Work with the number that waits, and shows one of them.
+bar, Work with the number that waits, and shows one of them. On a phone they are [the bar at the
+foot](console-redesign/shell.md#the-bar-at-the-foot-of-a-phone).
 
 ## Inbox
 
