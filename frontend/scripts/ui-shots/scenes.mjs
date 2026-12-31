@@ -57,6 +57,23 @@ const keys = (...all) => async (page) => { for (const k of all) await page.keybo
 /** How the board is shown, as the person has chosen it in this browser. */
 const shownAs = (view, on = 'board') => (page) => page.addInitScript(([key, v]) => localStorage.setItem(key, v), [`wallfacer-display:${on}`, JSON.stringify(view)]);
 const steps = (...all) => async (page) => { for (const s of all) await s(page); };
+/** The field of the chat and that of the open task end at the same height. */
+async function fieldsInLine(page) {
+  if (page.viewportSize().width < 1100) return; // the panel lies over the chat
+  const ends = await Promise.all(['.talk__write', '.open-task__foot'].map(async (part) => {
+    const field = page.locator(`${part} .files-field`).filter({ visible: true }).first();
+    await field.waitFor();
+    return field.evaluate((el) => Math.round(el.getBoundingClientRect().bottom));
+  }));
+  if (ends[0] !== ends[1]) throw new Error(`the fields of the chat and the task end at ${ends.join(' and ')}px`);
+}
+/** Somebody has signed in, for an organization. */
+const signedIn = async (page) => {
+  await answers('**/api/config', { auth_enabled: true })(page);
+  await page.route('**/api/me', (route) => route.fulfill({ json: {
+    sub: 'mara', principal_id: 'mara', email: 'mara@example.com', name: 'Mara Lind', avatar_url: '', initials: 'ML', org_id: 'acme', org_name: 'Acme', roles: [], orgs: [{ id: 'acme', name: 'Acme', owner: true }],
+  } }));
+};
 /** Folds the rail, in which every mark stays where it was. */
 async function foldInPlace(page) {
   const marks = () => page.locator('.app-rail :is(.mark-tile, .nav-ico > svg, .running__glyph, .account-mark, .account-person)').evaluateAll((all) => all.map((el) => {
@@ -1066,7 +1083,7 @@ export const SCENES = {
   'file-page-delete': { at: '/files', open: steps(openPage, (page) => page.locator('.topbar').getByRole('button', { name: /^More/ }).click(), item('Delete')) },
   'files-none': { at: '/files', before: answers('**/pages', { pages: [] }) },
   agents: { at: '/settings?tab=agents' },
-  'agents-busy': { at: '/settings?tab=agents', before: muchToDo, open: (page) => page.getByRole('link', { name: '3 more' }).scrollIntoViewIfNeeded() },
+  'agents-busy': { at: '/settings?tab=agents', before: muchToDo, open: (page) => page.locator('.current-tasks__more').scrollIntoViewIfNeeded() },
   'agents-none': { at: '/settings?tab=agents', before: onlyBuiltIn },
   workflow: { at: '/settings?tab=agents&workflow=careful-change' },
   'workflow-built-in': { at: '/settings?tab=agents&workflow=implement' },
@@ -1170,6 +1187,9 @@ export const SCENES = {
 
   project: { at: PROJECT, before: onProject() },
   'project-fresh': { at: PROJECT, before: onProject({ work: false }) },
+  'project-begins': { at: `${PROJECT}?chat=new`, before: onProject() },
+  'project-begins-empty': { at: `/projects/${EMPTY}?chat=new`, before: inProjects() },
+  'project-two-fields': { at: `${PROJECT}?chat=new&tab=work&task=${TASK.csv}`, before: inProjects(), open: fieldsInLine, wide: true },
   'project-work': { at: `${PROJECT}?tab=work`, before: onProject(), narrow: true },
   'project-plan': { at: `${PROJECT}?tab=plan`, before: onProject() },
   'project-notes-tab': { at: `${PROJECT}?tab=notes`, before: onProject() },
@@ -1261,7 +1281,9 @@ export const SCENES = {
   'first-start-nothing': {
     at: '/board', before: answers('**/api/workspaces', { workspaces: [], started_in: null }),
   },
-  account: { at: '/board', open: press(/^Settings and docs/), wide: true },
+  account: { at: '/board', open: press(/^Account and docs/), wide: true },
+  'account-signed-in': { at: '/board', before: signedIn, open: press(/^Mara Lind/), wide: true },
+  'account-folded': { at: '/settings?tab=about', before: signedIn, open: foldInPlace, wide: true },
   folded: { at: '/board', open: foldInPlace, wide: true },
   // From one page to another by a key: the arrow leads back, in the bar where no open sidebar has it.
   earlier: { at: '/settings?tab=about', open: keys('p', 'p') },

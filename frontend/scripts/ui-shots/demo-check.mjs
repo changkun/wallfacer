@@ -114,7 +114,8 @@ async function story(view, name) {
 }
 
 /** The films, in the order of the start page. That of the phone is shown in the width of one, and the others are as wide as the window. */
-const STEPS = new Map([...readFileSync(`${arg('site')}/index.html`, 'utf8').matchAll(/data-steps="(\w+)".*?<\/ol>/gs)].map(([steps, name]) => [name, steps.split('<li').length - 1]));
+const STEPS = new Map();
+for (const [, name] of readFileSync(`${arg('site')}/index.html`, 'utf8').matchAll(/<li[^>]* data-film="(\w+)"/g)) STEPS.set(name, (STEPS.get(name) ?? 0) + 1);
 const FILMS = [...STEPS.keys()];
 /** How long the longest film may take. */
 const LONGEST_S = 120;
@@ -179,12 +180,12 @@ async function start(view, path) {
   const phone = view.name === 'phone';
   const press = (what) => page.locator(what).filter({ visible: true }).first().click();
   const shoot = async (step) => { if (shots) await page.screenshot({ path: `${shots}/start${path.replace('/', '')}-${step} ${view.name}.png` }); };
-  const plays = () => page.locator('[data-film][aria-pressed="true"]').getAttribute('data-film');
+  const plays = () => page.locator('[data-film][aria-current]').first().getAttribute('data-film');
   const pass = (seconds) => page.clock.runFor(seconds * 1000);
   /** The film that is asked for is in the window, and no other. */
   const shown = async (name) => {
-    await page.locator(`[data-film="${name}"][aria-pressed="true"]`).waitFor();
-    await page.locator(`[data-steps="${name}"]:not([hidden])`).waitFor();
+    await page.locator(`[data-steps]:not([hidden]) [data-film="${name}"][aria-current]`).first().waitFor();
+    if (await page.locator('[data-case][aria-selected="true"], [data-case][aria-pressed="true"]').count() !== 1) wrong.add('it is not said which case is shown');
     await page.locator(`.demo-page iframe[src*="film=${name}&"]:not(.is-coming)`).waitFor();
     if (await page.locator('.demo-page iframe:not(.is-coming)').count() !== 1) wrong.add('an earlier film is still there');
   };
@@ -207,7 +208,8 @@ async function start(view, path) {
     await press('[data-theme-button]');
     await demo.locator(`html[data-theme="${view.theme === 'dark' ? 'light' : 'dark'}"]`).waitFor({ state: 'attached' });
     // One that is chosen comes at once, and after its end the next one.
-    await press('[data-film="terminal"]');
+    await press(`[data-case="${await page.locator('[data-steps]', { has: page.locator('[data-film="terminal"]') }).getAttribute('data-steps')}"]`);
+    await press('[data-film="terminal"] button');
     await shown('terminal');
     for (let gone = 0; gone < 60 && await plays() === 'terminal'; gone++) { await pass(0.5); await page.waitForTimeout(10); }
     await shown('usage');
@@ -218,12 +220,13 @@ async function start(view, path) {
     await pass(40);
     if (await plays() !== 'usage') wrong.add('a film that is paused goes on');
     // Whoever presses the window has the console, and the page around it stays where it is.
-    const before = await page.evaluate(() => scrollY);
+    const before = await page.evaluate(() => { document.querySelector('.demo-window').scrollIntoView({ block: 'center', behavior: 'instant' }); return scrollY; });
     await press('[data-use]');
     if (phone) await demo.locator('.topbar__back, .topbar__over').first().click();
     else await demo.locator('.app-rail').getByRole('link', { name: path ? '看板' : 'Board' }).first().click();
     await (phone ? demo.getByRole('link', { name: path ? '用量' : 'Usage' }) : demo.locator('.board')).first().waitFor();
-    if (await page.evaluate(() => scrollY) !== before) wrong.add('the page moves with what is done in the console');
+    const after = await page.evaluate(() => scrollY);
+    if (after !== before) wrong.add(`the page moves by ${after - before}px with what is done in the console`);
     if (!phone) await press('[data-large]');
     const { width, height } = await page.locator('.demo-window').boundingBox();
     if (width !== view.width || height !== view.height) wrong.add(`the large window has ${width} by ${height}px`);
