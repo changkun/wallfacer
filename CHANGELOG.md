@@ -441,6 +441,11 @@ before you merge it.
 
 - **An answer can propose tasks.** **Start** below it makes one and starts it.
 
+- **The agent of a chat can change the board.** It can also start a task, send it a message, have it wait
+  for another one, move it to the top, stop it, or cancel it. With **Ask first** below the message, each
+  change waits for your press. With **On its own** they are made at once, except for cancelling. The choice
+  belongs to the project.
+
 - **`Cmd+K` also finds notes, events, files, agents and workflows.** What contains your words
   comes first, and they are marked.
 

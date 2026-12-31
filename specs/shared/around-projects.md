@@ -247,7 +247,8 @@ cancel 9c0d1e2f
 - What an agent does on its own is done in the name of the person who sent the message, and the record of the task says
   that the agent of the chat did it. Where a rule of the organization lets nothing begin without a person, the choice is **Ask
   first** and cannot be changed.
-- Whoever leads the project makes the choice ([Rights](organizations-and-projects.md#rights)).
+- The choice holds for the chats of the project on one computer. On a shared board each person makes their own, because the
+  agents work in their name and at their cost, and the others are not told of it.
 - A change is only about tasks of the project of the chat.
 
 ### What it knows of the board
@@ -294,7 +295,7 @@ them apart: larger changes are tasks.
 
 ## Steps
 
-Each can be used when it is done. The second and the fourth are; both came with the page of a project.
+Each can be used when it is done. The second, the fourth and the fifth are.
 
 1. **Several conversations at once.** The runtime, the stream by chat, whose a spec is.
 2. **Inbox.** `Board.waiting`, the route, the page, the numbers, the calendar without what waits.

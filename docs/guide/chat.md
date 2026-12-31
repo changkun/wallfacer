@@ -69,17 +69,39 @@ What the message is about stands in the field, above your text. When nothing is 
 
 A chat about a task cannot be about a spec as well.
 
-## Tasks out of an answer
+## What the agent does on the board
 
-When something should be changed, the agent can propose tasks. Each is a line below the answer that begins with **Task**. No agent works on it until you start it:
+The agent knows the tasks of the project and their state. When something should be done, it writes changes of the board into its answer, each as a row. A new task is a row that begins with **Task**:
 
 - A press on the line shows what the agent of the task will be told.
-- **Start** makes the task and starts it. The agent works in a copy of your project, and you look at the result before it is merged, as with every [task](board.md).
+- **Start** makes the task and starts it. The agent works in a copy of your project, and you look at the result before it is merged, as with every [task](board.md). A task that comes after another one starts when that one is merged.
 - **Add** puts it into the backlog.
 
-After that the line shows the state of the task, and a press opens it. The details of the task name the chat it comes from. When you go on with the chat, the agent knows what became of its tasks and can look at their changes.
+After that the row shows the state of the task, and a press opens it. The details of the task name the chat it comes from. When you go on with the chat, the agent knows what became of its tasks and can look at their changes.
 
-Nothing starts without your press. You can also ask the agent to change files directly, here in the chat. A task begins with what is committed, so changes that you have not committed are best repaired in the chat.
+For tasks that are on the board already, the agent can write these changes, each with a button of its own:
+
+| Change | Button |
+|---|---|
+| Start a task of the backlog | **Start** |
+| Send a message to the agent of a task; a press on the row shows the text | **Send** |
+| Have a task wait for another one | **Apply** |
+| Move a task to the top of the backlog | **Apply** |
+| Stop the agent of a task; its changes are kept | **Stop** |
+| Cancel a task; its changes are discarded | **Cancel task** |
+
+A change that is not possible has the reason in its row, and the agent is told with your next message. The agent of a chat cannot merge, release, delete, or change settings, and it can only change tasks of the project that the chat belongs to.
+
+### Ask first or on its own
+
+The button beside the model says how the changes are made:
+
+- **Ask first**: nothing happens until you press a button. Every project begins with this.
+- **On its own**: the changes are made as soon as the answer is complete. New tasks start at once, or when the task that they come after is merged. **Cancel task** still needs your press. The **Activity** of each task says that the agent of the chat changed it.
+
+The choice belongs to the project and holds for all of its chats. On a [shared board](team.md) it is yours alone: the others choose for the agents on their own computers. Where the organization does not allow automatic starts, the agent always asks first.
+
+You can also ask the agent to change files directly, here in the chat. A task begins with what is committed, so changes that you have not committed are best repaired in the chat.
 
 ## Places in the code
 
