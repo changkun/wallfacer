@@ -583,15 +583,45 @@ const checkStops = changed({ [TASK.csv]: () => ({ hooks: [aRun('make test', 'pas
 // The review of a task runs, or has passed it although one of its reviewers has something against it.
 const aReview = (more) => ({ ...aRun('Review'), kind: 'review', moment: 'landing', of: 'review', method: 'consensus', ...more });
 const underReview = changed({ [TASK.csv]: () => ({ status: 'in_progress', updated_at: now(), hooks: [aRun('make test', 'passed'), aReview({ answers: [{ turn: 3 }, { turn: 4 }, { turn: 5 }] })] }) });
-/** The agent of a task has given its work to others: one is done, one works, one waits for both. */
-const aPart = (name, position, more) => ({ kind: 'part', id: `part-${position}`, title: name, prompt: '', position, part: { lead: TASK.csv, name }, usage: {}, created_at: now(), updated_at: now(), ...more });
-const inParts = withEvents({ '/tasks/stream': {
-  parts: () => [
-    aPart('Columns of the report', 0, { status: 'done', turns: 2, worked_ms: 74_000 }), aPart('Quotes and line breaks in a field', 1, { status: 'in_progress', turns: 1, started_at: now() }),
-    aPart('Command and its help', 2, { status: 'backlog', turns: 0, depends_on: ['part-0', 'part-1'] }),
-  ],
-  snapshot: (all) => all.map((t) => (t.id === TASK.csv ? { ...t, status: 'waiting', evidence: { nothing: true }, parts: { all: 3, done: 1, going: 1, worked_ms: 90_000, usage: { cost_usd: 0.21 } } } : t)),
-} });
+/** The agent of a task has given its work to others, and has changed how it is split since then: one is done, one is reviewed, two wait and one was given up. */
+const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
+const aPart = (name, position, more) => ({
+  kind: 'part', id: `part-${position}`, title: name, prompt: '', position, part: { lead: TASK.csv, name }, execution_attempt: 1, session_id: null, result: null, stop_reason: null,
+  usage: { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, cost_usd: 0 }, created_at: ago(41), updated_at: now(), ...more,
+});
+const QUOTES = 'part-1';
+const PARTS = () => [
+  aPart('report-columns', 0, { status: 'done', turns: 2, worked_ms: 374_000 }),
+  aPart('quotes-and-line-breaks', 1, {
+    status: 'in_progress', turns: 1, started_at: ago(14), session_id: 's', prompt: 'Write each field as RFC 4180 has it: quotes around a field with a comma, a quote or a line break, and two quotes for one.', worktree_paths: { '/agentlog': '/copies/quotes' },
+    usage: { input_tokens: 21_400, output_tokens: 3_100, cache_read_input_tokens: 160_000, cache_creation_input_tokens: 9_000, cost_usd: 0.21 }, hooks: [{ ...aRun('Review'), kind: 'review', of: 'review' }],
+  }),
+  aPart('excel-file', 2, { status: 'cancelled', turns: 1, worked_ms: 95_000 }),
+  aPart('separator', 3, { status: 'waiting', turns: 1, worked_ms: 192_000, result: 'Which separator do other countries need?' }),
+  aPart('command-and-its-help', 4, { status: 'backlog', turns: 0, depends_on: [QUOTES, 'part-3'] }),
+];
+/** What the agent of the open part has printed. */
+const SAYS = () => [
+  { kind: 'turn', turn: 1 },
+  { kind: 'assistant', text: 'The writer of the standard library already does this, so csv.go uses it. A field that begins with a space gets quotes as well.', at: Date.parse(ago(6)) },
+  { kind: 'tool_start', tool: { id: 'x', name: 'Bash', input: { command: 'go test ./internal/report' } }, at: Date.parse(ago(1)) },
+].map((e) => `${JSON.stringify(e)}\n`).join('');
+const PLAN = () => [
+  { turn: 1, at: ago(41), why: 'The columns are what all of it shares, so they come first.', added: ['report-columns', 'quotes-and-line-breaks', 'excel-file', 'command-and-its-help'] },
+  { turn: 2, at: ago(20), why: 'Some countries need a separator of their own, so there is a part for it in place of the Excel file.', added: ['separator'], changed: ['command-and-its-help'], cancelled: ['excel-file'] },
+];
+const inParts = async (page) => {
+  await withEvents({ [`/tasks/${QUOTES}/logs?format=events&after=0`]: SAYS(), '/tasks/stream': {
+    parts: PARTS,
+    snapshot: (all) => all.map((t) => (t.id === TASK.csv ? { ...t, status: 'waiting', started_at: ago(47), evidence: { nothing: true }, plan: PLAN(), parts: { all: 4, done: 1, going: 1, worked_ms: 90_000, usage: { cost_usd: 0.21 } } } : t)),
+  } })(page);
+  // The server does not know the parts.
+  const answers = { spans: { spans: [] }, 'turn-usage': [], comments: { threads: [] }, oversight: { status: 'pending' }, evidence: { requirements: [] }, pr: { repositories: [], offered: false }, shipping: { ways: [] }, diff: { diff: '', behind_counts: {} }, commits: [] };
+  for (const [what, json] of Object.entries(answers)) await page.route(`**/tasks/part-*/${what}*`, (route) => route.fulfill({ json }));
+  await page.route('**/tasks/part-*/events*', (route) => route.fulfill({ json: { events: [
+    { id: 1, task_id: QUOTES, event_type: 'state_change', data: { to: 'backlog' }, created_at: ago(41) }, { id: 2, task_id: QUOTES, event_type: 'state_change', data: { from: 'backlog', to: 'in_progress' }, created_at: ago(14) },
+  ].filter(({ id }) => id > Number(new URL(route.request().url()).searchParams.get('after'))), next_after: 2, has_more: false, total_filtered: 2 } }));
+};
 const VOTES = [
   { model: 'claude-opus-5-6', outcome: 'passed' }, { model: 'gpt-5-codex', outcome: 'passed' },
   { model: 'claude-sonnet-4-5', outcome: 'failed', faults: [{ file: 'internal/cli/export.go', line: 14, says: 'An error of the disk is not shown, so half a file looks like all of it.' }] },
@@ -637,6 +667,7 @@ const asked = async (page) => {
   await page.route('**/remarks/read', (route) => route.fulfill({ status: 204 }));
 };
 
+const openPart = async (page) => { await openTask(page).getByRole('link', { name: /^quotes-and-line-breaks/ }).click(); await page.locator('.open-task[aria-label="quotes-and-line-breaks"]').waitFor(); };
 const task = (id, tab) => `/board?task=${id}${tab ? `&tab=${tab}` : ''}`;
 const chat = (id) => `/chat?chat=${id}`;
 /** One of the files of a change, open. They are closed on a phone. */
@@ -969,8 +1000,14 @@ export const SCENES = {
   'task-check': { at: task(TASK.csv, 'overview'), open: steps(proven, opened(/^make test/), opened(/^Every command/)) },
   'task-check-runs': { at: task(TASK.csv, 'overview'), before: checking, open: (page) => openTask(page).getByText('make test').first().waitFor() },
   'board-check-runs': { at: '/board', before: checking },
-  'task-parts': { at: task(TASK.csv, 'overview'), before: inParts, open: (page) => openTask(page).getByText('Command and its help').first().waitFor() },
-  'board-parts': { at: '/board', before: inParts, open: (page) => page.getByText('1 of 3 parts').first().waitFor() },
+  'task-parts': { at: task(TASK.csv, 'overview'), before: inParts, open: (page) => openTask(page).getByText('separator', { exact: true }).waitFor() },
+  'task-parts-cancelled': { at: task(TASK.csv, 'overview'), before: inParts, open: opened(/^1 cancelled/) },
+  'task-parts-activity': { at: task(TASK.csv, 'activity'), before: inParts, open: (page) => page.locator('.story').getByText('Some countries need').scrollIntoViewIfNeeded() },
+  'task-part': { at: task(TASK.csv, 'overview'), before: inParts, open: openPart },
+  'task-part-whole': { at: task(TASK.csv, 'overview'), before: inParts, open: steps(openPart, pressIfShown('Full width')), wide: true },
+  'task-part-menu': { at: task(TASK.csv, 'overview'), before: inParts, open: steps(openPart, (page) => button(page, 'More actions').last().click()) },
+  'task-part-stop': { at: task(TASK.csv, 'overview'), before: inParts, open: steps(openPart, (page) => button(page, 'More actions').last().click(), item('Stop part')) },
+  'board-parts': { at: '/board', before: inParts, open: (page) => page.getByText('1 of 4 parts').first().waitFor() },
   'task-review': { at: task(TASK.csv, 'overview'), open: opened(/^The hours equal/) },
   'task-review-runs': { at: task(TASK.csv, 'overview'), before: underReview, open: (page) => openTask(page).getByText('Reviewing').first().waitFor() },
   'task-review-passed': { at: task(TASK.csv, 'overview'), before: hasPassed, open: steps(proven, opened(/^Review/)) },

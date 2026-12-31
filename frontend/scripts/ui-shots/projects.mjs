@@ -20,7 +20,8 @@ const placedSpecs = (tree) => ({ ...tree, nodes: tree.nodes.map(node), groups: t
 
 /**
  * Changes the events of the streams in changes on their way. The number of its stream is in front
- * of each message, and the list of many tasks comes in several.
+ * of each message, and the list of many tasks comes in several. A text is all that a stream says
+ * of which the server knows nothing.
  */
 export const withEvents = (changes) => (page) => page.routeWebSocket('**/api/live*', (socket) => {
   const server = socket.connectToServer();
@@ -29,7 +30,11 @@ export const withEvents = (changes) => (page) => page.routeWebSocket('**/api/liv
   socket.onMessage((message) => {
     const { open, path } = JSON.parse(message);
     streams.set(open, Object.keys(changes).find((end) => path?.endsWith(end)));
-    server.send(message);
+    const text = open !== undefined && changes[streams.get(open)];
+    if (typeof text !== 'string') { server.send(message); return; }
+    const number = Buffer.alloc(4);
+    number.writeUInt32BE(open);
+    socket.send(Buffer.concat([number, Buffer.from(text)]));
   });
   server.onMessage((message) => {
     const number = typeof message === 'string' ? undefined : message.readUInt32BE(0);
