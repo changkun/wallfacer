@@ -95,6 +95,20 @@ func TestKind_IsAStatus(t *testing.T) {
 	}
 }
 
+func TestOfServer(t *testing.T) {
+	for f, want := range map[failure.Failure]bool{
+		failure.InvalidBody:    false,
+		failure.SignInRequired: false,
+		failure.BodyTooLarge:   false,
+		failure.Internal:       true,
+		failure.New(failure.Upstream, "away_of_test", "It does not answer."): true,
+	} {
+		if f.OfServer() != want {
+			t.Errorf("%s: it is the server's fault: %t, want %t", f.Code(), !want, want)
+		}
+	}
+}
+
 func TestDecode(t *testing.T) {
 	type name struct {
 		Name string `json:"name"`

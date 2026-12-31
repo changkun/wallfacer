@@ -7,7 +7,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"net/http"
 	"strings"
 
 	"latere.ai/x/wallfacer/internal/agentsession"
@@ -73,7 +72,7 @@ func (t agentTurn) say(text string) *agentsession.Message {
 // refuse says why a step was not taken. A fault of the server is logged, because the chat
 // does not tell of its cause.
 func (t agentTurn) refuse(why *refusal) *agentsession.Message {
-	if why.failure.Status() >= http.StatusInternalServerError {
+	if why.failure.OfServer() {
 		slog.Error("chat: a command was not carried out", "thread", t.threadID, "command", t.message, "code", why.failure.Code(), "err", why.cause)
 	}
 	return t.say(naming(why.failure.Message(), why.missing()))

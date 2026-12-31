@@ -60,6 +60,10 @@ const (
 // Status is the status of the answer.
 func (f Failure) Status() int { return int(f.kind) }
 
+// OfServer reports whether the fault is the server's: somebody has to look for the cause, so it
+// belongs in the log.
+func (f Failure) OfServer() bool { return f.kind >= Fault }
+
 // Code is what a client branches on.
 func (f Failure) Code() string { return f.code }
 
@@ -151,7 +155,7 @@ func (f Failure) AnswerStranger(w http.ResponseWriter, r *http.Request, cause er
 // log records a fault of the server. Work that was given up because the page that had asked has
 // gone is none.
 func (f Failure) log(r *http.Request, cause error) {
-	if f.Status() >= http.StatusInternalServerError && !errors.Is(r.Context().Err(), context.Canceled) {
+	if f.OfServer() && !errors.Is(r.Context().Err(), context.Canceled) {
 		slog.ErrorContext(r.Context(), "request failed", "method", r.Method, "path", r.URL.Path, "code", f.code, "error", cause)
 	}
 }

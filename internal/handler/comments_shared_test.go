@@ -291,7 +291,7 @@ func TestTeamComments_WithoutTheTeam(t *testing.T) {
 			if name == "cannot read it" {
 				team.Member, team.CannotRead = "bob", func(string) bool { return true }
 			} else {
-				h.SetHost(signedOut{})
+				h.SetHost(signedOut{h.host})
 			}
 			for _, there := range bob.relay().ThreadsForRepo(commentRepo) {
 				said, err := json.Marshal(speccomment.Event{Type: coordinator.FrameSpecComment, Op: speccomment.OpCreate, Repo: commentRepo, Thread: &there}, jsonopt.Write)
@@ -314,7 +314,7 @@ func TestTeamComments_WithoutTheTeam(t *testing.T) {
 }
 
 // signedOut is a server with a sign-in, whose browser is signed out.
-type signedOut struct{ noHost }
+type signedOut struct{ Host }
 
 func (signedOut) SignIn() SignIn { return SignIn{Offered: true} }
 

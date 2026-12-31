@@ -48,10 +48,10 @@ func TestChat_KnowsTheNotes(t *testing.T) {
 	}
 	tells("with a note", true)
 
-	rec := callRoute(t, c.h.UpdateWorkspace, http.MethodPut, "/x", `{"notes_hidden":true}`, "id", c.h.id)
+	rec := callRoute(t, c.h.UpdateWorkspace, http.MethodPut, "/x", `{"notes_hidden":true}`, "id", c.h.ID())
 	wantResponse(t, rec, http.StatusOK, `"notes_hidden":true`)
 	tells("in a workspace that keeps its notes to itself", false)
-	rec = callRoute(t, c.h.UpdateWorkspace, http.MethodPut, "/x", `{"name":"A"}`, "id", c.h.id)
+	rec = callRoute(t, c.h.UpdateWorkspace, http.MethodPut, "/x", `{"name":"A"}`, "id", c.h.ID())
 	wantResponse(t, rec, http.StatusOK, `"notes_hidden":true`)
 }
 

@@ -13,12 +13,12 @@ import (
 // override that cannot be removed.
 func TestHostRoute_SystemPromptFailures(t *testing.T) {
 	t.Parallel()
-	h, _ := newTestHandlerWithPrompts(t)
+	h, kept := newTestHandlerWithPrompts(t)
 	names := decodeResponse[[]systemPromptResponse](t, callRoute(t, h.ListSystemPrompts, http.MethodGet, "/api/system-prompts", ""))
 	name := names[0].Name
 	wantResponse(t, callRoute(t, h.UpdateSystemPrompt, http.MethodPut, "/", "{", "name", name), http.StatusBadRequest, "invalid_body")
 
-	replaceWithDir(t, filepath.Join(h.configDir, "prompts", name+".tmpl"))
+	replaceWithDir(t, filepath.Join(kept.PromptsDir(), name+".tmpl"))
 	if rec := callRoute(t, h.DeleteSystemPrompt, http.MethodDelete, "/", "", "name", name); rec.Code != http.StatusInternalServerError {
 		t.Errorf("delete status = %d, want 500: %s", rec.Code, rec.Body.String())
 	}
