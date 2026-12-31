@@ -557,6 +557,10 @@ before you merge it.
   what runs, your branches, your workspaces and the search. While a project is open, the bar has
   its parts: **Chat**, **Work**, **Plan** and **Notes**.
 
+- **Board and the Work of a project are one list**: what waits for you as cards with their next step, then
+  what is in progress, what is done or merged, and the backlog last. Each task has a line with its whole
+  name, and below it what an agent does now or what the task waits for.
+
 - **The page fills the window, and what you press floats over it** on translucent glass: round
   buttons at the top, the field and the bar at the bottom. Settings are in rounded groups.
 
