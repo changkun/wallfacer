@@ -52,7 +52,11 @@
   order: 4;
 }
 .md-field--stacked:not(.md-field--bare) {
+  --edge: 6px;
   --md-side: 8px; /* above the mark of the first button */
+}
+.md-field--stacked.md-field--small:not(.md-field--bare) {
+  --edge: 4px;
 }
 .md-field--stacked:not(.md-field--bare) > .md-field__text {
   flex-basis: 100%;
@@ -144,6 +148,11 @@
     --edge: 4px;
     --corner: var(--r-md);
   }
+  /* The first words keep as far from the round corner at its side as above. */
+  .md-field--stacked:not(.md-field--bare, .md-field--small) {
+    --edge: 8px;
+    --md-side: 11px;
+  }
   /* The field is so round here that what is in its corner has to stand a little further in. */
   .md-field:not(.md-field--bare) > .md-field__under {
     row-gap: 10px;
@@ -159,6 +168,13 @@
   }
   .md-field:not(.md-field--bare) > .prompt-box__bar {
     gap: 4px;
+  }
+  /* The buttons below the text have room of their own around their marks and words. */
+  .md-field--stacked:not(.md-field--bare, .md-field--small) > :deep(.md-field__add) {
+    margin-left: -4px;
+  }
+  .md-field--stacked:not(.md-field--bare, .md-field--small) > .prompt-box__bar {
+    margin-right: -4px;
   }
   /* Two values and a button are whole beside each other in a window of 390px. */
   .md-field:not(.md-field--bare) > .prompt-box__bar > .md-field__beside :deep(.btn) {

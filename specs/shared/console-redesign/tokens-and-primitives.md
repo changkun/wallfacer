@@ -304,10 +304,23 @@ off what stands out of it, such as a line of tabs that scrolls, is itself `--tou
 over the page of a phone, and the one step at its foot, is drawn as high as it is pressed.
 
 **A button is wider than it is high.** There is more room beside its words than above them, in every
-size and on every device; a button that is only made higher for a finger becomes a block. A row of
-buttons with short words has one width for them (`min-width` of `.sm` and `.lead`). `inspect.mjs`
+size and on every device; a button that is only made higher for a finger becomes a block. `inspect.mjs`
 measures this on every screen, and that the words are in the middle of the button and a small
 picture on the middle of the words beside it.
+
+**Steps below each other have one width**, that of the longest of their words. `--w-step` is this
+width, for each language and size of window; `.even-steps` on a page and `.list-cards` hand it to
+their steps as `--step`, and a card of the board, which is narrow, and the settings, whose steps
+have longer words, take a part of it or more. A step that stands alone is as wide as its words.
+
+**The ground of a row keeps clear of what is around it**: 2px from the ground of the next row, 4px
+from a frame below it, and 4px from the edge of a round box, or as far from all sides of it.
+`inspect.mjs` measures these as well.
+
+**What stands in a round corner is as far from its side as from its top.** The first words of a
+field with buttons below them (`field-shape.css`) keep to this, and so do the buttons at the top of
+a phone: `--top-room` is the room above its bar, at least as much as this needs, and what the system
+takes for the clock.
 
 A row in a card is 40px high for a pointer and at most 46px for a finger, with its line and a
 control of 44px in it. Nothing is added for the control.

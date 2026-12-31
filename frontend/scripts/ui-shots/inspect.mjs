@@ -234,12 +234,48 @@ export function inspect({ foreign }) {
     if (pane && style(foot).position !== 'fixed') say('a foot scrolls with its page', foot, `(in ${describe(pane)})`);
   }
 
-  //    The mark over a column of tasks stands on the edge of the cards below it.
+  //    The mark over a column of tasks stands above the words of the cards below it, and on a
+  //    phone, where the column has no ground, above their edge.
   for (const head of all.filter((e) => e.matches('.board-column__head, .lanes__head') && shown(e))) {
     const mark = head.querySelector('svg')?.getBoundingClientRect(), at = head.getBoundingClientRect();
-    const card = all.filter((e) => e.matches('[data-task]') && shown(e)).map((e) => e.getBoundingClientRect()).filter((r) => r.top >= at.bottom - 1 && r.left > at.left - 20 && r.left < at.right).sort((a, b) => a.top - b.top)[0];
-    if (mark && card && Math.abs(mark.left - card.left) > 1) say('the mark of a column is not on the edge of its cards', head, `(${(mark.left - card.left).toFixed(1)}px)`);
+    const card = all.filter((e) => e.matches('[data-task]') && shown(e)).filter((e) => { const r = e.getBoundingClientRect(); return r.top >= at.bottom - 1 && r.left > at.left - 20 && r.left < at.right; }).sort((c, d) => c.getBoundingClientRect().top - d.getBoundingClientRect().top)[0];
+    if (!mark || !card) continue;
+    const off = mark.left - (head.closest('.board-column--part') ? card : card.querySelector('.task-card__title') ?? card).getBoundingClientRect().left;
+    if (Math.abs(off) > 1.5) say('the mark of a column is not above its cards', head, `(${off.toFixed(1)}px)`);
   }
+
+  //    What lights up under the pointer keeps clear of the edge of a round box around it, or is
+  //    as far from all of its sides; of what has a frame below it; and of the row beside it.
+  const round = (el) => parseFloat(style(el).borderTopLeftRadius);
+  const hasGround = (el) => rgba(style(el).backgroundColor)[3] > 0 || (parseFloat(style(el).borderLeftWidth) > 0 && rgba(style(el).borderLeftColor)[3] > 0);
+  // A finger has no pointer: on a phone nothing lights up.
+  for (const el of all.filter((e) => innerWidth > 860 && e.matches('a, button, .clickable') && !e.matches('[role=tab], .seg-btn') && round(e) >= 4 && shown(e))) {
+    const r = el.getBoundingClientRect();
+    const box = [...parents(el)].find((p) => round(p) >= 10 && hasGround(p) && p.getBoundingClientRect().width > r.width + 1);
+    const b = box?.getBoundingClientRect();
+    const line = box ? parseFloat(style(box).borderLeftWidth) : 0;
+    const beside = box ? Math.min(r.left - b.left, b.right - r.right) - line : Infinity;
+    if (beside > -12 && beside < 3.5 && Math.min(r.top - b.top, b.bottom - r.bottom) - line > beside + 2) say('what lights up is too near to the edge of its box', el, `(${beside.toFixed(1)}px in ${describe(box)})`);
+  }
+  // What floats lies over anything.
+  const layer = (el) => [el, ...parents(el)].find((p) => /fixed|absolute/.test(style(p).position));
+  const rows = all.filter((e) => style(e).cursor === 'pointer' && e.matches('.list-row, .page-list__name, .nav-btn, .chain__row, .next__row, .ship-row, .file-row, .contents button, .search-list__row, [role^=menuitem], [role=option]') && round(e) > 0 && shown(e));
+  for (const [i, row] of rows.entries()) {
+    const r = row.getBoundingClientRect(), next = rows[i + 1]?.getBoundingClientRect();
+    if (next && round(rows[i + 1]) > 0 && Math.abs(next.left - r.left) < 1 && Math.abs(next.top - r.bottom) < 1) say('the grounds of two rows touch', row);
+    const framed = all.find((e) => { const q = e.getBoundingClientRect(); return !row.contains(e) && !e.contains(row) && !rows.includes(e) && layer(e) === layer(row) && round(e) >= 6 && parseFloat(style(e).borderTopWidth) > 0 && q.width > 200 && q.left < r.right && q.right > r.left && Math.abs(q.top - r.bottom) < 3; });
+    if (framed) say('the ground of a row touches what is below it', row, `(${describe(framed)})`);
+  }
+
+  //    Steps that stand below each other at the end of their rows have one width.
+  for (const list of all.filter((e) => e.matches('.even-steps, .list-cards'))) {
+    const steps = [...list.querySelectorAll('.btn:is(.sm, .lead, .merges)')].filter((e) => shown(e) && e.closest('.even-steps, .list-cards') === list);
+    const wide = Math.min(...steps.map((e) => e.getBoundingClientRect().width));
+    for (const step of steps) if (step.getBoundingClientRect().width > wide + 1) say('a step is wider than those above and below it', step, `(${Math.round(step.getBoundingClientRect().width)}px, others ${Math.round(wide)}px)`);
+  }
+
+  //    A line of a diff that is new or gone has its color, also where that is all of the file.
+  for (const line of all.filter((e) => e.matches('.diff-line:is(.is-add, .is-del)'))) if (!rgba(style(line).backgroundColor)[3]) { say('a changed line has no color', line); break; }
 
   //    The icon in a field is seen.
   for (const icon of all.filter((e) => e.matches('.field-wrap > svg') && shown(e))) {

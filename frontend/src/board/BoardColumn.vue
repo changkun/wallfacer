@@ -57,8 +57,8 @@ const emit = defineEmits<{ fold: [] }>();
   overscroll-behavior-y: contain;
   scroll-padding: var(--head) 0 var(--foot-room);
 }
-/* One height for all, whatever controls stand in it. The mark begins and the controls end where
-   the cards do. */
+/* One height for all, whatever controls stand in it. What lights up in it is as wide as the cards
+   below, and its mark stands above their words. */
 .board-column__head {
   --cover: var(--bg-sunk);
   position: sticky;
@@ -79,8 +79,7 @@ const emit = defineEmits<{ fold: [] }>();
   gap: 8px;
   min-width: 0;
   height: 26px;
-  margin-left: -7px;
-  padding: 0 7px;
+  padding: 0 14px;
   border: none;
   border-radius: var(--r-sm);
   background: none;
@@ -89,12 +88,14 @@ const emit = defineEmits<{ fold: [] }>();
 .board-column__name:hover {
   background: var(--bg-hover);
 }
+.board-column__head > .list-head {
+  padding-left: 14px;
+}
 .board-column__controls {
   display: flex;
   align-items: center;
   gap: 4px;
-  --beside: 6px;
-  margin: 0 calc(-1 * var(--beside)) 0 auto;
+  margin-left: auto;
 }
 .board-column--folded {
   align-items: center;
@@ -122,6 +123,9 @@ const emit = defineEmits<{ fold: [] }>();
 .board-column--part .board-column__head {
   --cover: var(--bg);
 }
+.board-column--part .board-column__head > .list-head {
+  padding-left: 0;
+}
 /* The page scrolls, and not the part. */
 .board-column--part,
 .board-column--part > .board-column__tray {
@@ -133,6 +137,8 @@ const emit = defineEmits<{ fold: [] }>();
 }
 .board-column--part .board-column__name {
   height: var(--touch);
+  margin-left: -7px;
+  padding: 0 7px;
 }
 .board-column__turn {
   color: var(--ink-3);

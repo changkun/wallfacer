@@ -63,9 +63,12 @@ const shown = computed(() => (isLong.value && !all.value ? props.lines.slice(0, 
   outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
 }
-/* A button at the end is for something else. */
+/* A button at the end is for something else, and its ground lies inside that of the row. */
 .line > :slotted(.btn) {
   position: relative;
+}
+.line > :slotted(.btn.at-end) {
+  margin-right: calc(2px - var(--row-reach));
 }
 .line__beside {
   flex: 0 1 auto;

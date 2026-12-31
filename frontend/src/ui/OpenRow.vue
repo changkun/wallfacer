@@ -57,7 +57,7 @@ watch(open, (now) => { if (now) wasOpen.value = true; }, { immediate: true });
   color: var(--ink-3);
 }
 .open-row__more {
-  padding-bottom: 12px;
+  padding-block: 6px 12px;
 }
 /* The mark of 18px and the space after it. */
 .open-row__more--marked {

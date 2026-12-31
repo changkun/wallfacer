@@ -40,7 +40,7 @@ onBeforeRouteLeave((to) => (to.path === BOARD && taskIn(to) ? { path: INBOX, que
 </script>
 
 <template>
-  <div class="inbox under-bar" :class="{ 'is-below': isBelow }" :inert="isBelow || undefined">
+  <div class="inbox even-steps under-bar" :class="{ 'is-below': isBelow }" :inert="isBelow || undefined">
     <PageFrame>
       <template v-if="sources" #actions><RouterLink v-if="!barIsTight" class="icon-btn" :to="sources" aria-label="Inbox sources" title="Inbox sources"><AppIcon name="settings" /></RouterLink></template>
       <LoadState :of="inbox" failed="The Inbox could not be loaded." :is-empty="(all) => !all.items.length && !all.unread.length" :lines="8">

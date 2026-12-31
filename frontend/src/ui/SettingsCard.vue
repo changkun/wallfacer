@@ -22,6 +22,10 @@ defineProps<{ title: string; /** The title only repeats the name of the page, an
 .settings-card__rows {
   container-type: inline-size;
 }
+/* Its steps have longer words than those of a list. */
+.settings-card__rows {
+  --step: calc(var(--w-step) * 1.2);
+}
 .settings-card__rows :deep(:is(.row-stacks, .row-field) > .field) {
   width: 340px;
 }

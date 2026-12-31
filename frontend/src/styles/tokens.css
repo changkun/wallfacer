@@ -85,6 +85,7 @@
   --h-control-sm: 28px;
   --h-button: 30px;
   --beside: 11px; /* from the edge of a small button to its words */
+  --w-step: 96px; /* steps below each other, as wide as the longest of their words */
   --touch: 0px; /* the least height of what a finger presses, on a phone */
 
   /* Chrome geometry */
@@ -208,7 +209,9 @@
     --r-lg: 18px;
     --r-xl: 22px;
     --r-float: 28px;
-    --h-topbar: 56px;
+    /* Above the bar: its buttons are as far from the top of the window as from its side, and below the clock. */
+    --top-room: max(10px, env(safe-area-inset-top, 0px));
+    --h-topbar: calc(56px + var(--top-room));
     --fs-xs: 13px;
     --fs-sm: 14px;
     --fs-base: 16px;
@@ -221,6 +224,15 @@
     --h-button: 38px;
     --beside: 14px;
     --touch: 44px;
+    --w-step: 116px;
+  }
+}
+:root:lang(zh) {
+  --w-step: 76px;
+}
+@media (max-width: 860px) {
+  :root:lang(zh) {
+    --w-step: 94px;
   }
 }
 

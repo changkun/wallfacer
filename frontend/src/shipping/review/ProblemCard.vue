@@ -96,14 +96,14 @@ function decide(take: boolean) {
   background: var(--bg-card);
 }
 .problem--open {
-  padding: 14px;
+  padding: 14px 16px;
 }
 .problem__row {
   display: flex;
   align-items: center;
   gap: 10px;
   min-height: max(40px, var(--touch));
-  padding: 0 14px;
+  padding: 0 16px;
   border: none;
   border-radius: inherit;
   background: none;
@@ -116,7 +116,7 @@ function decide(take: boolean) {
   background: var(--bg-hover);
 }
 .problem--open > .problem__row {
-  margin: -14px;
+  margin: -14px -16px;
 }
 .problem__arrow {
   flex: none;

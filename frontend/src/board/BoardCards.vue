@@ -84,7 +84,7 @@ async function onKeydown(e: KeyboardEvent) {
   gap: 8px;
 }
 .board-cards--rows {
-  gap: 0;
+  gap: 2px;
 }
 .board-cards__ghost {
   opacity: 0.45;

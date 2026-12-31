@@ -1,6 +1,6 @@
 <script setup lang="ts" generic="Id extends string">
-// A thing in the navigation that has a menu, such as a project. What it says gives way to the
-// button of the menu while the row is pointed at or has the focus.
+// A thing in the navigation that has a menu, such as a project. Its name gives way to the button of
+// the menu while the row is pointed at or has the focus, and its sign makes room for it.
 import { ref } from 'vue';
 import { RouterLink, type RouteLocationRaw } from 'vue-router';
 import AppMenu, { type MenuItem } from './AppMenu.vue';
@@ -50,11 +50,18 @@ const open = ref(false);
 .nav-row--menu > :deep(.nav-row__more) {
   opacity: 1;
 }
+.nav-row:has(> .nav-row__more):hover > .nav-btn {
+  padding-right: 35px;
+}
+.nav-row:has(> .nav-row__more):focus-within > .nav-btn,
+.nav-row--menu > .nav-btn {
+  padding-right: 35px;
+}
 .nav-row:has(> .nav-row__more):hover :deep(.page-sign) {
-  visibility: hidden;
+  display: none;
 }
 .nav-row:has(> .nav-row__more):focus-within :deep(.page-sign),
 .nav-row--menu :deep(.page-sign) {
-  visibility: hidden;
+  display: none;
 }
 </style>

@@ -19,6 +19,7 @@ const emit = defineEmits<{ go: [id: string] }>();
 .contents {
   display: flex;
   flex-direction: column;
+  gap: 2px;
 }
 .contents button {
   min-height: var(--touch);

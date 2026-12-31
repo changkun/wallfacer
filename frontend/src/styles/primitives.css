@@ -223,9 +223,14 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
   gap: 5px;
   font-size: var(--fs-sm);
 }
-/* In a list they are below each other, each with a short word of its own. */
-.btn:is(.sm, .lead) {
-  min-width: 56px;
+/* In a list they are below each other, each with a short word of its own, and all as wide as the
+   longest of these (`--step`). */
+.even-steps,
+.list-cards {
+  --step: var(--w-step);
+}
+.btn:is(.sm, .lead, .merges) {
+  min-width: var(--step, 56px);
 }
 @media (max-width: 860px) {
   .btn {
@@ -236,8 +241,8 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
   .btn.quiet {
     font-size: var(--fs-base);
   }
-  .btn:is(.sm, .lead) {
-    min-width: 68px;
+  .btn:is(.sm, .lead, .merges) {
+    min-width: var(--step, 68px);
   }
 }
 .btn.block {
@@ -615,14 +620,18 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
    them, and the ground under the pointer reaches beyond it. */
 .list-rows,
 .list-cards {
+  display: flex;
+  flex-direction: column;
   margin: 0 calc(-1 * var(--row-reach));
   padding: 0;
   list-style: none;
 }
+/* The grounds of two rows, of the open one and of that under the pointer, keep apart. */
+.list-rows {
+  gap: 2px;
+}
 /* What needs more than a line is a card (`ui/ListCard.vue`), which reaches as far as a row. */
 .list-cards {
-  display: flex;
-  flex-direction: column;
   gap: 8px;
 }
 @media (max-width: 860px) {
@@ -685,6 +694,7 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
 .menu-rows {
   display: flex;
   flex-direction: column;
+  gap: 2px;
   padding: 5px;
 }
 .menu-rows + .menu-rows {

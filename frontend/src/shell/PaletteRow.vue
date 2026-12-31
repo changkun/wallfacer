@@ -45,6 +45,9 @@ const choose = (id: string) => emit('run', props.row.more!.find((m) => m.id === 
 .palette-row {
   cursor: pointer;
 }
+.palette-row + .palette-row {
+  margin-top: 2px;
+}
 .palette-icon {
   display: inline-flex;
   flex: none;

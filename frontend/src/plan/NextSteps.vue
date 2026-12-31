@@ -46,7 +46,7 @@ usePageHeading(() => headed.value && onePane.value);
 </script>
 
 <template>
-  <main class="next" aria-label="Next steps">
+  <main class="next even-steps" aria-label="Next steps">
     <component :is="onePane ? 'h1' : 'h2'" v-if="headed">Next steps</component>
     <ul v-if="rows.length">
       <li v-for="{ spec, step } in all ? rows : rows.slice(0, FEW)" :key="`${spec.workspace}\n${spec.path}`" class="next__row">
@@ -84,6 +84,9 @@ h2 {
   line-height: var(--h-control);
 }
 ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -126,6 +129,9 @@ ul {
 }
 .next__step {
   position: relative;
+}
+.next__board {
+  margin-top: 2px;
 }
 .next__board svg:last-child {
   color: var(--ink-3);

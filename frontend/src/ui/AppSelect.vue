@@ -150,6 +150,9 @@ watch([open, at], async () => {
   list-style: none;
   outline: none;
 }
+.app-select__opt + .app-select__opt {
+  margin-top: 2px;
+}
 .app-select__opt {
   display: flex;
   align-items: flex-start;

@@ -1,6 +1,11 @@
 // Sentences of the server, word for word as in internal/, with {0}, {1} … where Go puts a value. One
 // that is missing here is shown in English. A value that is a word has an entry that ends with |value.
 export const answers = {
+  // The stand-in of the server in the demo on the website
+  'This page is made up for the example.': '这个地址是示例中虚构的，没有对应的页面。',
+  'The demo cannot do this. Install Wallfacer to try it.': '演示中无法进行这项操作，安装 Wallfacer 后即可使用。',
+  'The demo does not have this.': '演示中没有这项内容。',
+
   // Any request
   'The request is too large.': '请求太大。',
   'The request is not valid.': '请求无效。',

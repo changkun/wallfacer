@@ -39,6 +39,9 @@ watch(at, async (i) => {
   border-radius: var(--r-lg);
   box-shadow: var(--sh-pop);
 }
+.suggestions > li + li {
+  margin-top: 2px;
+}
 .suggestions > li {
   min-height: var(--touch);
   display: flex;

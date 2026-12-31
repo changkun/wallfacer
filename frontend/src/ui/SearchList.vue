@@ -114,6 +114,9 @@ function onKeydown(e: KeyboardEvent) {
   outline: none;
   list-style: none;
 }
+.search-list__row + .search-list__row {
+  margin-top: 2px;
+}
 .search-list__head {
   display: flex;
   align-items: center;

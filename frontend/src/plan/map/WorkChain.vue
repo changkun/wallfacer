@@ -75,7 +75,7 @@ const rows = computed(() => {
 </script>
 
 <template>
-  <ol class="chain" aria-label="Specs and tasks in their order">
+  <ol class="chain even-steps" aria-label="Specs and tasks in their order">
     <li v-for="{ node, reason, tone, step, to, follows, leads } in rows" :key="node.id" class="chain__row" :class="{ 'chain__row--follows': follows, 'chain__row--leads': leads, 'chain__row--on': node.id === selected }">
       <StateGlyph class="chain__state" :glyph="node.state.glyph" :share="node.state.share" :away="node.archived" :label="node.state.label" />
       <div class="chain__words">
@@ -91,6 +91,9 @@ const rows = computed(() => {
 <style scoped>
 .chain {
   --state: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -129,7 +132,7 @@ const rows = computed(() => {
 }
 .chain__row--leads::after {
   top: calc(12px + var(--state));
-  bottom: 0;
+  bottom: -2px;
 }
 .chain__words {
   flex: 1;

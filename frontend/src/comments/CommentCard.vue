@@ -115,7 +115,7 @@ async function settle() {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 8px 8px 8px 12px;
+  padding: 8px 12px 8px 16px;
   border: 1px solid var(--rule-2);
   border-radius: var(--r-float);
   background: var(--bg-card);
@@ -131,8 +131,8 @@ async function settle() {
   display: flex;
   align-items: baseline;
   gap: 10px;
-  margin: -8px -8px -8px -12px;
-  padding: 6px 12px;
+  margin: -8px -12px -8px -16px;
+  padding: 6px 16px;
   border: none;
   background: none;
   font: inherit;

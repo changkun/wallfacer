@@ -136,6 +136,7 @@ button.task-card__tag:hover {
   color: inherit;
 }
 .task-card__step {
+  --step: calc(var(--w-step) * 0.8); /* a card is narrow */
   position: relative;
   z-index: 1; /* above the link */
 }

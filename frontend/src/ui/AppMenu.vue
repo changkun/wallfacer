@@ -111,7 +111,7 @@ function typeahead(key: string, all: HTMLElement[], at: number): HTMLElement | u
           <button
             type="button" class="app-menu__item" :class="{ 'app-menu__item--danger': item.danger }"
             :role="item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'" :aria-checked="item.checked"
-            :aria-disabled="item.disabled || undefined" tabindex="-1" :title="item.title" @click.stop="choose(item)"
+            :aria-disabled="item.disabled || undefined" tabindex="-1" :title="item.title" :aria-label="item.hint ? item.label : undefined" :aria-description="item.hint" @click.stop="choose(item)"
           >
             <AppIcon v-if="item.checked !== undefined" name="check" :size="14" :class="{ 'app-menu__off': !item.checked }" />
             <MarkTile v-else-if="item.mark" v-bind="item.mark" :size="18" />
@@ -136,6 +136,12 @@ function typeahead(key: string, all: HTMLElement[], at: number): HTMLElement | u
   overscroll-behavior-y: contain;
   outline: none;
   list-style: none;
+}
+.app-menu > li + li:not(.app-menu__line) {
+  margin-top: 2px;
+}
+.app-menu > .app-menu__line + li:not(.app-menu__line) {
+  margin-top: 0;
 }
 .app-menu__item {
   display: flex;

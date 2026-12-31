@@ -164,6 +164,9 @@ function onEnter(e: Event) {
   overscroll-behavior-y: contain;
   border-top: 1px solid var(--rule);
 }
+.branch-line > .branch-item + .branch-item {
+  margin-top: 2px;
+}
 .branch-line h3 {
   margin: 0;
 }

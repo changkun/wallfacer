@@ -203,6 +203,9 @@ function activity(of: string): string {
   display: flex;
   align-items: center;
 }
+.workspace-row + .workspace-row {
+  margin-top: 2px;
+}
 .workspace-row > .workspace-pick {
   padding-right: 40px;
 }

@@ -164,6 +164,7 @@ function onKey(e: KeyboardEvent, row: FileRow) {
   padding: 0 8px 12px;
 }
 .file-row {
+  margin-bottom: 2px;
   display: flex;
   align-items: center;
   gap: 8px;

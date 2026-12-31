@@ -141,6 +141,9 @@ const isOpen = (id: K) => !listed.value && id === props.open;
   font-size: var(--fs-sm);
   color: var(--ink-3);
 }
+.page-list__name + .page-list__name {
+  margin-top: 2px;
+}
 .page-list__name:hover {
   background: var(--bg-hover);
 }
@@ -171,6 +174,7 @@ const isOpen = (id: K) => !listed.value && id === props.open;
 .page-list--listed .page-list__name {
   --round: var(--r-xl);
   min-height: calc(var(--h-control) + 4px);
+  margin-top: 0;
   border-radius: 0;
   background: linear-gradient(var(--rule), var(--rule)) right / calc(100% - var(--phone-side)) 1px no-repeat var(--bg-group);
   background-position-y: 0;

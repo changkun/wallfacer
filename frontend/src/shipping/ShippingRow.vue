@@ -76,6 +76,9 @@ const press = besideControls(() => { if (props.to || props.href) row.value?.quer
   font-size: var(--fs-base);
   transition: background-color var(--dur-hover);
 }
+.ship-row + .ship-row {
+  margin-top: 2px;
+}
 .ship-row--opens:hover:not(.ship-row--open) {
   background: var(--bg-hover);
 }
@@ -169,6 +172,9 @@ const press = besideControls(() => { if (props.to || props.href) row.value?.quer
   margin: 0;
   padding: 0;
   list-style: none;
+}
+.ship-row__below :deep(> ul + ul) {
+  margin-top: 2px;
 }
 .ship-row__acts {
   display: flex;

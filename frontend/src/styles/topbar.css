@@ -191,7 +191,7 @@
 
 @media (max-width: 860px) {
   .topbar {
-    padding: 0 var(--phone-side);
+    padding: var(--top-room) var(--phone-side) 0;
   }
 }
 /* A command that needs the person is in the menu, which has its dot. */

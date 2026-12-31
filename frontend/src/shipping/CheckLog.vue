@@ -35,7 +35,7 @@ watch(log.data, async () => {
 <style scoped>
 .check-log {
   position: relative;
-  margin: 2px 0 8px;
+  margin: 4px 0 8px;
 }
 .check-log pre {
   max-height: 260px;

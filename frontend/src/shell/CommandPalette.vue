@@ -244,7 +244,7 @@ function keepFocus(e: MouseEvent) {
     margin: 0;
   }
   .palette-body {
-    padding-block: calc(6px + env(safe-area-inset-top, 0px)) 16px;
+    padding-block: calc(6px + var(--top-room)) 16px;
     mask-image: linear-gradient(black calc(100% - 16px), transparent);
   }
 }

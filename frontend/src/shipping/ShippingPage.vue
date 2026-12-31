@@ -91,7 +91,7 @@ const nothing = (all: Page) => !all.repositories.length;
 </script>
 
 <template>
-  <PageFrame class="shipping" title="Shipping">
+  <PageFrame class="shipping even-steps" title="Shipping">
     <InBar v-if="repository && !barIsTight" place="tools">
       <RouterLink class="icon-btn" :to="SETUP" aria-label="Setup" title="Setup"><AppIcon name="settings" :size="16" /></RouterLink>
       <a v-if="github" class="icon-btn" :href="github" target="_blank" rel="noopener" :aria-label="t('{0} on GitHub', repository!.name)" title="GitHub"><LogoMark name="github" plain :size="18" /></a>

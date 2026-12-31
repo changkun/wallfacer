@@ -55,7 +55,7 @@ function press({ command }: ChatStart) {
 .start {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
 }
 /* The marks stand in line with the one of the field, and the words with its text. */
 .start :deep(.btn.block) {
