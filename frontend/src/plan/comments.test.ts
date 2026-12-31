@@ -212,7 +212,7 @@ describe('the comments of a team', () => {
     await open();
     expect(card().textContent).toContain('Bo Li');
     await unfold();
-    expect([...card().querySelectorAll('.comment__who')].map((who) => who.textContent)).toEqual(['Bo Li', 'You', 'Person 1', 'Person 2', 'Bo Li’s agent']);
+    expect([...card().querySelectorAll('.said-head__who')].map((who) => who.textContent)).toEqual(['Bo Li', 'You', 'Person 1', 'Person 2', 'Bo Li’s agent']);
     expect(text()).not.toContain('p-9');
   });
   it('cannot be changed, and what others say goes to an agent one by one', async () => {
