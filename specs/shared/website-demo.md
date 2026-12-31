@@ -43,7 +43,7 @@ take over at any moment.
 ```mermaid
 flowchart LR
   subgraph site["changkun.de/tools/wallfacer"]
-    page["start page<br/>names, steps, progress"] -->|"which film, wait, go on"| film
+    page["start page<br/>cases, steps, progress"] -->|"which film, wait, go on"| film
     subgraph frame["window (iframe)"]
       film["film<br/>finds, presses, writes"] --> console["the console<br/>frontend/src"]
       console -->|"fetch, WebSocket"| stand["stand-in<br/>frontend/demo"]
@@ -62,21 +62,31 @@ the changes, merge, release. Each of the others shows one function in 7 to 26 se
 Automation, Models, Review, Preview, Sync, Shipping, Errors, Plan, Schedule, Notes, Files, Whiteboard, Agents,
 Search, Terminal, Usage and Phone.
 
+Twenty names in a row are too many to choose from, so the page puts the films together by what somebody wants to do:
+
+| Case | Its films |
+|---|---|
+| Request to release | the first one |
+| Manage tasks | Inbox, Board, Models, Agents, Automation |
+| Review and ship | Review, Preview, Sync, Shipping, Errors |
+| Plan ahead | Plan, Schedule, Notes, Whiteboard |
+| Day to day | Files, Search, Terminal, Usage, Phone |
+
 A film finds its controls by their names in the language of the console, as a screen reader would, and waits
 until they can be pressed. When one is gone, the film ends and says which, and the test fails. So a film cannot
 fall behind the console without anybody noticing.
 
 ## The window
 
-- **As wide as the page.** The names of the films stand beside it, and below it the steps of the film that is
-  playing, each with an explanation and a bar that shows how far it is. A function has one step, with a link
-  to the guide. In a narrow window the names are one line that is moved sideways, and only the present step is
-  shown.
+- **As wide as the page.** The cases are tabs above it, in the middle, each with an icon. Below it are the steps of
+  the open case, each with an explanation and a bar that shows how far it is. A step of the first case is a part of its film. In the
+  others it is a film, with a link to the guide, and its name is a button that plays it. On a phone the tabs have short names,
+  and only the present step is shown.
 - **It plays by itself.** The next film follows, and after the last one the first. It is loaded while the
-  end of the one before it plays, so nobody waits. A name leads to its film at once.
+  end of the one before it plays, so nobody waits. A tab leads to the first film of its case at once.
 - **It rests while nobody sees it**, and when somebody pauses it. For people who want no movement or save data
   it shows a picture until they press play. The same picture is there until the console is loaded.
-- **A press on it hands the console over**, as it is at that moment. The films go on with play or with a name,
+- **A press on it hands the console over**, as it is at that moment. The films go on with play, a tab or a step,
   and begin anew: the window keeps nothing.
 - **It can be as large as the window of the browser**, with a line above it that leads back. The way back of
   the browser does the same. On a phone the console always opens like this when somebody takes over, because a
@@ -115,6 +125,7 @@ and is built with the console by a configuration of its own (`frontend/vite.demo
 | `world.ts` | The state: tasks, conversations, switches, pull requests. What changes it, tells the streams |
 | `work.ts`, `talk.ts`, `shippingState.ts` | What becomes of a task, of a chat, and of what is merged |
 | `agent.ts`, `stories/` | What an agent says and does for a task, with its pauses |
+| `computer.ts` | Who is signed in, and which accounts are connected |
 | `film/` | The films, and how they find, press and write |
 | `shell.ts`, `exampleApp.ts` | The terminal, and the app of the example for the preview |
 | `wayIn.ts` | What the page around the window and the demo say to each other: which part begins and how long it takes, that a film is over, that it waits or ends, and the theme |
@@ -133,6 +144,11 @@ asked and got, in a file for each part of the console. `regen.sh` calls it too, 
 same project as the guide. The times of the day are stored as distances to the moment of the
 recording, and those of other days as so many days before or after it, at the same time on the
 clock: a meeting at ten is at ten for everybody. They are counted from now when the demo opens.
+
+**Three makers are at work.** The recording is of a server without a sign-in, because it is made without the network. The demo adds
+what a person would have (`computer.ts`): Mara Lind is signed in, Latere is connected beside Claude and OpenAI, and five tasks may
+run at a time. A task of each account runs when the console opens (`stories/atWork.ts`), so that the sidebar and the board show
+that agents of several makers work side by side.
 
 **The recording has nothing of the computer that made it.** The workspace is **Latere** with one
 repository, `/home/mara/tally`. A test fails when a file has the name of the user or the computer, a home or
@@ -171,7 +187,7 @@ The other pages of the console are loaded once the film has begun.
 - It plays every film in both languages, in a wide window and in that of a phone, and fails when a film misses a
   control, does not end, or has other parts than the page describes.
 - It measures what the browser loads until a film begins. `site/test` holds the size of the start page.
-- On the start page, in both languages, it lets a film end and the next one follow, pauses, changes the theme,
+- On the start page, in both languages, it opens a case and a step, lets a film end and the next one follow, pauses, changes the theme,
   takes the console over, makes the window large and goes back. It also measures the corners and the right edges.
 
 ## Steps

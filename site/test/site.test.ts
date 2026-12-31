@@ -129,7 +129,7 @@ describe('both languages', () => {
   test('describe the same switches, steps and films', () => {
     const outline = (t: typeof en) => ({
       switches: t.autonomy.switches.map((s) => s.id), steps: t.autonomy.steps.map((s) => s.id), doers: Object.keys(t.autonomy.by),
-      films: t.demo.films.map((f) => ('parts' in f ? [f.film, f.parts.length] : [f.film, f.page])), way: t.way.steps.length, facts: t.facts.rows.length, first: t.install.first.steps.map((s) => s.command),
+      cases: t.demo.cases.map((c) => [c.icon, ...c.films.map((f) => ('parts' in f ? [f.film, f.parts.length] : [f.film, f.page]))]), way: t.way.steps.length, facts: t.facts.rows.length, first: t.install.first.steps.map((s) => s.command),
     });
     expect(outline(zh)).toEqual(outline(en));
   });

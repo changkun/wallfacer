@@ -28,9 +28,11 @@ export function mountDemo(): void {
   const find = <T extends HTMLElement>(name: string) => section.querySelector<T>(name)!;
   const page = find('.demo-page');
   const play = find<HTMLButtonElement>('[data-play]');
-  const names = [...section.querySelectorAll<HTMLButtonElement>('[data-film]')];
-  const films = names.map((name) => name.dataset.film!);
-  const others = [...document.querySelectorAll<HTMLElement>('.top, .bottom, main > section, .demo-names, .demo-steps')].filter((part) => part !== section);
+  /** What somebody wants to do, each with a list of steps. A step is a part of a film, or a whole one. */
+  const cases = [...section.querySelectorAll<HTMLButtonElement>('[data-case]')];
+  const steps = [...section.querySelectorAll<HTMLElement>('[data-film]')];
+  const films = [...new Set(steps.map((step) => step.dataset.film!))];
+  const others = [...document.querySelectorAll<HTMLElement>('.top, .bottom, main > section, .demo-tabs, .demo-steps')].filter((part) => part !== section);
 
   let now: Showing | undefined;
   let next: Showing | undefined;
@@ -95,22 +97,26 @@ export function mountDemo(): void {
   }
 
   function name(film: string) {
-    for (const one of names) one.ariaPressed = String(one.dataset.film === film);
-    const button = names[films.indexOf(film)];
-    const list = button.closest('ul')!;
-    if (list.scrollWidth > list.clientWidth) list.scrollTo({ left: button.offsetLeft - list.clientWidth / 2 + button.offsetWidth / 2, behavior: quiet ? 'auto' : 'smooth' });
-    find('[data-now]').textContent = button.textContent;
-    for (const steps of section!.querySelectorAll<HTMLElement>('[data-steps]')) steps.hidden = steps.dataset.steps !== film;
-    bar?.cancel();
-    bar = undefined;
-    for (const drawn of find('.demo-steps').getAnimations({ subtree: true })) drawn.cancel();
+    const [first] = partsOf(film);
+    const list = first.closest<HTMLElement>('[data-steps]')!;
+    for (const one of section!.querySelectorAll<HTMLElement>('[data-steps]')) one.hidden = one !== list;
+    for (const one of cases) one.ariaPressed = String(one.dataset.case === list.dataset.steps);
+    find('[data-now]').textContent = (first.querySelector('button') ?? find('[data-case][aria-pressed="true"] .wide-only')).textContent;
     mark(film, 0);
   }
 
-  function mark(film: string, part: number): Element | undefined {
-    const steps = [...find(`[data-steps="${film}"]`).children];
-    steps.forEach((step, i) => { if (i === part) step.setAttribute('aria-current', 'step'); else step.removeAttribute('aria-current'); });
-    return steps[part];
+  const partsOf = (film: string) => steps.filter((step) => step.dataset.film === film);
+
+  /** The bar of a step before this one is full, and that of a later one is empty. */
+  function mark(film: string, part: number): HTMLElement | undefined {
+    bar?.cancel();
+    bar = undefined;
+    const here = partsOf(film)[part];
+    for (const step of steps) { if (step === here) step.setAttribute('aria-current', 'step'); else step.removeAttribute('aria-current'); }
+    // Where there is no room for all of them, they are moved sideways.
+    const list = here?.parentElement;
+    if (list && list.scrollWidth > list.clientWidth) list.scrollTo({ left: here.offsetLeft - parseFloat(getComputedStyle(list).paddingLeft), behavior: quiet ? 'auto' : 'smooth' });
+    return here;
   }
 
   /** What was loaded takes the place of what there was. */
@@ -147,19 +153,19 @@ export function mountDemo(): void {
     }
     if (!now || used || asked !== now.film || source !== now.frame.contentWindow) return;
     if (data.demo === 'part') {
-      bar?.finish();
       const step = mark(now.film, data.part);
       const ms = data.seconds * 1000;
       bar = step?.querySelector('i')!.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: ms, fill: 'forwards', pseudoElement: '::after' });
       const { film } = now;
-      if (step && !step.nextElementSibling) ahead = setTimeout(() => { if (now?.film === film && !used && !next && asked === film) next = load(after(film)); }, Math.max(0, ms - AHEAD_MS));
+      if (data.part === partsOf(film).length - 1) ahead = setTimeout(() => { if (now?.film === film && !used && !next && asked === film) next = load(after(film)); }, Math.max(0, ms - AHEAD_MS));
     } else if (data.demo === 'over') {
       bar?.finish();
       if (wanted) open(after(now.film));
     }
   });
 
-  for (const button of names) button.addEventListener('click', () => open(button.dataset.film!));
+  for (const button of cases) button.addEventListener('click', () => open(button.dataset.case!));
+  for (const step of steps) step.querySelector('button')?.addEventListener('click', () => open(step.dataset.film!));
   play.addEventListener('click', () => {
     if (used) open(now!.film);
     else { wanted = !wanted; run(); }

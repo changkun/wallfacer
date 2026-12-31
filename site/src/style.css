@@ -54,7 +54,7 @@ a > .icon { margin-left: 0.35em; }
 .top nav > [aria-current] { color: var(--ink); background: var(--bg-active); }
 .top nav > .square { width: 32px; padding: 0; font-size: 17px; }
 :root:not([data-theme="dark"]) .top button svg:last-child, [data-theme="dark"] .top button svg:first-child { display: none; }
-:root:not(.js) :is([data-theme-button], [data-copy], .demo-names, [data-use], .demo-buttons) { display: none; }
+:root:not(.js) :is([data-theme-button], [data-copy], .demo-tabs, [data-use], .demo-buttons) { display: none; }
 
 .bottom { margin-top: 88px; border-top: 1px solid var(--rule); color: var(--ink-3); font-size: 14px; }
 .bottom .wide { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 32px; padding: 26px 0 34px; }
@@ -99,15 +99,15 @@ section.hero { display: grid; grid-template-columns: 400px minmax(0, 1fr); gap: 
 .facts :is(li > span, dd) { display: block; color: var(--ink-2); font-size: 14px; line-height: 1.55; }
 
 /* The window in which the console plays its films. It is as wide as there is room, because the console has much to show. */
-section.demo { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 18px 20px; width: min(2200px, 100% - 48px); margin: 40px auto 0; }
-.demo-names { display: flex; flex-direction: column; gap: 1px; }
-.demo-names button { width: 100%; padding: 4px 10px; border: 0; border-radius: 6px; background: none; color: var(--ink-2); font-size: 13.5px; line-height: 1.5; text-align: left; }
-.demo-names button:hover { color: var(--ink); background: var(--bg-hover); }
-.demo-names [aria-pressed="true"] { color: var(--ink); background: var(--bg-active); font-weight: var(--fw-medium); }
-.demo-names li:first-child { margin-bottom: 10px; }
+section.demo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; width: min(2200px, 100% - 48px); margin: 40px auto 0; }
+/* A track, and a lighter ground under the one that is on, as in the console. */
+.demo-tabs { justify-self: center; display: flex; gap: 2px; max-width: 100%; padding: 2px; overflow-x: auto; scrollbar-width: none; border-radius: var(--r-lg); background: var(--bg-active); }
+.demo-tabs button { display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 13px; border: 0; border-radius: var(--r-md); background: none; color: var(--ink-2); font-size: 14px; font-weight: var(--fw-medium); white-space: nowrap; }
+.demo-tabs button:hover { color: var(--ink); }
+.demo-tabs [aria-pressed="true"] { color: var(--ink); background: var(--bg-chosen); }
 .demo-window { display: flex; flex-direction: column; overflow: hidden; border-radius: var(--r-xl); background: var(--bg-deep); box-shadow: var(--sh-pop); }
 /* What is said below it is on the screen as well. */
-.demo-page { position: relative; overflow: hidden; height: clamp(560px, 100vh - 210px, 1000px); }
+.demo-page { position: relative; overflow: hidden; height: clamp(560px, 100vh - 240px, 1000px); }
 .demo-page > img { width: 100%; height: 100%; object-fit: cover; object-position: top left; }
 .demo-page > iframe { position: absolute; max-width: none; border: 0; transform-origin: 0 0; }
 .demo-page > .is-phone { border-radius: 34px; outline: 7px solid #17181a; }
@@ -115,23 +115,30 @@ section.demo { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 
 .demo-page > .is-coming { opacity: 0; pointer-events: none; }
 .demo-page > [data-use] { position: absolute; z-index: 1; inset: 0; width: 100%; border: 0; background: none; }
 /* They lie on the window while somebody points at it or nothing is played, and below it where nobody can point or the console is used. */
-.demo-window, .demo-buttons { grid-area: 1 / 2; }
+.demo-window, .demo-buttons { grid-area: 2 / 1; }
 .demo-buttons { z-index: 2; place-self: end; display: flex; gap: 6px; margin: 12px; opacity: 0; transition: opacity 0.16s; }
 .demo-window:hover ~ .demo-buttons, .demo-buttons:is(:hover, :focus-within, :has([data-play]:not(.is-playing))) { opacity: 1; }
-.is-used .demo-buttons { grid-row: 2; align-self: start; margin: 12px 0 0; }
+.is-used .demo-buttons { grid-row: 3; align-self: start; margin: 12px 0 0; }
 .is-used .demo-steps { padding-right: 96px; }
 .demo-buttons button { display: grid; place-items: center; width: 36px; height: 32px; padding: 0; border: 1px solid var(--rule); border-radius: 8px; background: var(--bg-card); font-size: 15px; }
 .demo-buttons button:hover { border-color: var(--ink-4); }
 .is-playing svg:first-child, [data-play]:not(.is-playing) svg:last-child { display: none; }
 .is-open .demo-page > img, .is-used [data-use], .demo-bar { display: none; }
-.demo-steps { grid-area: 2 / 2; min-height: 78px; }
-.demo-steps ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 24px; }
+/* The lists of all cases have the same place, so that the page below does not move when another one begins. */
+.demo-steps { grid-area: 3 / 1; display: grid; grid-template-columns: minmax(0, 1fr); }
+.demo-steps ol { grid-area: 1 / 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 24px; }
+.demo-steps ol[hidden] { visibility: hidden; }
 .demo-steps li { position: relative; padding-top: 12px; }
 .demo-steps i { position: absolute; inset: 0 0 auto; height: 2px; overflow: hidden; background: var(--rule-2); }
 .demo-steps i::after { content: ""; display: block; height: 100%; background: var(--ink); transform: scaleX(0); transform-origin: left; }
-.demo-steps b { display: block; font-size: 14px; line-height: 1.5; }
-.demo-steps span { display: block; color: var(--ink-2); font-size: 14px; line-height: 1.5; }
-.demo-steps a { margin-left: 4px; white-space: nowrap; }
+.demo-steps li:has(~ [aria-current]) i::after { transform: none; }
+.demo-steps li > :is(b, button) { display: block; padding: 0; border: 0; background: none; color: var(--ink-3); font-size: 14px; font-weight: var(--fw-medium); line-height: 1.5; text-align: left; }
+.demo-steps button::after { content: ""; position: absolute; inset: 0; }
+.demo-steps :is([aria-current] > :is(b, button), button:hover) { color: var(--ink); }
+.demo-steps span { display: block; color: var(--ink-3); font-size: 14px; line-height: 1.5; }
+.demo-steps [aria-current] span { color: var(--ink-2); }
+.demo-steps a { position: relative; z-index: 1; white-space: nowrap; }
+.demo-steps li:not([aria-current]) a { visibility: hidden; }
 [hidden] { display: none !important; }
 .is-covered { overflow: hidden; }
 .is-large .demo-window { position: fixed; z-index: 4; inset: 0; border-radius: 0; box-shadow: none; }
@@ -260,25 +267,17 @@ section.demo { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 
   .contents { display: none; }
   .install, .autonomy-row { grid-template-columns: minmax(0, 1fr); }
   .facts { grid-template-columns: repeat(2, 1fr); }
-  /* The names stand in one line then, which is moved sideways. */
-  section.demo { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-  .demo-names { flex-direction: row; gap: 4px; margin: 0 -24px; padding: 0 24px; overflow-x: auto; scrollbar-width: none; }
-  .demo-names button { padding: 6px 11px; white-space: nowrap; }
-  .demo-names li:first-child { margin: 0; }
-  .demo-steps li:not([aria-current]) { display: none; }
-  .demo-window { grid-area: 2 / 1; }
+  /* There is no room for all steps then, and they are moved sideways. */
+  .demo-steps ol { --edge: 24px; grid-auto-columns: min(270px, 74%); margin: 0 calc(-1 * var(--edge)); padding: 0 var(--edge); overflow-x: auto; scroll-padding: 0 var(--edge); scroll-snap-type: x proximity; scrollbar-width: none; }
+  .demo-steps li { scroll-snap-align: start; }
   .demo-page { height: 600px; }
-  .demo-steps, section.demo .demo-buttons { grid-area: 3 / 1; }
   .doers { display: flex; flex-wrap: wrap; gap: 16px 24px; min-height: 0; }
   .doers div { flex: 1 1 240px; }
   .doers div + div { margin-top: 0; }
 }
 @media (max-width: 899px), (hover: none) {
-  .demo-buttons { align-self: start; margin: 12px 0 0; opacity: 1; }
-  .demo-steps { padding-right: 96px; }
-}
-@media (min-width: 900px) and (hover: none) {
-  .demo-buttons { grid-row: 2; }
+  section.demo .demo-buttons { grid-row: 4; justify-self: center; margin: 0; opacity: 1; }
+  .is-used .demo-steps { padding-right: 0; }
 }
 @media (max-width: 640px) {
   .wide { width: calc(100% - 36px); }
@@ -292,7 +291,9 @@ section.demo { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 
   .command code { font-size: 12.5px; }
   .wide-only { display: none !important; }
   .facts { grid-template-columns: minmax(0, 1fr); }
-  .demo-names { margin: 0 -18px; padding: 0 18px; }
+  .demo-tabs button { height: 36px; padding: 0 12px; }
+  .demo-tabs .icon { display: none; }
+  .demo-steps ol { --edge: 18px; }
   .demo-page { height: 540px; }
   .switch-text { grid-template-columns: minmax(0, 1fr); }
   .facts { gap: 16px; }

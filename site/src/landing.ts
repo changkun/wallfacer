@@ -1,9 +1,9 @@
 import type { Assets } from './assets.ts';
 import { escapeHtml, rootOf } from './html.ts';
-import { accounts, icons } from './icons.ts';
+import { accounts, icons, ofConsole } from './icons.ts';
 import { page } from './layout.ts';
 import { doerOf, type Doer, type SwitchId } from './steps.ts';
-import { FILES, INSTALL, REPOSITORY, type Film, type Text } from './text.ts';
+import { FILES, INSTALL, REPOSITORY, type Case, type Film, type Text } from './text.ts';
 
 export function landing(text: Text, assets: Assets): string {
   const root = rootOf(text.path);
@@ -39,22 +39,23 @@ function demo(text: Text, root: string, assets: Assets): string {
   const inLanguage = text.path ? `-${text.path.slice(0, -1)}` : '';
   const pictures = [['wide', 1240, 690], ['narrow', 390, 540]].flatMap(([form, width, height]) => ['light', 'dark'].map((theme) =>
     `<img class="${form}-only on-${theme}" src="${assets.url(`demo-${form}-${theme}${inLanguage}.webp`, root)}" alt="" width="${width}" height="${height}">`));
-  const name = (film: Film, at: number) => `<li><button type="button" data-film="${film.film}" aria-pressed="${!at}">${film.name}</button></li>`;
-  const step = (title: string, says: string, at: number) => `<li${at ? '' : ' aria-current="step"'}><i></i><b>${title}</b><span>${says}</span></li>`;
-  const steps = (film: Film, at: number) => {
-    const all = 'parts' in film
-      ? film.parts.map((part, i) => step(`${i + 1}. ${part.title}`, part.text, i))
-      : [step(film.name, `${film.text} <a href="${root}${text.path}${film.page}">${d.read}</a>`, 0)];
-    return `<ol data-steps="${film.film}"${at ? ' hidden' : ''}>${all.join('')}</ol>`;
+  // A case is called by its first film.
+  const tab = ({ icon, name, short, films }: Case, at: number) => `<li><button type="button" data-case="${films[0].film}" aria-pressed="${!at}">${ofConsole(icon)}<span class="wide-only">${name}</span><span class="narrow-only">${short}</span></button></li>`;
+  const step = (film: Film, title: string, says: string) => `<li data-film="${film.film}"><i></i>${title}<span>${says}</span></li>`;
+  const steps = ({ films }: Case, at: number) => {
+    const all = films.flatMap((film) => ('parts' in film
+      ? film.parts.map((part, i) => step(film, `<b>${i + 1}. ${part.title}</b>`, part.text))
+      : [step(film, `<button type="button">${film.name}</button>`, `${film.text} <a href="${root}${text.path}${film.page}">${d.read}</a>`)]));
+    return `<ol data-steps="${films[0].film}"${at ? ' hidden' : ''}>${all.join('').replace('<li', at ? '<li' : '<li aria-current="step"')}</ol>`;
   };
   return `<section class="demo" aria-label="${d.label}" data-demo="${root}demo/">
-<ul class="demo-names">${d.films.map(name).join('')}</ul>
+<ul class="demo-tabs">${d.cases.map(tab).join('')}</ul>
 <div class="demo-window">
 <div class="demo-bar"><button class="button" type="button" data-back>${icons.back}${d.back}</button><b data-now></b></div>
 <div class="demo-page">${pictures.join('')}<button type="button" data-use aria-label="${d.use}" title="${d.use}"></button></div>
 </div>
 <div class="demo-buttons"><button type="button" data-play="${d.play}" data-pause="${d.pause}" aria-label="${d.play}">${icons.play}${icons.pause}</button><button type="button" data-large aria-label="${d.large}">${icons.enlarge}</button></div>
-<div class="demo-steps">${d.films.map(steps).join('')}</div>
+<div class="demo-steps">${d.cases.map(steps).join('')}</div>
 </section>`;
 }
 
