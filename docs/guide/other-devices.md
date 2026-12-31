@@ -15,9 +15,9 @@ A code is good for one device and for ten minutes. The browser of the device rem
 
 ## On a phone
 
-The bar at the foot of the window leads to **Inbox**, **Projects**, **Board** and **Schedule**. The number at **Inbox** says how much waits for you. **Projects** lists your [projects](projects.md) as the sidebar of a computer does, with the number of each. **More** has everything else: the Library, Shipping, the settings, the branches, the other workspaces, the search and **New chat**. The round **+** beside the bar adds something to the open page, such as a task, a project or an event. The arrow at the top left leads back to the view before.
+The bar at the foot of the window has an icon for each main page: a bell for **Inbox**, a folder for **Projects**, cards for **Board** and a calendar for **Schedule**. The number at the bell says how much waits for you. **Projects** lists your [projects](projects.md) as the sidebar of a computer does, with the number of each. The three lines are **More**, with everything else: the Library, Shipping, the settings, the branches, the other workspaces, the search and **New chat**. The round **+** beside the bar adds something to the open page, such as a task, a project or an event. The arrow at the top left leads back to the view before.
 
-While a project is open, the bar has its parts: **Chat**, **Work**, **Plan** and **Notes**. The arrow at the top left leads back to the list of projects and the other pages.
+While a project is open, the bar has its parts: a speech bubble for **Chat**, cards for **Work**, a page for **Plan** and a notepad for **Notes**. The arrow at the top left leads back to the list of projects and the other pages.
 
 The bar is away while you read or write one thing, such as a task, a spec, a file or a note. The arrow at the top left leads back. **…** at the top right has what else can be done on the page, and opens the terminal.
 

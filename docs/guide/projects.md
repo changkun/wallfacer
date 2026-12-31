@@ -59,7 +59,7 @@ The conversation, the work, the plan and the notes are tabs, and one of them is 
 
 ## Seeing one or all
 
-[Board](board.md) and [Shipping](shipping.md) are about all projects. The bar over the board, the plan and the notes shows which project you see. Press it to see another one, or **All projects**. On a phone it is the colored tile in the bar.
+[Board](board.md) and [Shipping](shipping.md) are about all projects. The bar over the board, the plan and the notes shows which project you see. Press it to see another one, or **All projects**.
 
 - What you make belongs to the project that you see. When you see all, it belongs to the first one. The form of a task lets you choose.
 - What comes from something else goes along with it: a task from a chat, a note or a spec, and each run of a routine.
