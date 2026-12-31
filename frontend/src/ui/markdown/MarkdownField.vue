@@ -322,7 +322,7 @@ defineExpose({
   min-width: 0;
   color: var(--ink);
   caret-color: var(--ink);
-  font-size: var(--md-size, var(--fs-base));
+  font-size: var(--fs-base);
 }
 .md-field__text :deep(.cm-editor .cm-placeholder) {
   color: var(--ink-3);
@@ -358,11 +358,7 @@ defineExpose({
   min-height: 0;
   padding: calc((var(--h-control) - 1.5em) / 2) 0;
 }
-/* A phone enlarges the page for smaller type when the field gets the focus. */
 @media (max-width: 720px) {
-  .md-field {
-    --md-size: 16px;
-  }
   /* The window scrolls: a text that scrolls inside it would leave room unused below. */
   .md-field--bare {
     --md-max: none;

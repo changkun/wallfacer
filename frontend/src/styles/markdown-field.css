@@ -19,7 +19,7 @@
   border-radius: var(--r-xs);
   background: var(--tint-neutral);
   font-family: var(--font-mono);
-  font-size: 0.9em;
+  font-size: var(--fs-sm);
   letter-spacing: 0;
 }
 .md-link {
@@ -38,15 +38,18 @@
   font-weight: var(--fw-strong);
 }
 .md-h1 {
-  font-size: 1.4em;
+  font-size: var(--fs-xl);
   letter-spacing: var(--ls-title);
 }
 .md-h2 {
-  font-size: 1.2em;
+  font-size: var(--fs-lg);
   letter-spacing: var(--ls-title);
 }
 .md-h3 {
-  font-size: 1.05em;
+  font-size: var(--fs-base);
+}
+:is(.md-h1, .md-h2) .md-code {
+  font-size: inherit;
 }
 
 /* The bullet hangs before the words, so that a line that wraps stays in line. */
@@ -79,7 +82,7 @@
   padding-left: calc(var(--md-side) + 12px);
   padding-right: calc(var(--md-side) + 12px);
   font-family: var(--font-mono);
-  font-size: 0.86em;
+  font-size: var(--fs-sm);
   line-height: 1.6;
   letter-spacing: 0;
 }

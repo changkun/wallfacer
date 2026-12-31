@@ -1,6 +1,9 @@
 /* How rendered Markdown looks, everywhere it is shown: compact, for a chat or a
-   dialog. A page that is read in full sets larger sizes on top. */
+   dialog. A page that is read in full sets larger sizes on top. --code is the size of
+   code within a line, one step below that of the text around it: the letters of the
+   monospace font are larger. A smaller text sets it as well. */
 .prose-content {
+  --code: var(--fs-sm);
   color: var(--ink);
   font-size: var(--fs-base);
   line-height: 1.65;
@@ -18,13 +21,13 @@
   line-height: 1.3;
 }
 .prose-content h1 {
-  font-size: 20px;
+  font-size: var(--fs-xl);
   font-weight: var(--fw-strong);
   letter-spacing: var(--ls-title);
   margin: 0 0 10px;
 }
 .prose-content h2 {
-  font-size: var(--fs-xl);
+  font-size: var(--fs-lg);
   font-weight: var(--fw-strong);
   letter-spacing: var(--ls-title);
   margin: 22px 0 8px;
@@ -90,11 +93,14 @@
   background: var(--tint-neutral);
   color: var(--ink);
   font-family: var(--font-mono);
-  font-size: 0.9em;
+  font-size: var(--code);
   padding: 1px 6px;
   border-radius: var(--r-xs);
   /* An address is longer than the line of a phone. */
   overflow-wrap: anywhere;
+}
+.prose-content :is(h1, h2, h3, h4, h5, h6) code {
+  font-size: inherit;
 }
 .prose-content pre {
   background: var(--bg-hover);
@@ -127,7 +133,6 @@
   color: var(--ink-2);
   font-family: var(--font-sans);
   font-style: normal;
-  font-size: 1em;
   line-height: 1.55;
 }
 
@@ -200,15 +205,16 @@
 
 /* A file that is read in full. */
 .prose-content.is-file {
+  --code: var(--fs-base);
   font-size: var(--fs-lg);
   line-height: 1.7;
 }
 .prose-content.is-file h1 {
-  font-size: 24px;
+  font-size: var(--fs-2xl);
 }
 .prose-content.is-file h2 {
   margin: 28px 0 10px;
-  font-size: 20px;
+  font-size: var(--fs-xl);
 }
 .prose-content.is-file h3 {
   margin: 22px 0 8px;

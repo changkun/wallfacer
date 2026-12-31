@@ -165,13 +165,12 @@ defineExpose({ focus: () => composer.value?.focus() });
 </template>
 
 <style scoped>
-/* --talk-top is the room for what lies over the upper edge, --talk-size the size of the text,
-   --talk-width the most that a line has, --talk-ground what all of it stands on,
-   --talk-side the room at both sides of the field, of which the scrollbar takes --talk-bar,
-   --talk-below that under it, and --talk-inset how much further in the messages stand. */
+/* --talk-top is the room for what lies over the upper edge, --talk-width the most that a line
+   has, --talk-ground what all of it stands on, --talk-side the room at both sides of the
+   field, of which the scrollbar takes --talk-bar, --talk-below that under it, and --talk-inset
+   how much further in the messages stand. */
 .talk {
   --side: calc(var(--talk-side, 16px) - var(--talk-bar, 0px));
-  --md-size: var(--talk-size, var(--fs-base));
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -293,7 +292,7 @@ defineExpose({ focus: () => composer.value?.focus() });
   padding: 8px 14px;
   border-radius: var(--r-xl);
   background: var(--bg-active);
-  font-size: var(--md-size);
+  font-size: var(--fs-base);
   line-height: 1.5;
 }
 .talk__about,

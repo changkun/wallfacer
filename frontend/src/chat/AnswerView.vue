@@ -162,7 +162,7 @@ const openFile = useOpenNamed();
   padding: 6px 0 2px 21px;
 }
 .answer__text {
-  font-size: var(--talk-size, var(--fs-base));
+  font-size: var(--fs-base);
   line-height: 1.6;
 }
 .answer__problem {
@@ -186,7 +186,7 @@ const openFile = useOpenNamed();
 .answer__why > code {
   display: block;
   margin-top: 2px;
-  font: 11.5px / 1.5 var(--font-mono);
+  font: var(--fs-xs) / 1.5 var(--font-mono);
   color: var(--ink-2);
 }
 /* Where there is no room beside the text, the buttons go below it together. */

@@ -47,6 +47,7 @@ const opening = useAction(useOpenPage(), { failed: t('The page was not opened.')
   font-weight: var(--fw-medium);
 }
 .inbox-task__text {
+  --code: var(--fs-xs);
   color: inherit;
   font-size: inherit;
   line-height: inherit;
