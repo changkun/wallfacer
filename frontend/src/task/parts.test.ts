@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
 import { createWebHistory, RouterView } from 'vue-router';
-import { control, FakeStream, field, key, openWorkspace, press, serve, settle, show, stores, textsIn, wordsOf } from '../../tests/page';
+import { control, FakeStream, field, key, openWorkspace, press, serve, settle, show, stores, textsIn, windowIs, wordsOf } from '../../tests/page';
 import { settingsWith } from '../../tests/models';
 import { aTask, historyOf } from '../../tests/task';
 import type { Task } from '../api/types';
@@ -11,11 +11,12 @@ import type { HookRun } from '../api/types.gen';
 import BoardPage from '../board/BoardPage.vue';
 import { useLiveTasks } from '../shell/useLiveTasks';
 import { useConfigStore } from '../stores/config';
+import ConfirmDialog from '../ui/ConfirmDialog.vue';
 import PageBar from '../ui/PageBar.vue';
 
 const Console = defineComponent(() => {
   useLiveTasks();
-  return () => [h(PageBar, { name: 'Board' }), h(RouterView)];
+  return () => [h(PageBar, { name: 'Board' }), h(RouterView), h(ConfirmDialog)];
 });
 
 // The seconds are part of what is seen, so the clock stands still.
@@ -31,6 +32,7 @@ const part = (name: string, over: Partial<Task>) => aTask({ id: name, title: nam
 const parse = part('parse', { status: 'done', turns: 1, worked_ms: 59_000 });
 const show1 = part('show', { status: 'in_progress', turns: 1, position: 1, started_at: minutesAgo(3), hooks: [{ id: 'r', kind: 'review', moment: 'done', name: 'Review', started: minutesAgo(1) }] as Task['hooks'] });
 const last = part('export', { position: 2, depends_on: ['parse', 'show'] });
+const WHY = 'Parsing comes first, because the others use it.';
 
 let pinia: ReturnType<typeof stores>;
 let server: ReturnType<typeof serve>;
@@ -79,18 +81,47 @@ describe('a task whose parts are at work', () => {
     await press('Dates');
     expect(says()).toContain('Running');
     expect(says()).toContain('1m $0.24');
-    expect(parts()).toEqual(['Done parse 59s', 'Running show Reviewing 3m 5s', 'Backlog export']);
+    expect(parts()).toEqual(['parse Done 59s', 'show Reviewing 3m 5s', 'export Waits for show']);
     expect(actions()).toEqual(['Stop']);
     expect(says()).not.toContain('Three agents write the modules.');
 
     stream.send('part-updated', { ...show1, status: 'done', worked_ms: 90_000, hooks: [] });
     stream.send('task-updated', lead({ budget: { cost_usd: 1 }, parts: { all: 3, done: 2, going: 1, usage: used(0.3) } }));
     await settle();
-    expect(says()).toContain('Parts 2 of 3');
+    expect(says()).toContain('Parts 2 of 3 done');
     expect(says()).toContain('$0.34 of $1');
-    expect(parts()[1]).toBe('Done show 1m 30s');
+    expect(parts()[1]).toBe('show Done 1m 30s');
     await press('Stop');
     expect(server.sent('POST /tasks/lead/stop')).toHaveLength(1);
+  });
+
+  it('says why the work is split so, and has the cancelled ones in one line below the others, which keep their places', async () => {
+    const plan = [{ turn: 1, at: minutesAgo(9), why: 'They are independent.' }, { turn: 2, at: minutesAgo(5), why: WHY }, { turn: 3, at: minutesAgo(3), changed: ['show'] }];
+    const none = part('import', { status: 'cancelled', position: 0 });
+    const stream = await board(lead({ plan }), [none, { ...last, status: 'waiting', worked_ms: 5000 }, { ...show1, status: 'failed', hooks: [] }, { ...parse, position: 3 }]);
+    await press('Dates');
+    expect(says()).toContain(`Parts 1 of 3 done ${WHY} show Failed export Blocked 5s parse Done 59s 1 cancelled import Cancelled`);
+    expect(says()).not.toContain('They are independent.');
+    expect(control('1 cancelled', page()).closest('details')!.open).toBe(false);
+    stream.send('part-updated', { ...show1, hooks: [] });
+    await settle();
+    expect(parts()).toEqual(['show Running 3m 5s', 'export Blocked 5s', 'parse Done 59s']);
+  });
+
+  it('says of a part that nobody goes on with why that is', async () => {
+    const held = { moment: 'made', folder: '/srv/app' } as unknown as Task['held_hooks'];
+    await board(lead(), [{ ...last, depends_on: ['parse'] }, { ...show1, status: 'waiting', hooks: [], held_hooks: held }, parse, part('docs', { position: 3, depends_on: ['show', 'export'] }), part('site', { position: 4, depends_on: ['show'], failure_category: 'stopped' })]);
+    await press('Dates');
+    expect(parts()).toEqual(['parse Done 59s', 'show Hooks to allow', 'export Queued', 'docs Waits for show and export', 'site Stopped']);
+  });
+
+  it('is still at work until there is room for its agent to go on after them', async () => {
+    const news = { inbox: [{ id: 'm', from: { kind: 'wallfacer' }, about: 'parts', text: 'All are done.', sent: minutesAgo(1) }] } as Partial<Task>;
+    await board(lead({ parts: { all: 3, done: 3 }, evidence: { shown: 2 }, ...news }));
+    expect(cards()).toEqual(['Dates 3 of 3 parts · 3m']);
+    await press('Dates');
+    expect(textsIn(page())).toContain('Running for 3m'); // since it started, as its card has it
+    expect(actions()).toEqual(['Stop']);
   });
 
   it('says how far they are where its own agent stands otherwise', async () => {
@@ -120,13 +151,49 @@ describe('a part', () => {
     await press('Dates');
     await press(/show/, document.querySelector('[aria-label="Parts"]')!);
     expect(page().getAttribute('aria-label')).toBe('show');
-    expect(actions()).toEqual(['Stop']);
+    expect(actions()).toEqual([]);
     expect(field('Message to the agent', page())).toBeTruthy();
     expect(wordsOf(back())).toBe('Dates');
     await key(document.body, 'Escape');
     await expect.poll(() => page()?.getAttribute('aria-label')).toBe('Dates');
     await key(document.body, 'Escape');
     await expect.poll(() => location.search).toBe('');
+  });
+
+  it('has only one thing in its menu, which ends it once the person has agreed', async () => {
+    await board();
+    await press('Dates');
+    await press(/show/, document.querySelector('[aria-label="Parts"]')!);
+    await press('More actions', document.querySelector('[aria-label="Actions"]')!);
+    expect([...document.querySelectorAll('[role="menuitem"]')].map(textsIn)).toEqual(['Stop part']);
+    await press('Stop part');
+    const asks = document.querySelector('[role="alertdialog"]')!;
+    expect(textsIn(asks)).toContain('Stop part? No agent will work on “show”.');
+    expect(server.sent('POST /tasks/show/stop')).toHaveLength(0);
+    await press('Stop part', asks);
+    expect(server.sent('POST /tasks/show/stop')).toEqual([{ wait: true }]);
+  });
+
+  it('has the name of its task beside the arrow on a phone, which leads back as well', async () => {
+    windowIs(390);
+    await board();
+    await press('Dates');
+    expect(document.querySelector('.topbar__to')).toBeNull();
+    await press(/show/, document.querySelector('[aria-label="Parts"]')!);
+    const beside = document.querySelector<HTMLElement>('.topbar__to')!;
+    expect(beside.textContent).toBe('Dates');
+    beside.click();
+    await expect.poll(() => page()?.getAttribute('aria-label')).toBe('Dates');
+  });
+
+  it('belongs to the project of its task, and is not moved to another one', async () => {
+    const stream = await board();
+    stream.send('projects', [{ id: '', name: 'General' }, { id: 'p', name: 'Web' }]);
+    await settle();
+    await press('Dates');
+    expect(textsIn(control('Details', page()).closest('details')!)).toContain('Project');
+    await press(/show/, document.querySelector('[aria-label="Parts"]')!);
+    expect(textsIn(control('Details', page()).closest('details')!)).not.toContain('Project');
   });
 
   it('repeats no check of its own, which the server refuses', async () => {

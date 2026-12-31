@@ -58,6 +58,22 @@ describe('what a task offers', () => {
     expect(actions.offered({ ...aTask({ status: 'done' }), deleted_at: '2026-12-25T10:00:00Z' })).toEqual(['restore']);
   });
 
+  it('is nothing about the whole of a task while a part of it is open', () => {
+    const open = { session_id: 's', ...copy, parts: { all: 3, done: 2 } as Task['parts'] };
+    expect(offered({ status: 'waiting', ...open })).toBe('resume cancel delete');
+    expect(actions.main(aTask({ status: 'waiting', ...open }))).toBeNull();
+    expect(offered({ status: 'waiting', failure_category: 'stopped', ...open })).toBe('resume cancel delete');
+    expect(offered({ status: 'failed', ...open })).toBe('resume retry to-backlog cancel delete');
+    expect(offered({ status: 'failed', ...open, parts: { all: 3, done: 1, going: 1 } as Task['parts'] })).toBe('resume stop retry to-backlog cancel delete');
+    expect(offered({ status: 'waiting', ...open, parts: { all: 3, done: 3 } as Task['parts'] })).toBe('done resume review sync cancel delete');
+  });
+
+  it('is only to stop a part, as long as it is not over or merged', () => {
+    const ofPart = (status: Task['status']) => offered({ kind: 'part', status, session_id: 's', ...copy });
+    for (const status of ['backlog', 'in_progress', 'waiting', 'failed'] as const) expect(ofPart(status)).toBe('stop-part');
+    for (const status of ['committing', 'done', 'cancelled'] as const) expect(ofPart(status)).toBe('');
+  });
+
   it('goes on first of all where its agent was ended in the middle of the work', () => {
     const waits = { status: 'waiting', session_id: 's', failure_category: 'silent' } as const;
     expect(offered(waits)).toBe('resume done cancel delete');
@@ -291,6 +307,15 @@ describe('doing it', () => {
   it('stops the agent, and has the task wait with its changes', async () => {
     const server = serve({ 'POST /tasks/a/stop': { status: 'stopping' } });
     expect(await run(aTask({ id: 'a', status: 'in_progress', ...copy }), 'stop')).toEqual({ done: true, question: undefined });
+    expect(server.sent('POST /tasks/a/stop')).toEqual([{ wait: true }]);
+  });
+
+  it('asks before it stops a part, whose changes are lost', async () => {
+    const server = serve({ 'POST /tasks/a/stop': { status: 'stopping' } });
+    const part = aTask({ id: 'a', kind: 'part', title: 'parse', status: 'in_progress', ...copy });
+    expect(await run(part, 'stop-part', false)).toEqual({ done: false, question: expect.stringContaining('The agent’s changes for “parse” will be discarded.') });
+    expect(server.calls).toEqual([]);
+    expect((await run(part, 'stop-part', true)).done).toBe(true);
     expect(server.sent('POST /tasks/a/stop')).toEqual([{ wait: true }]);
   });
 

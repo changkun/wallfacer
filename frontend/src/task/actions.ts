@@ -31,12 +31,12 @@ import type { IconName } from '../ui/icons';
 import { taskName, useDependencies } from './dependencies';
 import { isCutOff, isRefused, isStopping, leavesOpen } from './notes';
 import { pause } from './messages';
-import { isPart } from './parts';
+import { hasOpenParts, isPart } from './parts';
 import { startOf } from './state';
 import { landedIn, takenBackBy } from './takeBack';
 
 export type TaskAction =
-  | 'plan' | 'edit' | 'start' | 'stop' | 'resume' | 'review' | 'done' | 'land' | 'sync' | 'retry' | 'to-backlog' | 'archive' | 'unarchive' | 'cancel' | 'delete'
+  | 'plan' | 'edit' | 'start' | 'stop' | 'stop-part' | 'resume' | 'review' | 'done' | 'land' | 'sync' | 'retry' | 'to-backlog' | 'archive' | 'unarchive' | 'cancel' | 'delete'
   | 'restore' | 'hooks' | 'unqueue' | 'take-out' | 'take-back' | 'hand-over' | 'top'
   | 'run-now' | 'pause' | 'unpause';
 
@@ -51,6 +51,7 @@ export const TASK_ACTIONS: Record<Exclude<TaskAction, 'done'>, Named> = {
   edit: { label: t('Edit'), icon: 'edit' },
   start: { label: t('Start'), icon: 'play' },
   stop: { label: t('Stop'), icon: 'stop', title: t('Changes are kept') },
+  'stop-part': { label: t('Stop part'), icon: 'stop', danger: true },
   resume: { label: t('Resume'), icon: 'play' },
   review: { label: t('Review'), icon: 'review', title: t('Agent review') },
   land: { label: t('Bypass…'), icon: 'shipping', title: t('Merge despite the organization’s rule') },
@@ -82,7 +83,7 @@ export const ACCEPT: Record<Way, Named> = {
 /** What it is called once the way to the branch was stopped. */
 const AGAIN: Record<Way, string> = { merge: t('Retry merge'), pull: t('Retry'), update: t('Retry') };
 
-type State = Pick<TaskRecord, 'status' | 'archived' | 'kind' | 'session_id' | 'worktree_paths' | 'deleted_at' | 'failure_category' | 'steps' | 'landing' | 'commit_hashes' | 'merges' | 'shared' | 'held_hooks' | 'queued_at' | 'starts_when_ready' | 'hooks' | 'asked' | 'routine_enabled' | 'evidence' | 'result' | 'inbox' | 'alone' | 'syncs'>;
+type State = Pick<TaskRecord, 'status' | 'archived' | 'kind' | 'session_id' | 'worktree_paths' | 'deleted_at' | 'failure_category' | 'steps' | 'landing' | 'commit_hashes' | 'merges' | 'shared' | 'held_hooks' | 'queued_at' | 'starts_when_ready' | 'hooks' | 'asked' | 'routine_enabled' | 'evidence' | 'result' | 'inbox' | 'alone' | 'syncs' | 'parts'>;
 
 /** Whether an agent has a working copy for the task, with changes that are nowhere else. */
 export const hasWork = (task: Pick<Task, 'worktree_paths'>) => Object.keys(task.worktree_paths ?? {}).length > 0;
@@ -111,14 +112,19 @@ const isBeforeWork = (task: State) => task.held_hooks?.moment === CHECKOUT && !t
 function actionsFor(task: State, turnsAlone: number): TaskAction[] {
   if (task.deleted_at) return ['restore'];
   if (task.archived) return ['unarchive', 'delete'];
-  if (isPart(task)) return isOver(task) || task.status === 'committing' ? [] : ['stop'];
+  if (isPart(task)) return isOver(task) || task.status === 'committing' ? [] : ['stop-part'];
   if (task.kind === 'routine') return ['run-now', task.routine_enabled ? 'pause' : 'unpause', 'edit', 'top', 'delete'];
   // Somebody else goes on with it.
   if (task.shared?.left && !isOver(task)) return ['delete'];
   const resume = !!task.session_id && 'resume';
   const copy = hasWork(task);
+  // Work of which a part is open is not finished: it is not checked, synced or merged.
+  const whole = !hasOpenParts(task);
   // One that syncs its branch itself does that when it is merged.
-  const sync = copy && !task.syncs && 'sync';
+  const sync = whole && copy && !task.syncs && 'sync';
+  const accepts = whole && !waitsForHost(task);
+  // Its parts go on although its own agent does not.
+  const stop = !!task.parts?.going && 'stop';
   const undo = landedIn(task).length > 0 && 'take-back';
   const team = !!task.shared && 'hand-over';
   const offered: Record<TaskStatus, (TaskAction | false)[]> = {
@@ -126,8 +132,8 @@ function actionsFor(task: State, turnsAlone: number): TaskAction[] {
     in_progress: [!isStopping(task) && 'stop', team, 'cancel', 'delete'],
     committing: [canLeave(task) && 'take-out'],
     // Its agent has not begun.
-    waiting: isBeforeWork(task) ? ['hooks', team, 'cancel', 'delete'] : [!!task.held_hooks && 'hooks', !waitsForHost(task) && 'done', !waitsForHost(task) && 'land', resume, copy && 'review', sync, team, 'cancel', 'delete'],
-    failed: [resume, 'retry', 'to-backlog', sync, team, 'cancel', 'delete'],
+    waiting: isBeforeWork(task) ? ['hooks', team, 'cancel', 'delete'] : [!!task.held_hooks && 'hooks', accepts && 'done', accepts && 'land', resume, whole && copy && 'review', sync, team, 'cancel', 'delete'],
+    failed: [resume, stop, 'retry', 'to-backlog', sync, team, 'cancel', 'delete'],
     done: ['archive', undo, 'retry', 'to-backlog', 'delete'],
     cancelled: ['retry', 'to-backlog', 'archive', undo, 'delete'],
   };
@@ -160,7 +166,7 @@ function mainActionFor(task: State, turnsAlone: number): TaskAction | null {
   if (task.archived || task.kind === 'routine' || isPart(task) || task.shared?.left) return null;
   switch (task.status) {
     case 'backlog': return startOf(task) ? null : 'start';
-    case 'waiting': return task.held_hooks ? 'hooks' : isCutOff(task) && task.session_id ? 'resume' : waitsForHost(task) || leavesOpen(task, turnsAlone) ? null : 'done';
+    case 'waiting': return task.held_hooks ? 'hooks' : isCutOff(task) && task.session_id ? 'resume' : hasOpenParts(task) || waitsForHost(task) || leavesOpen(task, turnsAlone) ? null : 'done';
     case 'failed': return task.session_id ? 'resume' : 'retry';
     case 'done': return task.held_hooks ? 'hooks' : null; // those for after the merge
     default: return null;
@@ -239,6 +245,11 @@ export function useTaskActions() {
         ),
         confirmLabel: t('Cancel task'), cancelLabel: t('Keep'), danger: true,
       });
+      case 'stop-part': return agreed({
+        title: t('Stop part?'),
+        message: hasWork(task) ? t('The agent’s changes for “{0}” will be discarded.', taskName(task)) : t('No agent will work on “{0}”.', taskName(task)),
+        confirmLabel: t('Stop part'), cancelLabel: t('Keep'), danger: true,
+      });
       case 'delete':
         // The trash keeps the task, not its working copy.
         if (isOver(task) || !(hasWork(task) || seenEnding(task))) return {};
@@ -288,7 +299,7 @@ export function useTaskActions() {
         // The board says itself why it was not moved.
         if (!await board.moveToTop(task.id)) throw new Dropped();
         return undefined;
-      case 'stop': return call('POST /tasks/{id}/stop', { id: task.id, body: { wait: true } });
+      case 'stop': case 'stop-part': return call('POST /tasks/{id}/stop', { id: task.id, body: { wait: true } });
       case 'done': case 'land': return accept(task, said);
       case 'take-back': {
         const made = await call('POST /tasks/{id}/take-back', { id: task.id });

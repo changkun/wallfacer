@@ -25,8 +25,9 @@ const isBelow = (a: TaskAction) => (a === 'resume' ? !!actions.pauseOf(props.tas
 /** An agent that has ended its turn goes on with what is written to it; without a word it seldom has something to do. */
 const isRare = (a: TaskAction) => RARE.has(a) || (a === 'resume' && props.task.status === 'waiting' && offered.value[0] !== a);
 const frequent = computed(() => offered.value.filter((a) => a !== main.value && !isRare(a) && !isBelow(a)));
-// Alone, they need no menu.
+// Alone, they need no menu, unless it is what ends the work for good.
 const buttons = computed(() => {
+  if (offered.value[0] === 'stop-part') return [];
   if (props.inPanel) return main.value ? [] : (frequent.value.length ? frequent.value : offered.value).slice(0, 1);
   return barIsTight.value ? [] : main.value || frequent.value.length ? frequent.value : offered.value;
 });

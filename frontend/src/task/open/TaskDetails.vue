@@ -26,6 +26,7 @@ import CopyButton from '../../ui/CopyButton.vue';
 import { useDependencies } from '../dependencies';
 import { issueOutcome, originTitle, placesOf } from '../issues';
 import { inputTokens } from '../notes';
+import { isPart } from '../parts';
 import WorkflowLink from './WorkflowLink.vue';
 
 const props = defineProps<{ task: TaskRecord }>();
@@ -67,7 +68,7 @@ const about = computed(() => props.task.about && { url: props.task.about.url, te
 <template>
   <dl class="details">
     <template v-if="model"><dt>Model</dt><dd :title="modelOfTask(config.server, task)">{{ model.name }}</dd></template>
-    <template v-if="projects.several"><dt>Project</dt><dd><ProjectOf :project="task.project" :work="{ tasks: [task.id] }" @moved="tasks.patch(task.id, { project: $event })" /></dd></template>
+    <template v-if="projects.several && !isPart(task)"><dt>Project</dt><dd><ProjectOf :project="task.project" :work="{ tasks: [task.id] }" @moved="tasks.patch(task.id, { project: $event })" /></dd></template>
     <template v-if="workflow"><dt>{{ aloneIn(workflow) ? t('Agent') : t('Workflow') }}</dt><dd><WorkflowLink class="link" :workflow="workflow" /></dd></template>
     <template v-if="tags.length"><dt>Tags</dt><dd>{{ tags.join(t(', ')) }}</dd></template>
     <template v-if="issue || about">
