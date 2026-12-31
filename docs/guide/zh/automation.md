@@ -44,7 +44,7 @@
 
 ### 合并
 
-等你处理的任务会在 agent 完成后自动[合并](board.md#merging)。在下面的情况下，它会继续等你处理：
+等待处理的任务会在 agent 完成后自动[合并](board.md#merging)。在下面的情况下，它会继续等待处理：
 
 - 有[要求](board.md#checks)没有检查，或者 agent 更改了文件，却没有给出任何依据。卡片会显示检查了多少项，例如“2 / 3”，或者显示“未检查”
 - 有[钩子](workspaces.md#hooks)或[评审](workspaces.md#review)没有通过
@@ -56,9 +56,9 @@
 
 有些更改不应该在你没有看过的情况下合并，例如对数据库的更改。请在[工作区设置](workspaces.md#changing-one)的**交付**页面，在**文件**中输入这些文件，每行一个路径，写法与 `.gitignore` 文件相同：`migrations/`、`*.sql`。
 
-更改了其中文件的任务不会自动合并。它的卡片会显示有多少个文件等你评审。点击**合并**时，会先显示这些更改，由你确认已经看过。如果工作在合并之前还需要更改，例如在解决冲突之后，会再次询问。
+更改了其中文件的任务不会自动合并。它的卡片会显示有多少个文件需要评审。点击**合并**时，会先显示这些更改，由你确认已经看过。如果工作在合并之前还需要更改，例如在解决冲突之后，会再次询问。
 
-[组织](rules.md)也可以指定这样的文件，两边指定的都有效。对 [`neutron.yaml`](workspaces.md#hooks-in-the-repository) 的更改总是需要你确认，因为它决定在你的电脑上运行什么。
+[组织](rules.md)也可以指定这样的文件，两边指定的都有效。对 [`neutron.yaml`](workspaces.md#hooks-in-the-repository) 的更改总是需要你确认，因为它决定在这台电脑上运行什么。
 
 ### 发布
 
@@ -85,8 +85,8 @@
 | 准备失败 | `worktree_setup` | 1 次 |
 | 钩子失败 | `hook` | 不重试；请先改正[钩子](workspaces.md#after-checkout) |
 | 提交失败 | `commit_error` | 不重试 |
-| 没有响应 | `silent` | 不重试；任务等你处理 |
-| 已停止 | `stopped` | 不重试；你停止了 agent，任务等你处理 |
+| 没有响应 | `silent` | 不重试；任务等待处理 |
+| 已停止 | `stopped` | 不重试；你停止了 agent，任务等待处理 |
 | Agent 出错 | `agent_error` | 不重试 |
 | 无法使用模型 | `model_credential_missing` | 不重试 |
 | 原因不明 | `unknown` | 不重试 |

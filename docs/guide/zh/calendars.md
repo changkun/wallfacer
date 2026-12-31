@@ -1,14 +1,14 @@
 # 日历
 
-你的日历中的会议可以显示在[日程](schedule.md)里，与你自己的日程和 agent 的工作放在一起，你也可以收到提醒。Wallfacer 不会自行更改你的日历。对于其中一些日历，可以在日程页面上[添加和更改日程](#changing-events-in-a-calendar)。
+已有日历中的会议可以显示在[日程](schedule.md)里，与自己新建的日程和 agent 的工作放在一起，也可以收到提醒。Wallfacer 不会自行更改这些日历。对于其中一些日历，可以在日程页面上[添加和更改日程](#changing-events-in-a-calendar)。
 
 打开**设置** › **连接**，点击**日历**。连接日历有 3 种方式：
 
 | 方式 | 得到什么 | 需要什么 | 更改日程 |
 |---|---|---|---|
-| [Apple 日历](#the-calendar-of-a-mac) | 系统自带的日历应用中的全部内容，可以同时包括 iCloud、Google 和 Exchange 的日历 | 一台 Mac，以及你的允许 | 可以 |
+| [Apple 日历](#the-calendar-of-a-mac) | 系统自带的日历应用中的全部内容，可以同时包括 iCloud、Google 和 Exchange 的日历 | 一台 Mac，并且需要先允许 | 可以 |
 | [iCal 网址](#the-address-of-a-calendar) | 一个日历 | 日历服务提供的地址 | 不可以 |
-| [Google 账号](#a-google-account) | 账号中的全部日历 | 你自己在 Google 创建的应用 | 你自己的日历可以，需要先允许 |
+| [Google 账号](#a-google-account) | 账号中的全部日历 | 自己在 Google 创建的应用 | 自己的日历可以，需要先允许 |
 
 在 Mac 上，第一种方式最简单。在其他系统上，使用地址比使用 Google 账号省事。
 
@@ -38,21 +38,21 @@ macOS 会显示启动 Wallfacer 的程序名称，例如“终端”，并把权
 
 **知道地址的人都可以读取日历。** Wallfacer 把它保存在存放 [API 密钥](configuration.md#key-storage)的地方，只显示服务的名称。如果地址被别人知道了，请让服务生成新的地址，再连接新的地址。
 
-地址必须以 `https://` 或 `webcal://` 开头。无法读取你自己网络中的服务器上的日历，这台电脑上的除外。
+地址必须以 `https://` 或 `webcal://` 开头。无法读取本地网络中的服务器上的日历，这台电脑上的除外。
 
 ## Google 账号
 
-目前，Wallfacer 在 Google 没有自己的应用，所以这种方式需要你自己创建一个，大约需要几分钟：
+目前，Wallfacer 在 Google 没有自己的应用，所以这种方式需要由你创建一个，大约需要几分钟：
 
 1. 打开 [Google Cloud 控制台](https://console.cloud.google.com/)，创建一个项目。
 2. 为项目开启 **Google Calendar API**。
-3. 打开 **Google Auth platform**，输入应用的名称。如果 Google 询问受众，选择 **External**。在 **Audience** 中，把你自己的地址添加到 **Test users**。
+3. 打开 **Google Auth platform**，输入应用的名称。如果 Google 询问受众，选择 **External**。在 **Audience** 中，把自己的地址添加到 **Test users**。
 4. 在 **Data Access** 中，点击 **Add or remove scopes**，添加应用可以请求的权限：读取需要 `calendar.calendarlist.readonly` 和 `calendar.events.readonly`，如果还想更改日程，再加上 `calendar.events.owned`。
 5. 在 **Clients** 中，创建一个类型为 **Desktop app** 的客户端。
 6. 在 Wallfacer 的**自建应用**中输入它的客户端 ID 和客户端密钥，然后点击**保存**。
 7. 之后会出现 **Google** 一行，点击旁边的**连接**，再点击**打开**，勾选 Google 请求的两项权限。请使用运行 Wallfacer 的那台电脑上的浏览器。
 
-**应用处于测试状态时，Google 会在 7 天后结束每个连接**，你需要重新连接。要保持连接，请在 **Audience** 中发布应用。之后 Google 会警告说它没有审核过这个应用。这是你自己的应用，可以继续。
+**应用处于测试状态时，Google 会在 7 天后结束每个连接**，之后需要重新连接。要保持连接，请在 **Audience** 中发布应用。之后 Google 会警告说它没有审核过这个应用。这是自己创建的应用，可以继续。
 
 ## 更改日历中的日程
 
@@ -64,7 +64,7 @@ macOS 会显示启动 Wallfacer 的程序名称，例如“终端”，并把权
 
 有些日程不能在这里更改，并会说明原因：
 
-- 有其他参与者的日程，不论是你邀请了他们，还是他们邀请了你。更改需要通知他们，这应当在你的日历程序中完成。
+- 有其他参与者的日程，不论是你邀请了他们，还是他们邀请了你。更改需要通知他们，这应当在日历程序中完成。
 - Google 上的生日、不在办公室的时间和其他特殊类型的日程。
 - 在 Google 上，属于其他人的日历中的日程，即使你在那里有权更改。
 

@@ -4,7 +4,7 @@ Wallfacer 可以通过设置页面、`~/.latere/.env` 中的环境变量和命�
 
 ## 设置页面
 
-从侧边栏底部的菜单打开**设置**，或按 `Cmd+,`（或 `Ctrl+,`）。设置的侧边列出全部页面。在手机上先显示列表，打开一个页面后，可以从顶部返回列表。以工作区名称命名的一组页面只与这个工作区有关，见[工作区](workspaces.md#changing-one)。开关、列表和数字更改后立即保存。数字超出范围时不会保存，原因显示在输入框旁边。每次只发送更改过的内容，所以即使同时在 `.env` 中编辑了另一项设置，那项编辑也会保留。
+点击侧边栏底部的齿轮图标打开**设置**（侧边栏收起时，在底部的菜单中），或按 `Cmd+,`（或 `Ctrl+,`）。设置的侧边列出全部页面。在手机上先显示列表，打开一个页面后，可以从顶部返回列表。以工作区名称命名的一组页面只与这个工作区有关，见[工作区](workspaces.md#changing-one)。开关、列表和数字更改后立即保存。数字超出范围时不会保存，原因显示在输入框旁边。每次只发送更改过的内容，所以即使同时在 `.env` 中编辑了另一项设置，那项编辑也会保留。
 
 ### 运行
 
@@ -69,7 +69,7 @@ Wallfacer 通过这台电脑上的程序运行账号的模型，例如用 Claude
 
 可以使用哪些 Latere 的模型，取决于你为它的密钥选择了哪些。列表中是每个厂商最新的模型，其余的在**旧版本**中。
 
-Agent 以你的用户账号的全部权限运行。请只在你信任的电脑上运行 Wallfacer。
+Agent 以当前用户账号的全部权限运行。请只在信任的电脑上运行 Wallfacer。
 
 #### 其他服务商
 
@@ -115,10 +115,10 @@ Agent 以你的用户账号的全部权限运行。请只在你信任的电脑�
 
 **通知内容**中的开关最初全部关闭，对所有工作区有效。[提醒](schedule.md#reminders)在各个日程中设置。
 
-- **等你处理**：任务在等你处理或已经失败；工作无法合并；合并或发布后的[钩子](workspaces.md#after-merging-and-after-release)失败；有人[写了关于任务的消息](team.md#writing-about-a-task)，或请你领取任务。[自动](automation.md)接下来会自动进行的步骤不会通知，例如再试一次。自动合并的工作和没有响应的远程仓库，会先等 10 分钟再通知。
+- **等待处理**：任务正在等待处理或已经失败；工作无法合并；合并或发布后的[钩子](workspaces.md#after-merging-and-after-release)失败；有人[写了关于任务的消息](team.md#writing-about-a-task)，或请你领取任务。[自动](automation.md)接下来会自动进行的步骤不会通知，例如再试一次。自动合并的工作和没有响应的远程仓库，会先等 10 分钟再通知。
 - **检查**：合并工作的目标分支上，检查开始失败。需要[连接 GitHub](#github)。工作区里有工作在进行时，以及合并后的 2 小时内，会监视分支。
 - **错误**：工作区的某个[来源](shipping.md#in-production)出现新的错误，或者某个地址无法访问。有来源的工作区没有打开时，也会监视。
-- **每日摘要**：今天有多少日程，[收件箱](inbox.md)中有多少事项等你处理，以及从昨天起合并了什么。可以选择时间和星期几。每天一次；如果当时 Wallfacer 没有运行，最多会晚 4 小时送达；没有内容时不发送。
+- **每日摘要**：今天有多少日程，[收件箱](inbox.md)中有多少事项等待处理，以及从昨天起合并了什么。可以选择时间和星期几。每天一次；如果当时 Wallfacer 没有运行，最多会晚 4 小时送达；没有内容时不发送。
 
 每件事只通知一次。同时出现的多件事合并为一条通知。开启之前就已经存在的事项不会通知。
 
@@ -126,7 +126,7 @@ Agent 以你的用户账号的全部权限运行。请只在你信任的电脑�
 
 你不在电脑前时，Slack 可以把通知发到手机上。只有 2 分钟内没有人使用 Wallfacer，才会发送。已经在这里看过的不会发送：重新使用页面后，等待发送的通知也不再发送。同时出现的通知合并为一条消息。
 
-1. 点击 **Slack** 和**创建应用**，在打开的页面选择你的 Slack 工作区，然后点击 **Create**。这个应用属于你，它只能向你选择的位置写消息。
+1. 点击 **Slack** 和**创建应用**，在打开的页面选择 Slack 工作区，然后点击 **Create**。这个应用归创建者所有，它只能向选定的位置写消息。
 2. 在应用中打开 **Incoming Webhooks**。如果 **Activate Incoming Webhooks** 是关闭的，请开启。点击 **Add New Webhook to Workspace**，选择自己的名字，再点击 **Allow**。可能需要 Slack 的管理员批准这个应用。
 3. 复制 **Webhook URLs for Your Workspace** 下的网址，在这里输入，然后点击**连接**。第一条消息会立即送达。
 
@@ -140,7 +140,7 @@ Agent 以你的用户账号的全部权限运行。请只在你信任的电脑�
 
 ### GitHub
 
-GitHub 在**连接**页面中占一行。Wallfacer 通过你自己的 GitHub 应用连接你的 GitHub 账号，这个应用只需要创建一次。
+GitHub 在**连接**页面中占一行。连接 GitHub 账号需要先创建一个个人的 GitHub 应用，Wallfacer 通过它连接。这个应用只需要创建一次。
 
 1. 打开**自建应用**，点击**创建应用**。GitHub 上会打开表单，权限已经填好。在那里勾选 **Enable Device Flow**，保持 **Expire user authorization tokens** 开启，然后创建应用。
 2. 输入应用的**客户端 ID**，并把应用网址中 `/apps/` 后面的部分作为名称输入。使用 GitHub Enterprise Server 时，还要输入它的地址。点击**保存**。
@@ -149,11 +149,11 @@ GitHub 在**连接**页面中占一行。Wallfacer 通过你自己的 GitHub 应
 
 1. 点击**连接**。页面会显示一个验证码。
 2. 点击**打开**，在那里输入验证码并允许这个应用。也可以在另一台设备上完成。
-3. 页面会显示你的账号名称。点击**仓库**，会打开 GitHub 上的页面，在那里选择应用可以访问哪些仓库。
+3. 页面会显示账号名称。点击**仓库**，会打开 GitHub 上的页面，在那里选择应用可以访问哪些仓库。
 
 点击**断开**会从这台电脑上删除连接。这个应用在 GitHub 上仍然得到允许，直到你在随后给出的页面上移除它。
 
-Wallfacer 在 GitHub 上的操作都以你的名义进行，并且只能访问你和应用都有权访问的内容。连接与 [API 密钥](#key-storage)存放在同一个地方，也就是钥匙串或文件 `github.secret`。Agent 得不到它。
+Wallfacer 在 GitHub 上的操作都以所连接账号的名义进行，并且只能访问这个账号和应用都有权访问的内容。连接与 [API 密钥](#key-storage)存放在同一个地方，也就是钥匙串或文件 `github.secret`。Agent 得不到它。
 
 换用另一个应用时，需要重新连接。如果应用是在 Wallfacer 能够读取 issue 之前注册的，需要在 GitHub 的应用设置中，在 **Permissions & events** 下为它添加 **Issues: Read-only**。GitHub 会要求安装了应用的人同意。没有这项权限时，其他功能不受影响。
 
@@ -166,7 +166,7 @@ Linear 在**连接**页面中占一行。连接 Linear 账号后，新任务可�
 1. 点击**创建密钥**，会打开 Linear 中的账号页面，在那里创建个人密钥。如果密钥只有读取权限，可以列出 issue，但工作合并后 issue 不会关闭。
 2. 输入密钥，点击**连接**。Wallfacer 会立即试用密钥，并显示它属于谁。
 
-Wallfacer 能看到你能看到的 issue，由它关闭的 issue 会记在你的名下。密钥与 [API 密钥](#key-storage)存放在同一个地方，也就是钥匙串或文件 `linear.secret`，之后不再显示。Agent 得不到它。每个人在这里只有一个密钥，所以只能使用一个 Linear 工作区的 issue。
+Wallfacer 能看到密钥所属账号能看到的 issue，由它关闭的 issue 会记在这个账号名下。密钥与 [API 密钥](#key-storage)存放在同一个地方，也就是钥匙串或文件 `linear.secret`，之后不再显示。Agent 得不到它。每个人在这里只有一个密钥，所以只能使用一个 Linear 工作区的 issue。
 
 点击**断开**会从这台电脑上删除密钥。它在 Linear 中仍然有效，直到你在那里移除。
 
@@ -178,7 +178,7 @@ Wallfacer 能看到你能看到的 issue，由它关闭的 issue 会记在你的
 
 ### 组织
 
-这里列出这台电脑加入的组织，以及每个组织的服务器和你的身份；没有连接时，还会显示原因。团队在组织中共享[看板](team.md)、[规则](rules.md)和[设计文档的评论](comments.md#in-a-team)。
+这里列出这台电脑加入的组织，以及每个组织的服务器和加入时使用的身份；没有连接时，还会显示原因。团队在组织中共享[看板](team.md)、[规则](rules.md)和[设计文档的评论](comments.md#in-a-team)。
 
 - **加入**：输入服务器的地址。步骤见[连接到服务器](plan.md#connecting-to-a-server)。
 - **退出**：断开这台电脑与一个组织的连接。你仍然是成员，工作区也会保留。
@@ -200,7 +200,7 @@ Wallfacer 能看到你能看到的 issue，由它关闭的 issue 会记在你的
 
 选择**这台电脑**时，请安装这个程序，在 macOS 上运行 `brew install whisper.cpp`，再下载一个模型，也就是文件名以 `ggml-` 开头的文件。[模型页面](https://huggingface.co/ggerganov/whisper.cpp)上可以下载。模型越大，错误越少，用时越长。列表中是 `~/.cache/whisper.cpp`、`~/whisper.cpp/models` 和程序所在文件夹中的模型；要使用别处的模型，点击**其他…**。
 
-选择**服务**时，请输入它的地址、模型的名称和你的密钥。可以使用 OpenAI、Groq，或任何接口相同（`/v1/audio/transcriptions`）的服务，也包括你自己运行的服务。地址以 `https://` 开头；以 `http://` 开头的地址只能指向这台电脑。密钥与 [API 密钥](#key-storage)存放在同一个地方，之后不再显示。更改地址后，需要重新输入密钥。
+选择**服务**时，请输入它的地址、模型的名称和密钥。可以使用 OpenAI、Groq，或任何接口相同（`/v1/audio/transcriptions`）的服务，也包括自己运行的服务。地址以 `https://` 开头；以 `http://` 开头的地址只能指向这台电脑。密钥与 [API 密钥](#key-storage)存放在同一个地方，之后不再显示。更改地址后，需要重新输入密钥。
 
 **测试**旁边的**录音**最多录制 10 秒，然后显示转写结果。
 
@@ -215,7 +215,7 @@ Wallfacer 能看到你能看到的 issue，由它关闭的 issue 会记在你的
 
 有新版本时，页面会显示它的版本号、更新内容的链接，以及安装它的命令。侧边栏底部的菜单上会出现一个圆点，菜单中会多出写有版本号的**更新**，点击后打开这个页面。请停止 Wallfacer，运行命令，然后重新启动。在 Windows 上，或者程序的名称不是 `wallfacer` 时，只有链接：请从链接的页面下载新版本，替换旧的程序。
 
-Wallfacer 启动时会向 GitHub 查询最新的版本，之后每天查询一次。它不会发送关于你、你的电脑或当前版本的任何信息。在[设置文件](#files-and-locations)中设置 `WALLFACER_LOOK_FOR_UPDATES=false` 后不再查询，也就不会显示新版本。开发版本从不查询。
+Wallfacer 启动时会向 GitHub 查询最新的版本，之后每天查询一次。它不会发送关于用户、电脑或当前版本的任何信息。在[设置文件](#files-and-locations)中设置 `WALLFACER_LOOK_FOR_UPDATES=false` 后不再查询，也就不会显示新版本。开发版本从不查询。
 
 ## 指令
 
@@ -232,7 +232,7 @@ Wallfacer 启动时会向 GitHub 查询最新的版本，之后每天查询一�
 | 规划（没有设计文档） | `spec_system_empty.tmpl` | 工作区还没有设计文档时，加到规划中 |
 | 规划 | `spec_system_nonempty.tmpl` | 工作区有设计文档后，加到规划中 |
 
-更改一条指令后，你的内容会保存为 `~/.latere/prompts/` 中的同名文件。也可以手动编写这个文件。页面会标出哪些指令更改过，并拒绝不是有效模板的内容。这个页面使用接口 `/api/system-prompts`。点击**重置**会删除这个文件。
+更改一条指令后，新的内容会保存为 `~/.latere/prompts/` 中的同名文件。也可以手动编写这个文件。页面会标出哪些指令更改过，并拒绝不是有效模板的内容。这个页面使用接口 `/api/system-prompts`。点击**重置**会删除这个文件。
 
 ## 命令行参考
 
@@ -258,7 +258,7 @@ wallfacer run [flags]
 
 没有账号也可以启动。有账号可以使用后，agent 才能工作，见[模型](#models)。
 
-按 Ctrl-C 会结束 Wallfacer 和当时正在工作的 agent，关闭终端也一样。正在进行的任务会在下次启动后等你处理。要让 Wallfacer 脱离终端运行，请用 `nohup wallfacer run &` 启动。
+按 Ctrl-C 会结束 Wallfacer 和当时正在工作的 agent，关闭终端也一样。正在进行的任务会在下次启动后等待处理。要让 Wallfacer 脱离终端运行，请用 `nohup wallfacer run &` 启动。
 
 `:8080` 表示监听这台电脑的所有地址，所以同一网络中的[其他设备](other-devices.md)也能连接。任务、文件和设置只有凭服务器的密钥，或者从你允许的设备上才能打开。不含数据的控制台页面和 [`/metrics`](oversight.md#from-another-program) 不需要密钥。使用 `-addr 127.0.0.1:8080` 时，只有这台电脑能连接服务器。
 
@@ -447,9 +447,9 @@ wallfacer web restore <file>
 | 变量 | 默认值 | 说明 |
 |---|---|---|
 | `WALLFACER_URL` | | 成员打开服务器的地址，例如 `https://wallfacer.example.com`。登录服务会让浏览器返回这个地址，邀请链接也以它开头 |
-| `WALLFACER_SIGNIN` | | 用来登录的服务，按按钮的顺序排列：`google`、`github`，或你自己取的、由字母和数字组成的名称，例如 `company` |
-| `WALLFACER_SIGNIN_<SERVICE>_CLIENT_ID` | | 服务给你的客户端 ID |
-| `WALLFACER_SIGNIN_<SERVICE>_CLIENT_SECRET` | | 服务给你的客户端密钥（如果有）。Google 和 GitHub 总是会给 |
+| `WALLFACER_SIGNIN` | | 用来登录的服务，按按钮的顺序排列：`google`、`github`，或自己取的、由字母和数字组成的名称，例如 `company` |
+| `WALLFACER_SIGNIN_<SERVICE>_CLIENT_ID` | | 服务提供的客户端 ID |
+| `WALLFACER_SIGNIN_<SERVICE>_CLIENT_SECRET` | | 服务提供的客户端密钥（如果有）。Google 和 GitHub 总是会提供 |
 | `WALLFACER_SIGNIN_<SERVICE>_ISSUER` | Google 的地址，或 `https://github.com` | 服务的地址，必须以 `https://` 开头。对于 GitHub，只有使用 GitHub Enterprise Server 时才需要设置 |
 | `WALLFACER_SIGNIN_<SERVICE>_NAME` | `Google`、`GitHub`，或你取的名称 | 按钮上的名称 |
 
@@ -475,7 +475,7 @@ WALLFACER_SIGNIN_COMPANY_NAME=Example Inc.
 
 ##### 在 Google 注册
 
-1. 打开 [Google Cloud 控制台](https://console.cloud.google.com/auth/clients)，选择或创建一个项目，并按要求设置同意屏幕。**内部**只允许你的 Google Workspace 中的成员登录。**外部**在应用发布后允许所有 Google 账号登录，在此之前只允许你列出的测试用户。
+1. 打开 [Google Cloud 控制台](https://console.cloud.google.com/auth/clients)，选择或创建一个项目，并按要求设置同意屏幕。**内部**只允许所属 Google Workspace 中的成员登录。**外部**在应用发布后允许所有 Google 账号登录，在此之前只允许列出的测试用户。
 2. 在**客户端**中，选择**创建客户端**，类型选择 **Web 应用**。
 3. 在**已获授权的重定向 URI** 中，输入 `<WALLFACER_URL>/signin/google/callback`，例如 `https://wallfacer.example.com/signin/google/callback`。
 4. 把客户端 ID 和客户端密钥复制到设置中。
@@ -484,7 +484,7 @@ WALLFACER_SIGNIN_COMPANY_NAME=Example Inc.
 
 ##### 在 GitHub 注册
 
-OAuth app 和 GitHub App 都可以使用。在你的账号或组织中，打开 **Settings › Developer settings**。
+OAuth app 和 GitHub App 都可以使用。在个人账号或组织中，打开 **Settings › Developer settings**。
 
 - **OAuth app**：选择 **OAuth Apps › New OAuth app**。在 **Homepage URL** 中输入服务器的地址，在 **Authorization callback URL** 中输入 `<WALLFACER_URL>/signin/github/callback`。所有 GitHub 账号都可以登录。
 - **GitHub App**：选择 **GitHub Apps › New GitHub App**。在 **Homepage URL** 中输入服务器的地址，在 **Callback URL** 中输入 `<WALLFACER_URL>/signin/github/callback`。关闭 **Webhook** 下的 **Active**，不添加任何权限。**Only on this account** 只允许拥有这个应用的组织的成员登录，**Any account** 允许所有 GitHub 账号登录。
@@ -546,7 +546,7 @@ Agent 会得到文件和环境中的变量，但不包括 `WALLFACER_SERVER_API_
 | `WALLFACER_TERMINAL_ENABLED` | `true` | 控制台中的终端面板；设为 `false` 时关闭 |
 | `WALLFACER_KEEP_AWAKE` | `true` | Wallfacer 运行时防止电脑睡眠；设为 `false` 时允许睡眠 |
 | `WALLFACER_LOOK_FOR_UPDATES` | `true` | 每天向 GitHub 查询一次是否有新版本；设为 `false` 时从不查询 |
-| `WALLFACER_NOTIFY_WAITING` | `false` | 有工作等你处理时通知；[设置 › 通知](#notifications)会设置这个变量和下面三个 |
+| `WALLFACER_NOTIFY_WAITING` | `false` | 有工作等待处理时通知；[设置 › 通知](#notifications)会设置这个变量和下面三个 |
 | `WALLFACER_NOTIFY_FAILING` | `false` | 分支的检查开始失败时通知 |
 | `WALLFACER_NOTIFY_PRODUCTION` | `false` | 线上出现新的错误，或者某个地址无法访问时通知 |
 | `WALLFACER_NOTIFY_DAY` | | 发送每日摘要的时间和星期几，0 表示星期日，例如 `08:30 1,2,3,4,5`。没有写星期几时，每天发送 |
@@ -565,8 +565,8 @@ Agent 会得到文件和环境中的变量，但不包括 `WALLFACER_SERVER_API_
 | `WALLFACER_CONTAINER_CB_THRESHOLD` | `5` | 连续多少次未能启动 agent 后触发熔断，暂停启动 |
 | `WALLFACER_CONTAINER_CB_OPEN_SECONDS` | `30` | 触发熔断后，过多少秒再次尝试 |
 | `WALLFACER_WORKTREE_GC_INTERVAL` | `24h` | 多久清理一次：移除没有任务需要的工作副本，并删除 7 天未使用的文件（例如 `6h`） |
-| `WALLFACER_FLOWS_DIR` | `~/.latere/flows` | 存放你的工作流定义的文件夹；启动时加载，与内置的合并，文件夹有变化时重新加载 |
-| `WALLFACER_AGENTS_DIR` | `~/.latere/agents` | 存放你的 agent 定义的文件夹；加载和重新加载的方式相同 |
+| `WALLFACER_FLOWS_DIR` | `~/.latere/flows` | 存放用户创建的工作流定义的文件夹；启动时加载，与内置的合并，文件夹有变化时重新加载 |
+| `WALLFACER_AGENTS_DIR` | `~/.latere/agents` | 存放用户创建的 agent 定义的文件夹；加载和重新加载的方式相同 |
 | `WALLFACER_PROMPT_HISTORY_LIMIT` | | 任务保留多少个以前版本的内容 |
 | `WALLFACER_RETRY_HISTORY_LIMIT` | | 每个任务最多保留多少条重试记录 |
 | `WALLFACER_COORDINATION_URL` | | 在拥有 latere.ai 账号的人之间共享[设计文档的评论](plan.md#with-an-account-at-latereai)的服务器地址，`wss://<host>/api/coordination/ws`。电脑加入[组织](#organizations)后，它不起作用 |
@@ -586,7 +586,7 @@ Agent 会得到文件和环境中的变量，但不包括 `WALLFACER_SERVER_API_
 
 使用 `-home` 或 `WALLFACER_HOME` 时，由那个文件夹代替 `~/.latere`。
 
-在 0.8.0 及更早的版本中，这个文件夹是 `~/.wallfacer`。如果你已经有这个文件夹，首次执行 `wallfacer run` 会把它改名为 `~/.latere`，并在原处留下一个链接，所以你的脚本、未完成的任务和旧版本仍能找到它。如果无法这样做，例如 Windows 只在开发者模式下允许创建链接，Wallfacer 会继续使用 `~/.wallfacer`，并在启动时说明原因。
+在 0.8.0 及更早的版本中，这个文件夹是 `~/.wallfacer`。如果已经有这个文件夹，首次执行 `wallfacer run` 会把它改名为 `~/.latere`，并在原处留下一个链接，所以脚本、未完成的任务和旧版本仍能找到它。如果无法这样做，例如 Windows 只在开发者模式下允许创建链接，Wallfacer 会继续使用 `~/.wallfacer`，并在启动时说明原因。
 
 | 路径 | 内容 |
 |---|---|
@@ -601,9 +601,9 @@ Agent 会得到文件和环境中的变量，但不包括 `WALLFACER_SERVER_API_
 | `~/.latere/devices.json` | 可以使用控制台的[其他设备](other-devices.md)，不含它们的密钥 |
 | `~/.latere/linear.secret` | Linear 的密钥（不在钥匙串中时） |
 | `~/.latere/slack.secret` | Slack 中接收通知的网址（不在钥匙串中时） |
-| `~/.latere/server.json` | 这台电脑加入的组织、它们的服务器，以及你的身份 |
+| `~/.latere/server.json` | 这台电脑加入的组织、它们的服务器，以及加入时使用的身份 |
 | `~/.latere/server-….secret` | 每个组织的访问令牌（不在钥匙串中时） |
-| `~/.latere/calendars/` | 你的日程、为它们安排的工作，以及从已连接的日历中读取的内容 |
+| `~/.latere/calendars/` | 自己的日程、为它们安排的工作，以及从已连接的日历中读取的内容 |
 | `~/.latere/calendar-….secret` | 日历的地址和 Google 的连接（不在钥匙串中时） |
 | `~/.latere/notices.json` | 最近 2 周的通知，显示在[收件箱](inbox.md)中 |
 | `~/.latere/recording.json` | 录音怎样转写，以及保留多久 |

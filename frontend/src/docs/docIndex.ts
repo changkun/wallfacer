@@ -42,7 +42,7 @@ const lists: Record<Language, DocEntry[]> = {
   zh: [
     { slug: 'guide/getting-started', title: "快速开始", section: "入门", desc: "安装 Wallfacer，完成第一个任务。" },
     { slug: 'guide/concepts', title: "基本概念", section: "入门", desc: "工作区、任务、设计文档、agent 和工作流分别是什么，怎样配合。" },
-    { slug: 'guide/inbox', title: "收件箱", section: "使用", desc: "等你处理的事情，以及每件事的下一步。" },
+    { slug: 'guide/inbox', title: "收件箱", section: "使用", desc: "等待处理的事情，以及每件事的下一步。" },
     { slug: 'guide/board', title: "看板", section: "使用", desc: "编写任务，开始任务，查看并合并结果。" },
     { slug: 'guide/team', title: "团队", section: "使用", desc: "所有人共用一个看板：编写、领取和指派任务。" },
     { slug: 'guide/preview', title: "预览", section: "使用", desc: "启动任务里的应用，合并之前先试用更改。" },
@@ -52,7 +52,7 @@ const lists: Record<Language, DocEntry[]> = {
     { slug: 'guide/comments', title: "评论", section: "使用", desc: "在设计文档、代码或更改的某一行写评论，由 agent 修改。" },
     { slug: 'guide/agent-graph', title: "Agent 和工作流", section: "使用", desc: "创建 agent，组合成工作流，并试运行。" },
     { slug: 'guide/schedule', title: "日程", section: "使用", desc: "接下来的安排、提醒，以及定时开始的工作。" },
-    { slug: 'guide/calendars', title: "日历", section: "使用", desc: "在日程里显示你的会议，来自 Apple 日历、Google 或 iCal 地址。" },
+    { slug: 'guide/calendars', title: "日历", section: "使用", desc: "在日程里显示会议，来自 Apple 日历、Google 或 iCal 地址。" },
     { slug: 'guide/routines', title: "定期任务", section: "使用", desc: "按周期反复开始的任务。" },
     { slug: 'guide/notes', title: "笔记", section: "使用", desc: "会议上说了什么，以及由此产生的任务和设计文档。" },
     { slug: 'guide/whiteboard', title: "白板", section: "使用", desc: "用现成的符号画架构图或界面，再交给 agent。" },
