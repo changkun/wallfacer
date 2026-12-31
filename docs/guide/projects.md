@@ -8,7 +8,7 @@ A workspace begins with one project, which is called **General**. You can rename
 
 ## Making one
 
-Press **+** beside **Projects** in the sidebar. On a phone, **Projects** is in the bar at the foot, and **+** is on its page. Give the project a name, and say in a sentence or two what should come out of it. The agents of the project read that sentence. It can stay empty.
+Press **+** beside **Projects** in the sidebar. On a phone, **Projects** is in the bar at the foot, and **+** is beside it. Give the project a name, and say in a sentence or two what should come out of it. The agents of the project read that sentence. It can stay empty.
 
 All that was there before stays in the first project.
 
@@ -55,7 +55,7 @@ A press on a task opens it, and the arrow at the top left leads back to the proj
 
 ### In a narrow window
 
-The conversation, the work, the plan and the notes are tabs, and one of them is shown. The number beside **Work** says how many tasks wait for you. On a phone the other chats are behind **History** in the menu at the top right.
+The conversation, the work, the plan and the notes are tabs, and one of them is shown. The number beside **Work** says how many tasks wait for you. On a phone the tabs are the bar at the foot, **+** is beside them, and the arrow at the top left leads to the list of projects. The other chats are behind **History** in the menu at the top right, and so is the filter by name.
 
 ## Seeing one or all
 
