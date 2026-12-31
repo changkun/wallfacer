@@ -814,9 +814,9 @@ const allFiles = async (page) => {
   for (const name of ['docs', 'All files']) await page.getByLabel(name, { exact: true }).click();
 };
 
-// A page of several files gets each of them, whatever way the browser asks for
+// An artifact of several files gets each of them, whatever way the browser asks for
 // it in, and leads to its second page.
-const openPage = press(/^The month in hours/);
+const openArtifact = (page) => page.getByRole('link', { name: 'The month in hours' }).click();
 const pageOfParts = async (page) => {
   const frame = page.frameLocator('iframe');
   await frame.getByText('Agents worked on 19 of 22 days.').waitFor();
@@ -1075,12 +1075,16 @@ export const SCENES = {
   } },
   'whiteboard-chat': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: tool('Chat', 'Chat about this') },
   'whiteboard-asked': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: steps(press('Spec'), (page) => page.getByRole('group', { name: 'Attached' }).waitFor()) },
-  'file-chat': { at: '/files', open: steps(openPage, tool('Chat', 'Chat about this')) },
-  'file-page': { at: '/files', open: openPage },
-  'file-page-of-parts': { at: '/files', open: steps(openPage, pageOfParts) },
-  'file-page-source': { at: '/files', open: steps(openPage, showSource) },
-  'file-page-delete': { at: '/files', open: steps(openPage, (page) => page.locator('.topbar').getByRole('button', { name: /^More/ }).click(), item('Delete')) },
-  'files-none': { at: '/files', before: answers('**/pages', { pages: [] }) },
+  'file-chat': { at: '/files?file=internal/entries/store.go', open: tool('Chat', 'Chat about this') },
+  'files-none': { at: '/files', before: (page) => page.route('**/files/touched', (route) => route.fulfill({ json: [] })) },
+  artifacts: { at: '/artifacts' },
+  'artifacts-none': { at: '/artifacts', before: answers('**/pages', { pages: [] }) },
+  artifact: { at: '/artifacts', open: openArtifact },
+  'artifact-of-parts': { at: '/artifacts', open: steps(openArtifact, pageOfParts) },
+  'artifact-source': { at: '/artifacts', open: steps(openArtifact, showSource) },
+  'artifact-edited': { at: '/artifacts', open: steps(openArtifact, showSource, writeIn, (page) => page.getByRole('link', { name: 'All artifacts' }).click()) },
+  'artifact-chat': { at: '/artifacts', open: steps(openArtifact, tool('Chat', 'Chat about this')) },
+  'artifact-delete': { at: '/artifacts', open: steps(openArtifact, (page) => page.locator('.topbar').getByRole('button', { name: /^More/ }).click(), item('Delete')) },
   agents: { at: '/settings?tab=agents' },
   'agents-busy': { at: '/settings?tab=agents', before: muchToDo, open: (page) => page.locator('.current-tasks__more').scrollIntoViewIfNeeded() },
   'agents-none': { at: '/settings?tab=agents', before: onlyBuiltIn },

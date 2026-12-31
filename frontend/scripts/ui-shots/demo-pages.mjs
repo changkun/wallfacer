@@ -16,7 +16,7 @@ export const PAGES = [
   ...Object.values(CHAT).filter((id) => !LEFT_OUT.includes(id)).map((id) => `/chat?chat=${id}`), '/chat?chat=new', '/chat?view=history',
   '/plan', '/plan?view=columns', '/plan?view=map', '/plan?view=next', '/plan?spec=specs/reports/csv-export.md', `/plan?task=${TASK.signInPage}`,
   '/notes', '/schedule', '/schedule?view=week', '/schedule?tab=routines', '/shipping', '/shipping?tab=releases', '/shipping?tab=errors', '/shipping/review?folder=/home/me/agentlog&number=39',
-  '/files', '/files?file=internal/entries/store.go&line=56', '/whiteboard', '/docs', '/docs/guide/board',
+  '/files', '/files?file=internal/entries/store.go&line=56', '/artifacts', '/whiteboard', '/docs', '/docs/guide/board',
   ...SETTINGS.map((tab) => `/settings?tab=${tab}`), '/settings?tab=agents&workflow=careful-change', '/settings?tab=agents&agent=planner', '/settings?tab=analytics&view=details', '/settings?tab=analytics&view=time',
   '/no-such-page',
 ];
