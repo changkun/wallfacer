@@ -73,11 +73,13 @@ const choose = (id: string) => emit('run', props.row.more!.find((m) => m.id === 
 .palette-context {
   flex-shrink: 4;
   color: var(--ink-3);
+  font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
 }
 .palette-snippet {
   flex: 1 1 0;
   color: var(--ink-3);
+  font-size: var(--fs-sm);
 }
 .palette-row[aria-selected='true'] :is(.palette-context, .palette-snippet) {
   color: var(--ink-2);
@@ -119,10 +121,6 @@ const choose = (id: string) => emit('run', props.row.more!.find((m) => m.id === 
   }
   .palette-title {
     flex-basis: 100%;
-  }
-  .palette-context,
-  .palette-snippet {
-    font-size: var(--fs-sm);
   }
 }
 </style>

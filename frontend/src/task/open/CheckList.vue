@@ -133,6 +133,7 @@ details[open] > .check .check__opens > svg {
 }
 .check__note {
   color: var(--ink-3);
+  font-size: var(--fs-sm);
 }
 summary.check > .check__says {
   display: -webkit-box;

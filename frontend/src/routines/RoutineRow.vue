@@ -81,6 +81,7 @@ const menu = computed(() => actions.menu(props.routine, ['run-now', 'delete']));
   margin-left: auto;
   padding-right: 8px;
   color: var(--ink-3);
+  font-size: var(--fs-sm);
 }
 .routine__last > a {
   display: inline-flex;
@@ -114,9 +115,6 @@ const menu = computed(() => actions.menu(props.routine, ['run-now', 'delete']));
   }
   .routine__what > .routine__when {
     flex: 1 1 0;
-  }
-  .routine__what > :not(.list-row__name) {
-    font-size: var(--fs-sm);
   }
   /* The name is right above, so the link takes a press from its own line to the end of the row. */
   .routine__last > a::after {

@@ -93,6 +93,7 @@ const emit = defineEmits<{ open: [] }>();
     flex: none;
   }
   .overview-row__about {
+    font-size: var(--fs-sm);
     white-space: normal;
   }
   /* Below the name, and not below its mark of 20px. */

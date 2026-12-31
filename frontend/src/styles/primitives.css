@@ -424,7 +424,7 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
   content: '\200E';
 }
 .row-meta {
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .row-help {
@@ -483,7 +483,7 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
 .group .row-help {
   line-height: 1.45;
 }
-/* What stands beside a name has its size, and is paler. */
+/* What stands beside the name of a setting has its size, and is paler. In a list it is smaller. */
 .group :is(.btn, .seg-btn, .state, .row > .row-help, .row > .row-meta, .row-end, .row-end > .row-help, .row-end > .row-meta) {
   font-size: var(--fs-base);
 }
@@ -681,6 +681,7 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
 .list-row__beside {
   flex: 0 9999 auto;
   color: var(--ink-3);
+  font-size: var(--fs-sm);
 }
 /* What ends every row: the first of them takes the room that is left. */
 .list-row__end {

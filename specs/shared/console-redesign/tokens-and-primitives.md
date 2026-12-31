@@ -337,8 +337,9 @@ control of 44px in it. Nothing is added for the control.
 
 **A group has no frame.** Its rows are `--h-control` high with 4px between them, and no line divides
 them. The heading, the names and the fields begin on the left edge of the page and every value ends
-on the right one; the ground under a pointer reaches 14px beyond both. What stands beside a name has
-its size and is paler, and only a sentence below it is smaller. A list to choose from is words with
+on the right one; the ground under a pointer reaches 14px beyond both. What stands beside the name of
+a setting has its size and is paler, and only a sentence below it is smaller. In a list of tasks, chats,
+notes or files, what is known of each is smaller beside the name as well. A list to choose from is words with
 an arrow, and only what a person writes in has a ground. The words of a button that ends a row end at
 the same edge as every other control. In a group of the settings (`ui/SettingsCard.vue`) `.row-field`
 is a word with a field beside it at any width, and `.row-stacks` puts what is beside its text below

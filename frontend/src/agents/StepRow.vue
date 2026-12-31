@@ -106,6 +106,7 @@ const about = computed(() => (props.state ? [props.state.label, props.state.numb
   }
   .step-row__about {
     max-width: 100%;
+    font-size: var(--fs-sm);
   }
 }
 </style>

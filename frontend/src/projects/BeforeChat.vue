@@ -74,7 +74,6 @@ const FIRST_STEPS: { icon: IconName; name: string; about: string; run?: () => vo
   }
 }
 .before .list-row__beside {
-  font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
 }
 .before__step {

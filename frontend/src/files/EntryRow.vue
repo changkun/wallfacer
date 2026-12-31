@@ -69,6 +69,7 @@ defineProps<{
   min-width: 0;
   overflow: hidden;
   color: var(--ink-3);
+  font-size: var(--fs-sm);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

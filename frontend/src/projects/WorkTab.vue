@@ -120,11 +120,8 @@ async function wasReleased() {
 .work__tag {
   font-weight: var(--fw-medium);
 }
-.work__released .list-row__beside,
 .work__live {
   font-size: var(--fs-sm);
-}
-.work__live {
   color: var(--ok-ink);
 }
 </style>

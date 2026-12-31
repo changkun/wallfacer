@@ -76,6 +76,7 @@ const run: Record<Action, () => unknown> = {
 .project-progress {
   flex: none;
   color: var(--ink-3);
+  font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }

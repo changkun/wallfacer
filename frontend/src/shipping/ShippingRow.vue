@@ -110,12 +110,14 @@ const press = besideControls(() => { if (props.to || props.href) row.value?.quer
 .ship-row__beside {
   flex: none;
   color: var(--ink-3);
+  font-size: var(--fs-sm);
 }
 /* What it is called matters more than the end of a long fact. */
 .ship-row__fact {
   flex: 0 1000 auto;
   overflow: hidden;
   color: var(--ink-3);
+  font-size: var(--fs-sm);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -192,7 +194,6 @@ const press = besideControls(() => { if (props.to || props.href) row.value?.quer
   }
   .ship-row__fact {
     flex: none;
-    font-size: var(--fs-sm);
     line-height: 18px;
   }
   /* The page of the row has them. */
