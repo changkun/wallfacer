@@ -53,13 +53,13 @@ describe('the rail', () => {
     await rail({ chats: [aChat('a', 'Rail')] });
     const groups = [...nav().querySelectorAll('.rail-group')].map((g) => [...g.querySelectorAll('h2, .nav-label')].map((l) => l.textContent));
     expect(groups).toEqual([
-      ['New chat', 'Search'], ['Inbox', 'Schedule', 'Library'], ['Projects', 'Reports', 'Search', 'General'], ['All projects', 'Board', 'Shipping'], ['Chats', 'Rail'],
+      ['New chat', 'Search'], ['Inbox', 'Schedule', 'Ideas', 'Library'], ['Projects', 'Reports', 'Search', 'General'], ['All projects', 'Board', 'Shipping'], ['Chats', 'Rail'],
     ]);
   });
 
   it('leads to its pages with a press, and marks the one on screen', async () => {
     const { router } = await rail();
-    for (const [name, path] of [['Inbox', '/inbox'], ['Schedule', '/schedule'], ['Library', '/notes'], ['Reports', '/projects/p1'], ['General', '/projects/first'], ['Shipping', '/shipping']]) {
+    for (const [name, path] of [['Inbox', '/inbox'], ['Schedule', '/schedule'], ['Ideas', '/notes'], ['Library', '/files'], ['Reports', '/projects/p1'], ['General', '/projects/first'], ['Shipping', '/shipping']]) {
       await press(name, nav());
       expect([router.currentRoute.value.path, current()]).toEqual([path, [name]]);
     }
@@ -77,16 +77,16 @@ describe('the rail', () => {
     expect(gear.getAttribute('aria-current')).toBeNull();
   });
 
-  it('leads to the page of the Library that was used last, also on the next visit, and marks it on all of them', async () => {
-    await rail({ at: '/files?file=/srv/app/main.go' });
-    expect(current()).toEqual(['Library']);
+  it.each([['Ideas', '/whiteboard', '/notes/n1']])('leads to the page of %s that was used last, also on the next visit, and marks it on all of them', async (name, last, other) => {
+    await rail({ at: last });
+    expect(current()).toEqual([name]);
     document.body.replaceChildren();
     const { router } = await rail();
     await router.push('/board');
-    await press('Library', nav());
-    expect(router.currentRoute.value.path).toBe('/files');
-    await router.push('/notes/n1');
-    expect(current()).toEqual(['Library']);
+    await press(name, nav());
+    expect(router.currentRoute.value.path).toBe(last);
+    await router.push(other);
+    expect(current()).toEqual([name]);
   });
 
   it('marks the project of the plan: that of the open spec, or the one that it shows', async () => {

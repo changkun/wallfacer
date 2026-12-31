@@ -18,11 +18,27 @@ export const FIRST_PAGES: NavItem[] = [
   { id: 'schedule', label: t('Schedule'), to: '/schedule', icon: 'calendar' },
 ];
 
-/** What there is to look up, one entry of the navigation with a tab for each. */
-export const LIBRARY_PAGES: NavItem[] = [
-  { id: 'notes', label: t('Notes'), to: NOTES, icon: 'notes' },
-  { id: 'files', label: t('Files'), to: FILES, icon: 'folder' },
-  { id: 'whiteboard', label: t('Whiteboard'), to: WHITEBOARD, icon: 'whiteboard' },
+/** Pages that share one entry of the navigation, with a tab for each. */
+export interface NavGroup {
+  id: string;
+  label: string;
+  icon: IconName;
+  pages: readonly NavItem[];
+}
+
+/** What a person has in mind, and what there is as a file. */
+export const PAGE_GROUPS: readonly NavGroup[] = [
+  {
+    id: 'ideas', label: t('Ideas'), icon: 'idea', pages: [
+      { id: 'notes', label: t('Notes'), to: NOTES, icon: 'notes' },
+      { id: 'whiteboard', label: t('Whiteboard'), to: WHITEBOARD, icon: 'whiteboard' },
+    ],
+  },
+  {
+    id: 'library', label: t('Library'), icon: 'folder', pages: [
+      { id: 'files', label: t('Files'), to: FILES, icon: 'folder' },
+    ],
+  },
 ];
 
 /** The work of all projects, below them. */
@@ -57,7 +73,7 @@ const FOUND_PAGES: NavItem[] = [
   { id: 'agents', label: t('Agents'), to: '/settings?tab=agents', icon: 'graph' },
 ];
 
-export const PAGES: NavItem[] = [...FIRST_PAGES, ...LIBRARY_PAGES, PROJECT_PAGE, ...WORK_PAGES, ...FOUND_PAGES, SETTINGS_PAGE, ...ACCOUNT_PAGES];
+export const PAGES: NavItem[] = [...FIRST_PAGES, ...PAGE_GROUPS.flatMap((g) => g.pages), PROJECT_PAGE, ...WORK_PAGES, ...FOUND_PAGES, SETTINGS_PAGE, ...ACCOUNT_PAGES];
 
 /** The page that an address is on or below. */
 export const pageAt = (path: string): NavItem | undefined => PAGES.find((i) => path === i.to || path.startsWith(`${i.to}/`));

@@ -61,6 +61,7 @@ export const ICONS = {
   graph: '<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="12" r="2.5"/><path d="M8.2 7l7.6 4M8.2 17l7.6-4"/>',
   heading: '<path d="M6 5v14M18 5v14M6 12h12"/>',
   history: '<path d="M3 3v6h6M3.05 13A9 9 0 1 0 6 5.3L3 9M12 7v5l4 2"/>',
+  idea: '<path d="M9.5 17.5v-.7c0-1-.5-1.6-1.1-2.2a5 5 0 1 1 7.2 0c-.6.6-1.1 1.2-1.1 2.2v.7zM10 21h4M12 2.5V3M4.5 11H4M20 11h-.5M6.3 5.3L6 5M17.7 5.3L18 5"/>',
   image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>',
   issue: '<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/>',
   italic: '<path d="M19 4h-9M14 20H5M15 4L9 20"/>',

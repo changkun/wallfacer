@@ -153,6 +153,6 @@ describe('the bar at the foot of a phone', () => {
     expect(bar()).toBeNull();
     await press('Navigation');
     // No bar is there that would have them.
-    expect(textsIn(document.querySelector('[role="dialog"] nav')!)).toContain('Inbox Projects Board Schedule Library Shipping');
+    expect(textsIn(document.querySelector('[role="dialog"] nav')!)).toContain('Inbox Projects Board Schedule Ideas Library Shipping');
   });
 });

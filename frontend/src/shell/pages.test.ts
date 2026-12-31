@@ -48,7 +48,7 @@ const barAtTheFoot = () => document.querySelector('nav[aria-label="Main pages"]'
 
 it.each([
   ['/files?file=/srv/app/main.go', 'All files', '/files'], ['/notes/n1', 'All notes', '/notes'],
-  ['/shipping/commit?folder=/srv/app&commit=abc', 'Shipping', '/shipping'], ['/shipping/review?folder=/srv/app&number=7', 'Shipping', '/shipping'], ['/whiteboard', 'Library', '/notes'],
+  ['/shipping/commit?folder=/srv/app&commit=abc', 'Shipping', '/shipping'], ['/shipping/review?folder=/srv/app&number=7', 'Shipping', '/shipping'], ['/whiteboard', 'Ideas', '/notes'],
 ])('%s is one thing on a phone, from which “%s” leads back', async (address, back, to) => {
   windowIs(390);
   const { router } = await open(address);

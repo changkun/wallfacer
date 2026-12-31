@@ -13,9 +13,9 @@ import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useUiStore } from '../stores/ui';
 import AccountMenu from './AccountMenu.vue';
 import BrandHome from './BrandHome.vue';
-import { useLibrary } from './library';
 import { useNewChat } from './newChat';
 import { PHONE_MENU, PHONE_PAGES, WORK_PAGES, entryAt } from './nav';
+import { usePageGroups } from './pageGroups';
 import { usePageSigns } from './pageSigns';
 import PageTile from './PageTile.vue';
 import RunningList from './RunningList.vue';
@@ -28,13 +28,13 @@ const workspace = useOpenWorkspaceStore();
 const ui = useUiStore();
 const signs = usePageSigns();
 
-const library = useLibrary();
+const { open: inGroup, entries } = usePageGroups();
 // Without a workspace the others all lead to its first page.
 const pages = computed(() => [
-  ...(workspace.id ? [...(oneThing.value ? PHONE_PAGES : []), library.entry.value, ...WORK_PAGES.filter((p) => !PHONE_PAGES.includes(p))] : []),
+  ...(workspace.id ? [...(oneThing.value ? PHONE_PAGES : []), ...entries.value, ...WORK_PAGES.filter((p) => !PHONE_PAGES.includes(p))] : []),
   ...PHONE_MENU,
 ]);
-const page = computed(() => (library.open.value ? library.entry.value : entryAt(pages.value, route))?.id);
+const page = computed(() => inGroup.value?.group.id ?? entryAt(pages.value, route)?.id);
 const newer = computed(() => config.server?.newer?.version);
 
 // The search opens the menu of workspaces, which is in the sheet.
@@ -110,7 +110,8 @@ function search() {
 }
 .more__pages {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* As wide as the longest name at least, so that all stand in one row on most phones. */
+  grid-template-columns: repeat(auto-fit, minmax(58px, 1fr));
   gap: 4px;
 }
 .more__page {

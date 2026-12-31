@@ -36,8 +36,8 @@ async function more<Call extends string>({ at = '/board', config = {} as Partial
 describe('the sheet behind More', () => {
   it('has the pages that the bar below it has not, each with one press', async () => {
     const { router } = await more();
-    expect(pages()).toEqual(['Library', 'Shipping', 'Settings', 'Docs']);
-    await press('Library', sheet()!);
+    expect(pages()).toEqual(['Ideas', 'Library', 'Shipping', 'Settings', 'Docs']);
+    await press('Ideas', sheet()!);
     expect(router.currentRoute.value.path).toBe('/notes');
     expect(sheet()).toBeNull();
   });
@@ -50,7 +50,7 @@ describe('the sheet behind More', () => {
     expect(document.querySelector('[role="dialog"][aria-label="Workspaces"]')).not.toBeNull();
   });
 
-  it.each([['/files', 'Library'], ['/shipping', 'Shipping'], ['/settings?tab=agents', 'Settings'], ['/settings?tab=analytics', 'Settings']])('marks for %s the entry that leads there: %s', async (at, name) => {
+  it.each([['/files', 'Library'], ['/whiteboard', 'Ideas'], ['/shipping', 'Shipping'], ['/settings?tab=agents', 'Settings'], ['/settings?tab=analytics', 'Settings']])('marks for %s the entry that leads there: %s', async (at, name) => {
     await more({ at });
     expect([...sheet()!.querySelectorAll('[aria-current="page"]')].map((e) => wordsOf(e as HTMLElement))).toEqual([name]);
   });
@@ -58,8 +58,8 @@ describe('the sheet behind More', () => {
   it('marks the page that is open, and closes with a press on it as well', async () => {
     await more({ at: '/notes' });
     const current = sheet()!.querySelector('[aria-current="page"]')!;
-    expect(wordsOf(current as HTMLElement)).toBe('Library');
-    await press('Library', sheet()!);
+    expect(wordsOf(current as HTMLElement)).toBe('Ideas');
+    await press('Ideas', sheet()!);
     expect(sheet()).toBeNull();
   });
 

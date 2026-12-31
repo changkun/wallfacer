@@ -24,9 +24,9 @@ import RunningList from './RunningList.vue';
 import WorkspaceBranches from './WorkspaceBranches.vue';
 import WorkspaceMenu from './WorkspaceMenu.vue';
 import { useHeldScroll } from './heldScroll';
-import { useLibrary } from './library';
 import { useNewChat } from './newChat';
 import { FIRST_PAGES, SETTINGS_PAGE, WORK_PAGES, pageOf } from './nav';
+import { usePageGroups } from './pageGroups';
 import { usePageSigns } from './pageSigns';
 
 const props = defineProps<{ collapsed: boolean; /** None is open: the product stands in its place, and there are no pages. */ noWorkspace?: boolean }>();
@@ -39,7 +39,7 @@ const prefs = usePrefsStore();
 
 const page = computed(() => pageOf(route)?.id);
 const signs = usePageSigns();
-const library = useLibrary();
+const { open: inGroup, entries } = usePageGroups();
 const projects = useProjectsStore();
 const newChat = useNewChat();
 const visited = useVisited();
@@ -91,7 +91,7 @@ const room = useHeldScroll(pages, () => props.collapsed);
       </div>
       <div class="rail-group">
         <RailLink v-for="item in FIRST_PAGES" :key="item.id" :item="item" :current="page === item.id" :folded="collapsed" :sign="signs[item.id]" />
-        <RailLink :item="library.entry.value" :current="!!library.open.value" :folded="collapsed" />
+        <RailLink v-for="item in entries" :key="item.id" :item="item" :current="inGroup?.group.id === item.id" :folded="collapsed" />
       </div>
       <section class="rail-group" aria-labelledby="rail-projects">
         <header class="rail-title">

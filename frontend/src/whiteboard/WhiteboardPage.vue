@@ -11,8 +11,8 @@ import { useOneThing } from '../ui/bar';
 import WorkspaceDrawings from './WorkspaceDrawings.vue';
 
 const phone = useMedia(PHONE);
-// Excalidraw has its own tools at the foot of a phone, and the tabs of the Library have no room.
-useOneThing(() => (phone.value ? { label: t('Library'), to: NOTES } : undefined));
+// Excalidraw has its own tools at the foot of a phone, and the tabs of the bar have no room.
+useOneThing(() => (phone.value ? { label: t('Ideas'), to: NOTES } : undefined));
 
 const workspace = useOpenWorkspaceStore();
 const router = useRouter();

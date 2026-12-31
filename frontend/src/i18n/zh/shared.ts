@@ -211,7 +211,7 @@ export const shared = {
   Find: '查找',
   Document: '文档',
   Goal: '目标',
-  Library: '资料库',
+  Ideas: '想法',
   Card: '卡片',
 
   // What a button does

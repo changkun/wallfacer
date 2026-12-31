@@ -14,9 +14,9 @@ import { useSubjectStore } from '../chat/subject';
 import { useDockStore } from '../terminal/dock';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
-import LibraryTabs from './LibraryTabs.vue';
-import { useLibrary } from './library';
+import GroupTabs from './GroupTabs.vue';
 import { pageAt } from './nav';
+import { usePageGroups } from './pageGroups';
 import RecordingMark from './RecordingMark.vue';
 import { t } from '../i18n';
 
@@ -37,7 +37,7 @@ const page = computed(() => {
   // The page of a project says itself which one it is.
   return projectOf(route.path) === undefined ? pageAt(route.path) : undefined;
 });
-const library = useLibrary();
+const { open: inGroup } = usePageGroups();
 const phone = useMedia(PHONE);
 /** A page of a phone from which nothing leads back. */
 const first = computed(() => phone.value && page.value?.to === route.path && !oneThing.value);
@@ -57,8 +57,8 @@ const commands = computed<BarCommand[]>(() => [
     <template #before>
       <button v-if="alone" type="button" class="icon-btn" title="Navigation" aria-label="Navigation" aria-haspopup="dialog" :aria-expanded="ui.showMore" @click="ui.showMore = true"><AppIcon name="menu" /></button>
     </template>
-    <!-- On a phone an open note or drawing has the way back instead. -->
-    <template v-if="library.open.value && !unnamed && !(phone && oneThing)" #name><LibraryTabs :open="library.open.value" /></template>
+    <!-- On a phone an open note, drawing, file or artifact has the way back instead. -->
+    <template v-if="inGroup && !unnamed && !(phone && oneThing)" #name><GroupTabs :group="inGroup.group" :open="inGroup.page" /></template>
     <RecordingMark />
     <template v-if="!barIsTight">
       <button

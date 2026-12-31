@@ -67,15 +67,17 @@ describe('the top bar', () => {
     expect(useChatWindowStore().open).toBe(true);
   });
 
-  it.each([['/notes', 'Notes'], ['/files', 'Files'], ['/files?file=a.go', 'Files'], ['/whiteboard', 'Whiteboard']])('has the pages of the Library as tabs at %s, and the open one is the name', async (at, name) => {
+  it.each([
+    ['/notes', 'Ideas', 'Notes', 'Whiteboard'], ['/whiteboard', 'Ideas', 'Whiteboard', 'Notes'],
+  ])('has at %s the pages of %s as tabs, and %s, which is open, is the name', async (at, group, name, other) => {
     const { host, router } = await show(Topbar, { pinia, at });
-    const tabs = () => [...host.querySelectorAll('nav[aria-label="Library"] a')];
-    expect(tabs().map((a) => a.textContent)).toEqual(['Notes', 'Files', 'Whiteboard']);
+    const tabs = () => [...host.querySelectorAll(`nav[aria-label="${group}"] a`)];
+    expect(tabs().map((a) => a.textContent)).toEqual(group === 'Ideas' ? ['Notes', 'Whiteboard'] : ['Files']);
     expect(tabs().filter((a) => a.getAttribute('aria-current') === 'page').map((a) => a.textContent)).toEqual([name]);
     expect([...host.querySelectorAll('h1')].map((h) => h.textContent)).toEqual([name]);
-    await press(name === 'Files' ? 'Notes' : 'Files', host);
-    expect(router.currentRoute.value.path).toBe(name === 'Files' ? '/notes' : '/files');
-    expect(host.querySelector('h1')!.textContent).toBe(name === 'Files' ? 'Notes' : 'Files');
+    await press(other, host);
+    expect(router.currentRoute.value.path).toBe(`/${other.toLowerCase()}`);
+    expect(host.querySelector('h1')!.textContent).toBe(other);
   });
 
   it('leaves the name of a project to its page', async () => {

@@ -13,6 +13,7 @@ export const shell = {
   'Sidebar width': '侧边栏宽度',
   'New chat ({0})': '新对话 ({0})',
   'Search and run commands ({0})': '搜索和运行命令 ({0})',
+  Library: '资料库',
   'Main pages': '主要页面',
   Branches: '分支',
   'Find or name a branch': '查找或新建分支',
