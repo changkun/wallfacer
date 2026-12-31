@@ -257,7 +257,7 @@ not repeated after a rebase, and then says "before 3 other changes came in".
 - **What is shown**: each command and instruction in full, by moment, and what differs from the version
   confirmed last. A file with characters that cannot be seen is refused, as in `shipchoice.Proposal`.
 - **The answers**: *Allow*, or *Ignore*; then the list of the workspace counts. They are in
-  `~/.wallfacer/hook-trust.json`, are about this computer and in no backup.
+  `~/.latere/hook-trust.json`, are about this computer and in no backup.
 - **Until then** nothing is skipped in silence. Automation starts no task there, a task at a moment waits, a
   landing leaves the line with the new problem `hooks`. One notice says so, also on a phone. The version
   confirmed before does not run instead: it is not the check that the repository asks for.

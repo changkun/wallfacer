@@ -62,7 +62,7 @@ flowchart LR
   host -->|"request on the input"| agent
   subgraph child["wallfacer agent"]
     agent["builtin.Main"] --> loop["Topos<br/>model, tools, summary"]
-    loop --> talk[("conversations<br/>~/.wallfacer/topos")]
+    loop --> talk[("conversations<br/>~/.latere/topos")]
   end
   agent -->|"events, one per line"| listener
   loop -->|"key and address<br/>of the account"| models["Claude, OpenAI, Latere"]
@@ -84,7 +84,7 @@ version of the library changes one package, and output that was stored stays rea
 
 ### A conversation is a folder
 
-The conversations are in a folder of their own, `~/.wallfacer/topos`, which the server names in the
+The conversations are in a folder of their own, `~/.latere/topos`, which the server names in the
 request. The agent never looks for it itself. Each entry is written as it happens, so an agent that
 was killed goes on with all it had done. A conversation that nobody has used for 30 days is
 removed. Backups leave them out: a task has its steps and answers, and an agent without its old

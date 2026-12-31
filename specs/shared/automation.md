@@ -209,7 +209,7 @@ Afterwards the release is in the list Releases, marked "automatic". Success is n
 
 ## Data
 
-`~/.wallfacer/workspaces.json`, for each workspace:
+`~/.latere/workspaces.json`, for each workspace:
 
 | Field | Type | Meaning |
 |---|---|---|
