@@ -97,6 +97,10 @@ const emit = defineEmits<{ fold: [] }>();
   gap: 4px;
   margin-left: auto;
 }
+/* Without any, the name reaches as far as the cards. */
+.board-column__controls:empty {
+  display: none;
+}
 .board-column--folded {
   align-items: center;
 }

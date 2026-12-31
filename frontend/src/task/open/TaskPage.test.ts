@@ -992,7 +992,7 @@ describe('on a phone', () => {
     expect([...document.querySelectorAll('[role="menuitem"]')].map((el) => el.getAttribute('aria-label') ?? textsIn(el))).toEqual(['Resume', 'Review', 'Review · Consensus', 'Review · Debate', 'Sync', 'Create pull request', 'Cancel', 'Delete']);
     // Nobody can tell the three from their names.
     expect(['Review', 'Review · Consensus', 'Review · Debate'].map((name) => control(name).getAttribute('aria-description'))).toEqual([
-      'One other agent checks the work', 'Several agents check it separately and vote', 'A reviewer names problems, the agent answers them',
+      'One other agent checks the work', 'Several agents check it, then vote', 'A reviewer and the agent discuss it',
     ]);
     await press('Review · Debate');
     await press('More actions');

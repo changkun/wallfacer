@@ -6,8 +6,8 @@ import { listOf, reviewIn } from './hooks';
 
 const WHAT: Record<ReviewMethod, string> = {
   one: t('One other agent checks the work'),
-  consensus: t('Several agents check it separately and vote'),
-  debate: t('A reviewer names problems, the agent answers them'),
+  consensus: t('Several agents check it, then vote'),
+  debate: t('A reviewer and the agent discuss it'),
 };
 
 export const REVIEWS = (Object.keys(REVIEW_METHOD) as ReviewMethod[]).map((method) => ({ method, label: REVIEW_METHOD[method], title: WHAT[method] }));

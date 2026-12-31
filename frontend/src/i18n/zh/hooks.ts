@@ -30,8 +30,8 @@ export const hooks = {
 
   // Who reviews the work
   'One other agent checks the work': '由另一个 agent 检查这项工作',
-  'Several agents check it separately and vote': '多个 agent 分别检查，然后投票',
-  'A reviewer names problems, the agent answers them': '评审者提出问题，agent 逐一回答',
+  'Several agents check it, then vote': '多个 agent 分别检查，然后投票',
+  'A reviewer and the agent discuss it': '评审者与 agent 讨论这项工作',
   'Reviewer {0}': '评审者 {0}',
   'Add reviewer': '添加评审者',
   'Remove reviewer {0}': '移除评审者 {0}',
