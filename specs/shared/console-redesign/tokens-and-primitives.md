@@ -9,7 +9,7 @@ affects:
   - frontend/tests/designSystem.test.ts
 effort: large
 created: 2026-09-05
-updated: 2026-12-30
+updated: 2026-12-31
 author: changkun
 dispatched_task_id: null
 ---
@@ -145,9 +145,19 @@ changes the fill or the ink and never the weight, since another weight moves the
 words. Small text is set 0.8 % closer than the face comes and titles 1.4 %
 (`--ls-text`, `--ls-title`); code keeps the widths of its own face.
 
-| | Values |
-|---|---|
-| Size | 10, 11, 12, **13**, 14, 15, 17, 22px, by token |
+| Token | Computer | Phone | For |
+|---|---|---|---|
+| `--fs-xs` | 12px | 13px | a key, a count, and the code of a diff, a step or a problem, which stands among other text |
+| `--fs-sm` | 13px | 14px | what stands beside or below a line, and the code of a file, a document or a log |
+| `--fs-base` | 14px | 16px | all other text: names, controls, fields, messages, the heading of a group |
+| `--fs-lg` | 16px | 17px | the title of a dialog, the name in the bar of a phone, and the text of a file that is read in full |
+| `--fs-xl` | 18px | 20px | the name of an open task, the first heading of a text, and the title of a page with one thing to do |
+| `--fs-2xl` | 24px | 28px | the title of a page |
+
+A component writes no size of its own, and no part of another size: an em in an em is a size that nobody
+has chosen. A text has its headings from the same scale, 18, 16 and 14px in a message and while it is
+written, 24, 18 and 16px as a file. Code within a line is one step below the text around it (`--code`),
+because the letters of the monospace font are larger.
 
 The interface is set in Inter: headings of groups, names, states, counts, tags,
 paths, branches and keys, all in sentence case and with figures of equal width
@@ -349,13 +359,18 @@ lists to choose from, switches.
 ## Tests
 
 `tests/designSystem.test.ts` reads the files. It computes the contrasts of every
-palette, and refuses a color, a weight, a radius or a size of type that is
+palette, and refuses a size of type that is no token, a color, a weight or a radius that is
 written in a component and has a token, a state that changes the weight, a blur outside `glass.css` or for a wide window, a movement or a time for one outside `motion.css` and the tokens, a small button with a frame,
 a palette that sets a derived value, and the monospace font, the strong weight or
 a round shape where this page does not name it. `stores/prefs.test.ts` holds the list
 of palettes in step with the script in `index.html` that sets the palette before
 the first paint. For glass it has the list of what may be made of it, and computes the contrast of
 its words over white, over black and over the ink of a button.
+
+What the browser makes of the sizes is measured: `scripts/ui-shots/inspect.mjs` takes the size and the
+weight of every visible text and of what a field shows, on every screen in every window, and names each
+that is not in the scale for this width, which it reads from the page. What has a type of its own is in
+`scripts/ui-shots/ownType.mjs`, each with its reason: the grid of a terminal, and the letter in a mark.
 
 ## Decisions
 
@@ -373,5 +388,7 @@ its words over white, over black and over the ink of a button.
 - A fill marks what is open. A white sheet with a shadow, a line below a tab and a
   wash of the accent say the same in three ways, and each needs attention of its
   own.
-- Body text is 13px, one step below the reading pages of other products, because
+- Body text is 14px, one step below the reading pages of other products, because
   four columns of tasks stand side by side.
+- The code of a diff is smaller than that of a file. It stands between two columns of numbers, often
+  beside a second pane, and a line that wraps is harder to compare than small letters are to read.
