@@ -916,7 +916,7 @@ export const answers = {
   'The note is empty. Type something or add a transcript first.': '笔记是空的，请先输入内容或添加逐字稿。',
 
   // Files
-  'This address is not valid any more. Open the page again from Files in the console.': '这个地址已失效，请从控制台的“文件”中重新打开页面。',
+  'This address is not valid any more. Open the page again in the console.': '这个地址已失效，请在控制台中重新打开页面。',
   'Choose a file or folder.': '请选择文件或文件夹。',
   'This file is outside the workspace and cannot be opened here.': '这个文件在工作区之外，无法在这里打开。',
   'This file or folder no longer exists. Reload the list.': '这个文件或文件夹已不存在，请重新加载列表。',
@@ -937,10 +937,10 @@ export const answers = {
   'This file has changed since you opened it. Reload it, or save again to overwrite it.': '这个文件在打开后有更改。请重新加载，或再次保存以覆盖它。',
   'This file is not plain text and cannot be saved here.': '这个文件不是纯文本，无法在这里保存。',
   'What tasks changed could not be read. See the server log.': '无法读取任务的更改，请查看服务器日志。',
-  'The pages could not be read. See the server log.': '无法读取页面，请查看服务器日志。',
-  'This page does not exist or was deleted.': '这个页面不存在，或者已删除。',
+  'The artifacts could not be read. See the server log.': '无法读取成果，请查看服务器日志。',
+  'This artifact does not exist or was deleted.': '这个成果不存在，或者已删除。',
   'This file is not a web page.': '这个文件不是网页。',
-  'The page could not be deleted. See the server log.': '无法删除页面，请查看服务器日志。',
+  'The artifact could not be deleted. See the server log.': '无法删除成果，请查看服务器日志。',
 
   // Drawings
   'This drawing does not exist or was deleted.': '这个白板不存在，或者已删除。',

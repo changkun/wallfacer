@@ -3,7 +3,8 @@
 
 // Package page knows the pages of a workspace: web pages and pictures that are made for a
 // person to look at. Those that are no part of a project are kept by Wallfacer, in the data
-// of the workspace, so that they work with every repository and leave nothing in it.
+// of the workspace, so that they work with every repository and leave nothing in it. The
+// console calls them artifacts.
 package page
 
 import (
@@ -102,7 +103,7 @@ func (f Folder) Make() error {
 // Tell says to an agent where it writes what the person wants to look at. Every agent of a
 // workspace gets the same text, and gets it nowhere else.
 func (f Folder) Tell() string {
-	return fmt.Sprintf("When the person asks for something to look at that is no part of the project, such as slides, a report or a chart, "+
+	return fmt.Sprintf("When the person asks for an artifact, which is something to look at that is no part of the project, such as slides, a report or a chart, "+
 		"write it into the folder %s and not into the repository: one HTML file with everything in it, and with a name that tells people what it is, such as `Release plan.html`. "+
 		"Write this name between backticks in your answer, without the folder: a press on it opens the file.", f.Dir())
 }

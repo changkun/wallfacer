@@ -73,10 +73,10 @@ func (e *Edge) mountContract(mux *http.ServeMux, table map[string]endpoint) {
 	}
 }
 
-// mountPages mounts the web pages that the page Files shows. They are not in
-// the contract, whose routes need the server key: the ticket in the address
-// opens them, which the console gets with the list. The path is singular, because
-// the console leads from /artifacts, where the page was before, to /files.
+// mountPages mounts the web pages that the console shows in Artifacts and in
+// Files. They are not in the contract, whose routes need the server key: the
+// ticket in the address opens them, which the console gets with the list. No
+// page of the console has this path.
 func mountPages(mux *http.ServeMux, h *handler.Handler) {
 	mux.HandleFunc("GET /page/{ticket}/{path...}", h.ServePage)
 }

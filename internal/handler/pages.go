@@ -17,13 +17,13 @@ import (
 
 var (
 	failPagesUnreadable = newFailure(http.StatusInternalServerError, "pages_unreadable",
-		"The pages could not be read. See the server log.")
+		"The artifacts could not be read. See the server log.")
 	failPageNotFound = newFailure(http.StatusNotFound, "page_not_found",
-		"This page does not exist or was deleted.")
+		"This artifact does not exist or was deleted.")
 	failNoWebPage = newFailure(http.StatusBadRequest, "file_no_web_page",
 		"This file is not a web page.")
 	failPageNotDeleted = newFailure(http.StatusInternalServerError, "page_not_deleted",
-		"The page could not be deleted. See the server log.")
+		"The artifact could not be deleted. See the server log.")
 )
 
 // pagePolicy goes with every file of a page. The sandbox takes the origin of the
@@ -34,7 +34,7 @@ var (
 // one; a page in such a window brings this policy with it again.
 const pagePolicy = "sandbox allow-scripts allow-forms allow-modals allow-downloads allow-popups allow-popups-to-escape-sandbox"
 
-// pages returns the pages that Wallfacer keeps for the workspace.
+// pages returns the pages that Wallfacer keeps for the workspace, which the console calls artifacts.
 func (b *Board) pages() page.Folder {
 	return page.Of(filepath.Join(b.workspace.DataDir, b.key))
 }
@@ -129,7 +129,7 @@ func (b *Board) DeletePage(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) ServePage(w http.ResponseWriter, r *http.Request) {
 	base := h.pageTickets.folder(r.PathValue("ticket"), time.Now())
 	if base == "" {
-		http.Error(w, "This address is not valid any more. Open the page again from Files in the console.", http.StatusNotFound)
+		http.Error(w, "This address is not valid any more. Open the page again in the console.", http.StatusNotFound)
 		return
 	}
 	rel := r.PathValue("path")
