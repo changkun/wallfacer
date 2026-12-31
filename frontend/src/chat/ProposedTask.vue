@@ -82,7 +82,8 @@ const status = computed(() => props.made && (props.made.queued_at ? { ...TASK_ST
 .proposed__line {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-content: center;
+  align-items: baseline; /* a long title has two lines, and the rest stands on the first */
   gap: 4px 8px;
   box-sizing: border-box;
   min-height: 40px;
@@ -102,6 +103,7 @@ const status = computed(() => props.made && (props.made.queued_at ? { ...TASK_ST
 }
 .proposed__line > svg {
   flex: none;
+  translate: 0 2px; /* to the middle of the letters */
   color: var(--ink-3);
 }
 .proposed__kind {
