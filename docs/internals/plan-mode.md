@@ -64,7 +64,7 @@ The app comes before `specs/`, because a folder that a pull brings would hide wh
 
 ### Specs in the App
 
-`~/.wallfacer/specs/<name>-<hash>/` has the specs of one repository for all workspaces with it. The hash is that of its path.
+`~/.latere/specs/<name>-<hash>/` has the specs of one repository for all workspaces with it. The hash is that of its path.
 
 - **It is a git repository of the app's own**, with the settings that keep it apart from those of the person: no hooks, no signature, no list of ignored files. So the rounds of a chat, undo, the archive and saves in the editor are the same code as in a repository (`Place.Versioned`). Nothing in it is pushed.
 - **`Keeper.Ready` makes it** when somebody is about to write. Looking for specs makes nothing.
@@ -180,7 +180,7 @@ A comment on a spec goes to the last chat about it. They are not in the reposito
 
 ## The Chat
 
-A chat is a conversation with an agent that works in the first folder of the workspace and can read and change files there. The agent has no working copy of its own: what it writes is in the user's folders at once. Chats are called threads in the code and are stored in `~/.wallfacer/agent-sessions/<data key>/threads/<id>/`.
+A chat is a conversation with an agent that works in the first folder of the workspace and can read and change files there. The agent has no working copy of its own: what it writes is in the user's folders at once. Chats are called threads in the code and are stored in `~/.latere/agent-sessions/<data key>/threads/<id>/`.
 
 `Runtime` holds the agent of each open workspace. **One message is answered at a time in a workspace.** `Runtime.Begin` claims the turn before anything is read or written. The agents of different workspaces answer at the same time. An answer goes on when the page shows another workspace, and keeps its own open until it is stored.
 

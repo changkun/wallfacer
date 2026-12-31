@@ -50,7 +50,7 @@ flowchart TB
     end
     Agents["Agent programs"]
     Repos["The user's repositories<br/>and working copies"]
-    Data["~/.wallfacer"]
+    Data["~/.latere"]
 
     Console -->|"HTTP, event streams"| Edge
     Edge --> Handler

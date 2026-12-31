@@ -8,9 +8,9 @@ Two kinds of data live elsewhere. The coordination server, which a team can shar
 
 ## Where the Files Are
 
-`placeOf` in `internal/cli/place.go` decides it once for every command: the folder of `-home` or `WALLFACER_HOME`, else `~/.wallfacer`, and in it `data/` and `.env`, unless a flag or a variable names another place for one of them. What is typed counts more than a variable. No other package looks for the home folder to find something of Wallfacer. On these pages `~/.wallfacer` stands for that folder.
+`placeOf` in `internal/cli/place.go` decides it once for every command: the folder of `-home` or `WALLFACER_HOME`, else `~/.latere`, and in it `data/` and `.env`, unless a flag or a variable names another place for one of them. What is typed counts more than a variable. No other package looks for the home folder to find something of Wallfacer. On these pages `~/.latere` stands for that folder. [The Earlier Folder](#the-earlier-folder) says what becomes of a `~/.wallfacer`.
 
-Each workspace has a storage key, called `DataKey` in the code: 16 hexadecimal characters that stay the same when the folders of the workspace change. Its tasks are in `~/.wallfacer/data/<data-key>/`. [Workspaces & Configuration](workspaces-and-config.md) explains where the key comes from and what else is in `~/.wallfacer`.
+Each workspace has a storage key, called `DataKey` in the code: 16 hexadecimal characters that stay the same when the folders of the workspace change. Its tasks are in `~/.latere/data/<data-key>/`. [Workspaces & Configuration](workspaces-and-config.md) explains where the key comes from and what else is in `~/.latere`.
 
 ```
 data/<data-key>/
@@ -37,9 +37,9 @@ data/<data-key>/
 
 A file exists only when there is something to put in it. A directory with a UUID as its name and no `task.json` is skipped. A `task.json` that cannot be read is logged, and the other tasks still load. `Store.UnreadTasks` has the folders of these tasks from the start of the store, the answer about the workspace returns them as `unread_tasks`, and the board shows them.
 
-What agents use for chats, their titles and commit messages included, for notes, for reviews of pull requests and for drafts of agents is counted in a separate place, `~/.wallfacer/agent-sessions/<data-key>/usage.jsonl`, because it belongs to no task.
+What agents use for chats, their titles and commit messages included, for notes, for reviews of pull requests and for drafts of agents is counted in a separate place, `~/.latere/agent-sessions/<data-key>/usage.jsonl`, because it belongs to no task.
 
-The [specs in the app](plan-mode.md#specs-in-the-app) are in `~/.wallfacer/specs/`, one directory for each repository. They belong to the repository and not to a workspace.
+The [specs in the app](plan-mode.md#specs-in-the-app) are in `~/.latere/specs/`, one directory for each repository. They belong to the repository and not to a workspace.
 
 Beside the tasks, `notes/` has the [notes](notes.md) of the workspace, `files/` the [files](#files-of-a-person) that nobody has sent yet, `comments.json` the [comments](comments.md) on specs and code, `whiteboards/` the [drawings](#drawings), `whiteboards-of-agents/` those that an agent works on now, `pages/` the [pages](#pages), `released.json` with the folder `released` the [hooks after releases](hooks.md#once-work-is-with-others), `automation.json` what the [automation](automation.md#tasks-that-make-themselves) has made by itself and must not make twice, and `projects.json` the [projects](workspaces-and-config.md#projects) once there is more than the first.
 
@@ -294,7 +294,7 @@ Usage in the settings reads two sources: the turns in `turn-usage.jsonl` and the
 
 ## Backups
 
-`internal/backup` saves the whole of `~/.wallfacer` in one zip and puts it back. `wallfacer backup`, `wallfacer restore` and **Settings › This computer** use it. The reasons are in `specs/local/backup.md`.
+`internal/backup` saves the whole of `~/.latere` in one zip and puts it back. `wallfacer backup`, `wallfacer restore` and **Settings › This computer** use it. The reasons are in `specs/local/backup.md`.
 
 **A new file is saved by default.** `leftOut` in `place.go` names what stays out: what can be made again, what belongs to this computer, and secrets. Whoever adds a file with a secret to the folder either gives it the ending `.secret`, which `envconfig.Secret` does, or names it there. Only then is it in no backup. For a secret in the keyring, add its name to `SecretNames` in `internal/edge/secretnames.go`; the keyring cannot be listed, so `--with-secrets` would miss it.
 
@@ -304,7 +304,7 @@ Usage in the settings reads two sources: the turns in `turn-usage.jsonl` and the
 
 **Complete or absent.** The zip is written beside its place as `.….part`, synchronized and renamed. The number `format` in its first file grows when an earlier version could not restore it correctly. That version then refuses it.
 
-**The daily one.** `backup.Keeper` belongs to the server. It looks every minute whether there is one of this day, keeps the latest seven, tries again an hour after a failure, and tells the person once a day. Its state is in `~/.wallfacer/backup.json`.
+**The daily one.** `backup.Keeper` belongs to the server. It looks every minute whether there is one of this day, keeps the latest seven, tries again an hour after a failure, and tells the person once a day. Its state is in `~/.latere/backup.json`.
 
 **The files** of both kinds of backup, that of a computer and that of a server, are written, named and deleted by `internal/pkg/backupfile`.
 
@@ -312,7 +312,7 @@ Usage in the settings reads two sources: the turns in `turn-usage.jsonl` and the
 
 `Restore` checks the list of files, unpacks beside the present ones, and only then moves: what is there into `before-restore-<time>/`, what was unpacked into its place. If a move fails, those before it are taken back. What a backup leaves out is not touched, so the working copies stay where git knows them.
 
-The server holds a shared lock on `~/.wallfacer/server.lock` from its start to its end (`internal/pkg/folderlock`), and `Restore` needs it alone. The system releases the lock of a process that dies, so the file being there says nothing. A backup and other servers with tasks of their own share the lock, so it says nothing about a second server; see [One Server for Each Data Folder](#one-server-for-each-data-folder).
+The server holds a shared lock on `~/.latere/server.lock` from its start to its end (`internal/pkg/folderlock`), and `Restore` needs it alone. The system releases the lock of a process that dies, so the file being there says nothing. A backup and other servers with tasks of their own share the lock, so it says nothing about a second server; see [One Server for Each Data Folder](#one-server-for-each-data-folder).
 
 ### A server for several people
 
@@ -323,13 +323,36 @@ The server holds a shared lock on `~/.wallfacer/server.lock` from its start to i
 - **A new table** belongs into `savedTables`, after the tables that it refers to, or into `unsavedTables` with the reason. `TestBackup_KnowsAllTables` fails otherwise. `edge_joins` is left out: its codes are there as they are and open the way for a computer, for ten minutes.
 - **The daily one** is made by the process that serves (`internal/server/daily.go`). What is in the folder says whether a day has one, because another process may have made it.
 
+## The Earlier Folder
+
+Up to version 0.8 the folder was `~/.wallfacer`. `internal/homefolder` finds the one to use, and moves the earlier one.
+
+| In the home folder | Used |
+|---|---|
+| `~/.latere` in which a Wallfacer has worked (`IsUsed`) | It. When `~/.wallfacer` has something too, the log names it |
+| `~/.wallfacer` alone, or beside an empty `~/.latere` | `wallfacer run` moves it to `~/.latere`. All other commands use it where it is |
+| `~/.wallfacer`, and a `~/.latere` with the files of another program | `~/.wallfacer` |
+| Neither | `~/.latere` |
+
+`Settle` moves it before the server reads anything, and only when neither `-home` nor `WALLFACER_HOME` names a folder:
+
+1. It takes the [lock of a restore](#restoring) and that of the [folder of the tasks](#one-server-for-each-data-folder), and asks at the address for a server of version 0.8, which holds none. It ends the agents that a server has left behind.
+2. It tries whether a link can be made there. Windows refuses that without developer mode.
+3. It writes `moved.json`, which says where the folder was, renames the folder, and makes the link `~/.wallfacer`.
+
+When one of these fails, the earlier folder stays and is used, and the log says why. Nothing is copied. `moved.json` stays, and no backup has it: each start makes the link again when it is missing, also after one that was cut off before step 3 was done.
+
+**Paths that are stored do not change.** The tasks have those of their working copies, git has them for the worktrees of version 0.8, and scripts have them too. All of them lead through the link. So code that asks whether a path is in a folder of Wallfacer uses `relpath.Contains`, which follows links, and does not compare the text.
+
+**Names that are made from the path** come from `homefolder.Known`, which returns the path that the folder had first. These are the session cookie and the entries in the keyring for GitHub, Linear, Slack, calendars and organizations.
+
 ## What Earlier Versions Have Stored
 
 Only `internal/migrate` knows the forms of earlier versions. It converts everything once, at the first start of a new version, and all other code reads the present form alone. The reasons and the list of what is converted are in `specs/local/stored-format.md`.
 
 `edge.Convert` runs it, before the server reads anything and before `wallfacer backup` does. `wallfacer auth` converts only which organizations the computer has joined. `wallfacer doctor` changes nothing and says when a conversion is due.
 
-**What says that it is done.** `format.json` in `~/.wallfacer` and in the folder of the tasks has the number of the form, which is `format` in `migrate.go`. A lower or missing number starts the conversion, and a higher one ends the start with `ErrNewer`. The settings and `server.json` have no number, because `--env-file` can name another file at each start. They are converted when they have something of an earlier form. The drawings are, when there is a file `whiteboard.json`.
+**What says that it is done.** `format.json` in `~/.latere` and in the folder of the tasks has the number of the form, which is `format` in `migrate.go`. A lower or missing number starts the conversion, and a higher one ends the start with `ErrNewer`. The settings and `server.json` have no number, because `--env-file` can name another file at each start. They are converted when they have something of an earlier form. The drawings are, when there is a file `whiteboard.json`.
 
 **What always holds:**
 
