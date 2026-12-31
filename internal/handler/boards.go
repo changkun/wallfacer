@@ -255,6 +255,22 @@ func (h *Handler) openAll(ctx context.Context) {
 	}
 }
 
+// readSettings has the boards go by the settings file after it was changed. limit says that it has
+// another limit of parallel tasks, and waiting and failing that the person wants to be told now
+// of what waits for them and of branches that fail.
+func (h *Handler) readSettings(limit, waiting, failing bool) {
+	h.cachedMaxParallel.Invalidate()
+	h.wishes.Invalidate()
+	h.settingsChanged() // which has the limit
+
+	h.eachBoard(func(b *Board) {
+		if limit { // more tasks may run now, in every workspace that has no limit of its own
+			b.startPasses(b.tryAutoPromote)
+		}
+		b.startListening(waiting, failing)
+	})
+}
+
 // closeIdle closes the boards that nobody has used for a while and that have
 // nothing to do.
 func (h *Handler) closeIdle(now time.Time) {

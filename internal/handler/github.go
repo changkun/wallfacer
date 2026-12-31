@@ -122,7 +122,7 @@ func (h *Handler) SetGitHubApp(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failGitHubAppAddress, nil)
 		return
 	}
-	if err := envconfig.Update(h.envFile, envconfig.Updates{GitHubURL: &app.URL, GitHubClientID: &app.ClientID, GitHubApp: &app.Name}); err != nil {
+	if err := envconfig.Update(h.EnvFile(), envconfig.Updates{GitHubURL: &app.URL, GitHubClientID: &app.ClientID, GitHubApp: &app.Name}); err != nil {
 		fail(w, r, failSettingsNotSaved, err)
 		return
 	}

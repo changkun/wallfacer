@@ -175,5 +175,10 @@ func (b *Board) RunReleasedHookAgain(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failHookAgain, nil)
 		return
 	}
-	runAgainAfterwards(w, r, runs[at], func(ctx context.Context) error { return b.runner.RunAgainAfterRelease(ctx, b.key, runs[at]) })
+	runAgainAfterwards(w, r, runs[at], func(ctx context.Context) error { return b.runAgainAfterRelease(ctx, runs[at]) })
+}
+
+// runAgainAfterRelease runs a hook again on the release after which it ran.
+func (b *Board) runAgainAfterRelease(ctx context.Context, run store.HookRun) error {
+	return b.runner.RunAgainAfterRelease(ctx, b.key, run)
 }

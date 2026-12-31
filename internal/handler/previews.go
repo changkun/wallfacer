@@ -73,7 +73,7 @@ func (b *Board) FindPrograms(w http.ResponseWriter, r *http.Request) {
 // previewKey returns the preview that a request is about. It answers the request when it
 // returns false. task is nil for the folders as they are.
 func (b *Board) previewKey(w http.ResponseWriter, r *http.Request) (key preview.Key, task *store.TaskRecord, ok bool) {
-	key = preview.Key{Workspace: b.id, Of: r.PathValue("of")}
+	key = preview.Key{Workspace: b.ID(), Of: r.PathValue("of")}
 	if key.Of == preview.Folder {
 		return key, nil, true
 	}
@@ -198,7 +198,7 @@ func (b *Board) PreviewOutput(w http.ResponseWriter, r *http.Request) {
 
 // sendPreviews sends the previews of the workspace unless the client knows them.
 func (s *boardStream) sendPreviews() error {
-	now := s.runner.Previews().Of(s.id)
+	now := s.runner.Previews().Of(s.ID())
 	if s.apps != nil && reflect.DeepEqual(s.apps, now) {
 		return nil
 	}

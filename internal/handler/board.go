@@ -259,6 +259,9 @@ func (b *Board) busy() bool {
 	})
 }
 
+// ID returns the ID of the workspace.
+func (b *Board) ID() string { return b.id }
+
 // Folders returns the folders of the workspace as they are now. There are none
 // when only its history is left. The caller may change the slice.
 func (b *Board) Folders() []string { return b.workspace.FoldersForKey(b.key) }

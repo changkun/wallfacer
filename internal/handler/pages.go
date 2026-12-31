@@ -6,7 +6,6 @@ package handler
 import (
 	"errors"
 	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"time"
@@ -68,17 +67,11 @@ func (b *Board) ListPages(w http.ResponseWriter, r *http.Request) {
 	list := make([]pageFile, len(files))
 	for i, file := range files {
 		list[i] = pageFile{
-			Folder: folder, Path: file.Path, Part: file.Part, URL: b.pageAddress(folder, file.Path),
+			Folder: folder, Path: file.Path, Part: file.Part, URL: b.pageTickets.address(folder, file.Path),
 			Size: file.Size, Modified: file.Modified,
 		}
 	}
 	reply.JSON(w, http.StatusOK, pageList{Pages: list})
-}
-
-// pageAddress returns where a browser can show a file of a folder for some hours. The page there
-// can read what else is in the folder and is of a kind that pages are made of.
-func (h *Handler) pageAddress(folder, name string) string {
-	return (&url.URL{Path: "/page/" + h.pageTickets.issue(folder, time.Now()) + "/" + name}).String()
 }
 
 // ExplorerPage tells where a browser can show the web page that a file of the workspace is. The
@@ -102,7 +95,7 @@ func (b *Board) ExplorerPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	reply.JSON(w, http.StatusOK, pageFile{
-		Folder: workspace, Path: filepath.ToSlash(within), URL: b.pageAddress(filepath.Clean(folder), name),
+		Folder: workspace, Path: filepath.ToSlash(within), URL: b.pageTickets.address(filepath.Clean(folder), name),
 		Size: info.Size(), Modified: info.ModTime(),
 	})
 }

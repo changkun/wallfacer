@@ -54,7 +54,7 @@ type Handler struct {
 	offers  offers
 
 	// pageTickets are the addresses under which pages can be read.
-	pageTickets pageTickets
+	pageTickets *pageTickets
 
 	version string // of this server, for /api/config
 	host    Host
@@ -130,6 +130,7 @@ func NewHandler(workspaces *workspace.Manager, r runner.Interface, configDir str
 		shipped:         shipping.NewStates(nil),
 		hearing:         make(chan struct{}, 1),
 		signIns:         programlogin.NewDesk(),
+		pageTickets:     &pageTickets{},
 		startTime:       time.Now(),
 		reg:             reg,
 	}

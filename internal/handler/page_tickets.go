@@ -6,6 +6,7 @@ package handler
 import (
 	"crypto/rand"
 	"maps"
+	"net/url"
 	"sync"
 	"time"
 )
@@ -31,6 +32,12 @@ type pageTickets struct {
 type pageTicket struct {
 	folder string
 	until  time.Time
+}
+
+// address returns where a browser can show a file of a folder for some hours. The page there
+// can read what else is in the folder and is of a kind that pages are made of.
+func (t *pageTickets) address(folder, name string) string {
+	return (&url.URL{Path: "/page/" + t.issue(folder, time.Now()) + "/" + name}).String()
 }
 
 // issue returns a ticket for folder. The same one is given until half of its

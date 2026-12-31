@@ -154,7 +154,7 @@ func (s *boardStream) sendRules() error {
 func (s *boardStream) sendProjects(ctx context.Context) error {
 	now, err := s.projectsHere()
 	if err != nil {
-		logger.Handler.WarnContext(ctx, "a page does not know the projects", "workspace", s.id, "error", err)
+		logger.Handler.WarnContext(ctx, "a page does not know the projects", "workspace", s.ID(), "error", err)
 		return nil
 	}
 	if reflect.DeepEqual(s.known, now) {
@@ -201,7 +201,7 @@ func (h *Handler) taskCounts() []taskCounts {
 
 // sendAgents sends the agents that work in the workspace unless the client knows them.
 func (s *boardStream) sendAgents() error {
-	now := s.runner.AtWork().In(s.id)
+	now := s.runner.AtWork().In(s.ID())
 	if s.agents != nil && reflect.DeepEqual(s.agents, now) {
 		return nil
 	}

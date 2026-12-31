@@ -139,7 +139,7 @@ type envConfigResponse struct {
 
 // GetEnvConfig returns the current env configuration with tokens masked.
 func (h *Handler) GetEnvConfig(w http.ResponseWriter, r *http.Request) {
-	cfg, err := envconfig.Parse(h.envFile)
+	cfg, err := envconfig.Parse(h.EnvFile())
 	if err != nil {
 		fail(w, r, failSettingsNotRead, err)
 		return
@@ -291,7 +291,7 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if err := envconfig.Update(h.envFile, updates); err != nil {
+	if err := envconfig.Update(h.EnvFile(), updates); err != nil {
 		fail(w, r, failSettingsNotSaved, err)
 		return
 	}
@@ -299,19 +299,7 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		h.host.LookForUpdates(*req.LookForUpdates)
 	}
 
-	// Invalidate the cached limit so the next call to maxConcurrentTasks re-reads the env file.
-	h.cachedMaxParallel.Invalidate()
-	h.wishes.Invalidate()
-	h.settingsChanged() // which has the limit
-
-	// More tasks may run now, in every workspace that has no limit of its own.
-	h.eachBoard(func(b *Board) {
-		if req.MaxParallelTasks != nil {
-			b.startPasses(b.tryAutoPromote) //nolint:contextcheck // the pass outlives the request
-		}
-		b.startListening(value(req.NotifyWaiting), value(req.NotifyFailing)) //nolint:contextcheck // the pass outlives the request
-	})
-
+	h.readSettings(req.MaxParallelTasks != nil, value(req.NotifyWaiting), value(req.NotifyFailing))
 	w.WriteHeader(http.StatusNoContent)
 }
 

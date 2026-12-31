@@ -70,7 +70,7 @@ func (h *Handler) StartSignIn(w http.ResponseWriter, r *http.Request) {
 		if login.Token == "" {
 			return nil
 		}
-		return envconfig.Set(h.envFile, map[string]string{login.Token: ""})
+		return envconfig.Set(h.EnvFile(), map[string]string{login.Token: ""})
 	}
 	if err := h.signIns.Start(r.Context(), id, bin, login, done); err != nil {
 		fail(w, r, failSignInNotStarted, err)
@@ -95,7 +95,7 @@ func (h *Handler) SignInStatus(w http.ResponseWriter, r *http.Request) {
 		is.Why = "The sign-in was not completed."
 	}
 	if state != programlogin.Waiting {
-		settings, err := envconfig.ReadRaw(h.envFile)
+		settings, err := envconfig.ReadRaw(h.EnvFile())
 		if err != nil {
 			fail(w, r, failSettingsNotRead, err)
 			return
