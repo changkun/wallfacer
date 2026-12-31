@@ -91,6 +91,7 @@ Before you use it:
 - **What the agent reads is sent to latere.ai and saved there**, in the log of the conversation. It can read everything in the folders you share, also a file with passwords such as `.env`.
 - **In a task or chat, nobody is asked** before the agent changes a file or runs a command in these folders. It can read what is in the services connected to your account at latere.ai, but Wallfacer allows it no changes there.
 - **For a chat, share the folders of the workspace too**, under `folders` in `~/.config/latere/device.yaml`. The agent can change files only in the first of them.
+- **It cannot open the files that you attach**, and in a chat it does not see the tasks of the board. Both are in folders of Wallfacer that you do not share. Copy what it needs into the message.
 - **Commands reach only the hosts that you allow**; see [The network](https://github.com/latere-ai/latere-cli/blob/main/docs/devices.md#the-network). In a task they cannot use git, unless you add the `.git` folder of the repository to `read_paths` in the same file, and then only to read. Wallfacer commits the work.
 - **Titles, summaries and commit messages need another account or an API key.** Without one, a task has the first words of its text as its name, and you write the commit message when you merge.
 - A conversation at latere.ai ends after 7 days. A task or chat that goes on later begins a new one there, and the agent is told what happened before.
