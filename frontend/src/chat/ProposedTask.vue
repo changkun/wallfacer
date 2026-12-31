@@ -14,6 +14,7 @@ import { taskName } from '../task/dependencies';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import type { ProposedTask } from './proposals';
+import { stateOf } from '../task/state';
 
 const props = defineProps<{
   chat: string;
@@ -35,7 +36,7 @@ const making = useAction(async (start: boolean) => {
   await nextTick();
   row.value?.querySelector('a')?.focus(); // the button that was pressed is gone
 }, { failed: t('The task was not created.') });
-const status = computed(() => props.made && (props.made.queued_at ? { ...TASK_STATUS.backlog, label: t('Starts next') } : TASK_STATUS[props.made.status]));
+const status = computed(() => props.made && (props.made.queued_at ? { ...TASK_STATUS.backlog, label: t('Starts next') } : stateOf(props.made)));
 </script>
 
 <template>
@@ -115,6 +116,7 @@ const status = computed(() => props.made && (props.made.queued_at ? { ...TASK_ST
   color: var(--ink-3);
 }
 .proposed__state[data-tone="ok"] { color: var(--ok-ink); }
+.proposed__state[data-tone="merged"] { color: var(--purple-ink); }
 .proposed__state[data-tone="warn"] { color: var(--warn-ink); }
 .proposed__state[data-tone="err"] { color: var(--err-ink); }
 .proposed__state[data-tone="run"] { color: var(--run-ink); }

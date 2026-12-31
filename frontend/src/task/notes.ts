@@ -248,10 +248,10 @@ export function notesOf(task: Task, { now, dependencies, way = 'merge', takenBac
       break;
     case 'done':
       notes.push(toAllow(task), hooked(task, 'landed'));
-      if (takenBack) notes.push(takenBack.status === 'done' ? { text: t('Reverted'), tone: 'pub' } : { text: t('Reverting'), tone: 'run' });
+      if (takenBack) notes.push(takenBack.status === 'done' ? { text: t('Reverted'), tone: 'neutral' } : { text: t('Reverting'), tone: 'run' });
       break;
     case 'cancelled':
-      notes.push({ text: TASK_STATUS.cancelled.label, tone: 'pub' });
+      notes.push({ text: TASK_STATUS.cancelled.label, tone: 'neutral' });
       break;
   }
   notes.push(...unread(task));

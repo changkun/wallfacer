@@ -7,7 +7,7 @@
 import { computed } from 'vue';
 import { RouterLink, type RouteLocationRaw } from 'vue-router';
 import type { TaskStatus } from '../api/types';
-import { TASK_STATUS } from '../lib/labels';
+import { MERGED, TASK_STATUS } from '../lib/labels';
 import { isOver } from '../lib/taskStatus';
 import type { Note } from '../task/notes';
 import { useIsOpenHere } from '../task/open/place';
@@ -21,6 +21,8 @@ const props = defineProps<{
   to: RouteLocationRaw;
   name: string;
   status: TaskStatus;
+  /** It is done, and its work is on its branch. */
+  merged?: boolean;
   /** Takes the place of the mark of the state, for what has none. */
   icon?: IconName;
   /** One line of a list, and not a card. */
@@ -39,7 +41,7 @@ const props = defineProps<{
 }>();
 
 const isOpen = useIsOpenHere(() => props.to);
-const state = computed(() => TASK_STATUS[props.status]);
+const state = computed(() => (props.merged ? MERGED : TASK_STATUS[props.status]));
 const over = computed(() => isOver(props));
 /** Where tasks of every state are listed, the marks stand under each other before the titles. */
 const leads = computed(() => props.row && !props.inColumn);
@@ -49,7 +51,7 @@ const notes = computed(() => (marked.value && !props.live ? props.notes.map((n, 
 </script>
 
 <template>
-  <article class="task-card" :class="[`task-card--${state.glyph}`, { 'task-card--row': row, 'task-card--wraps': wraps, 'task-card--over': over, 'task-card--open': isOpen }]">
+  <article class="task-card" :class="[`task-card--${TASK_STATUS[status].glyph}`, { 'task-card--row': row, 'task-card--wraps': wraps, 'task-card--over': over, 'task-card--open': isOpen }]">
     <template v-if="leads">
       <AppIcon v-if="icon" class="task-card__lead" :name="icon" :size="16" />
       <StateGlyph v-else class="task-card__lead" :glyph="state.glyph" :label="state.label" />

@@ -11,6 +11,8 @@ export interface ConfirmRequest {
   confirmLabel: string;
   cancelLabel: string;
   danger: boolean;
+  /** Its button merges, and is green. */
+  merges: boolean;
   /** When true the dialog has only a single dismiss button (alert mode). */
   alert: boolean;
   /** When set, dialog renders a text input pre-filled with this value (prompt mode). */
@@ -23,6 +25,7 @@ export interface ConfirmOptions {
   confirmLabel?: string;
   cancelLabel?: string;
   danger?: boolean;
+  merges?: boolean;
 }
 
 export interface PromptOptions {
@@ -32,6 +35,7 @@ export interface PromptOptions {
   placeholder?: string;
   confirmLabel?: string;
   cancelLabel?: string;
+  merges?: boolean;
 }
 
 export const useDialogStore = defineStore('dialog', () => {
@@ -68,6 +72,7 @@ export const useDialogStore = defineStore('dialog', () => {
       confirmLabel: opts.confirmLabel ?? t('Confirm'),
       cancelLabel: opts.cancelLabel ?? t('Cancel'),
       danger: opts.danger ?? false,
+      merges: opts.merges ?? false,
       alert: false,
     }) as Promise<boolean>;
   }
@@ -82,6 +87,7 @@ export const useDialogStore = defineStore('dialog', () => {
       confirmLabel: 'OK',
       cancelLabel: 'OK',
       danger: false,
+      merges: false,
       alert: true,
     }) as Promise<boolean>;
   }
@@ -93,6 +99,7 @@ export const useDialogStore = defineStore('dialog', () => {
       confirmLabel: opts.confirmLabel ?? 'OK',
       cancelLabel: opts.cancelLabel ?? t('Cancel'),
       danger: false,
+      merges: opts.merges ?? false,
       alert: false,
       prompt: { initial: opts.initial ?? '', placeholder: opts.placeholder },
     }) as Promise<string | null>;

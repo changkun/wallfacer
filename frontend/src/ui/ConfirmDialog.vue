@@ -52,7 +52,7 @@ watch(text, (value) => dialog.setPromptValue(value), { flush: 'sync' });
         />
         <div class="confirm__buttons">
           <button v-if="!dialog.active.alert" type="button" class="btn ghost" @click="dialog.dismiss()">{{ dialog.active.cancelLabel }}</button>
-          <button ref="forward" type="button" class="btn" :class="{ 'ghost danger': dialog.active.danger }" @click="dialog.accept()">
+          <button ref="forward" type="button" class="btn" :class="{ 'ghost danger': dialog.active.danger, merges: dialog.active.merges }" @click="dialog.accept()">
             {{ dialog.active.confirmLabel }}
           </button>
         </div>

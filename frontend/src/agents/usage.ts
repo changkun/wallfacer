@@ -2,9 +2,10 @@
 // run ended.
 import type { Task } from '../api/types';
 import { instant } from '../lib/format';
-import { STEP_OUTCOME, TASK_STATUS, type Glyph } from '../lib/labels';
+import { STEP_OUTCOME, type Glyph } from '../lib/labels';
 import { isWorking } from '../lib/taskStatus';
 import { USUAL } from './definitions';
+import { stateOf } from '../task/state';
 
 /** A task whose agents have begun. */
 const hasRun = (t: Task) => t.kind !== 'routine' && !!t.steps?.length;
@@ -21,7 +22,7 @@ const newest = (tasks: Task[]): Task | undefined => tasks.toSorted((a, b) => ins
 /** The last run of a workflow, with the state of its task. */
 export function lastRunOf(tasks: readonly Task[], workflow: string): Run | undefined {
   const task = newest(runsOf(tasks, workflow));
-  return task && { glyph: TASK_STATUS[task.status].glyph, at: task.updated_at };
+  return task && { glyph: stateOf(task).glyph, at: task.updated_at };
 }
 /** The last run of an agent, with what it did last in the task. */
 export function lastRunOfAgent(tasks: readonly Task[], agent: string): Run | undefined {

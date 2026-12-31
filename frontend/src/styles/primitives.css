@@ -139,11 +139,21 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
   color: var(--ink);
   border-color: var(--rule-2);
 }
+/* What merges, or opens a pull request, is green as on GitHub, in every rank and wherever it stands. */
+.btn.merges:not(.ghost) {
+  background: var(--merge);
+  color: var(--merge-fg);
+  border-color: transparent;
+}
+.btn.merges:not(.ghost):hover {
+  background: color-mix(in srgb, var(--merge) 86%, var(--ink));
+  color: var(--merge-fg);
+}
 /* Where it begins or ends a line, its words stand on the edge of what is around it. */
 .btn.quiet.at-edge {
   margin-left: calc(-1 * var(--beside));
 }
-.btn.quiet.at-end {
+.btn.quiet.at-end:not(.merges) {
   margin-right: calc(-1 * var(--beside));
 }
 /* The same for an icon of 14px in its button. */
@@ -338,7 +348,7 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
 .state-warn { --tone: var(--warn); }
 .state-run { --tone: var(--run); }
 .state-err { --tone: var(--err); }
-.state-pub { --tone: var(--purple); }
+.state-merged { --tone: var(--purple); }
 
 /* ---- rows ----
    A row and a foot are as high as each other: with its line and a control of 40px for a

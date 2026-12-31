@@ -3,7 +3,6 @@
 // the chat, which is about it while it is open. Looking at it changes nothing.
 import { computed, watch } from 'vue';
 import { RouterLink } from 'vue-router';
-import { TASK_STATUS } from '../lib/labels';
 import { taskLink } from '../lib/links';
 import { useTaskStore } from '../stores/tasks';
 import { taskName } from '../task/dependencies';
@@ -13,6 +12,7 @@ import PageFrame from '../ui/PageFrame.vue';
 import { useResource } from '../ui/resource';
 import ReadingView from './ReadingView.vue';
 import StateLine from './StateLine.vue';
+import { stateOf } from '../task/state';
 
 const props = defineProps<{ id: string }>();
 const tasks = useTaskStore();
@@ -24,7 +24,7 @@ const task = computed(() => tasks.find(props.id));
 
 <template>
   <PageFrame :title="task ? taskName(task) : t('Task')" width="text">
-    <StateLine v-if="task" class="prompt__state" :glyph="TASK_STATUS[task.status].glyph" :label="TASK_STATUS[task.status].label">
+    <StateLine v-if="task" class="prompt__state" :glyph="stateOf(task).glyph" :label="stateOf(task).label">
       <AtFoot v-slot="{ there }" as="step"><RouterLink class="btn" :class="{ sm: !there }" :to="taskLink(id)" aria-label="Open task">Open</RouterLink></AtFoot>
     </StateLine>
     <LoadState :of="asked" failed="The task could not be opened.">

@@ -4,21 +4,21 @@
 import type { Answer, AnswerProblem, BackupFault, CalendarKind, CalendarProblemCode, CommentState, EventFixed, EvidenceKind, FailureCategory, HookMoment, HookOutcome, IssueTracker, LandingProblem, LandingStep, ModelAccount, PreviewEnd, PreviewPhase, ProductionKind, ProductionProblem, ReleaseRhythm, ReviewFaultState, ReviewMethod, Role, SandboxActivity, SignInFailure, SoundKeep, SpeechBy, SpeechProblem, StepOutcome, TaskStatus } from '../api/types.gen';
 import { t } from '../i18n';
 
-export type Tone = 'neutral' | 'run' | 'warn' | 'ok' | 'err' | 'pub';
+export type Tone = 'neutral' | 'run' | 'warn' | 'ok' | 'err' | 'merged';
 
 /**
  * The shape and the color of a state, the same for a task, a spec, a check and a run. "part"
  * is a ring that is closed as far as the work has come. See ui/StateGlyph.vue.
  */
-export type Glyph = 'todo' | 'ready' | 'part' | 'run' | 'wait' | 'done' | 'failed' | 'cancelled';
+export type Glyph = 'todo' | 'ready' | 'part' | 'run' | 'wait' | 'done' | 'merged' | 'failed' | 'cancelled';
 
 export const GLYPH: Record<Glyph, string> = {
-  todo: t('Not started'), ready: t('Ready'), part: t('Partly done'), run: t('Running'), wait: t('Waiting'), done: t('Done'), failed: t('Failed'), cancelled: t('Cancelled'),
+  todo: t('Not started'), ready: t('Ready'), part: t('Partly done'), run: t('Running'), wait: t('Waiting'), done: t('Done'), merged: t('Merged'), failed: t('Failed'), cancelled: t('Cancelled'),
 };
 
 /** The color of a state, wherever it is drawn: as its mark, or as a part of a map. */
 export const GLYPH_COLOR: Record<Glyph, string> = {
-  todo: 'var(--ink-4)', ready: 'var(--ink-3)', part: 'var(--run)', run: 'var(--run)', wait: 'var(--warn)', done: 'var(--ok)', failed: 'var(--err)', cancelled: 'var(--ink-4)',
+  todo: 'var(--ink-4)', ready: 'var(--ink-3)', part: 'var(--run)', run: 'var(--run)', wait: 'var(--warn)', done: 'var(--ok)', merged: 'var(--purple)', failed: 'var(--err)', cancelled: 'var(--ink-4)',
 };
 
 /** Where people keep their issues. */
@@ -32,8 +32,11 @@ export const TASK_STATUS: Record<TaskStatus, { label: string; tone: Tone; glyph:
   waiting: { label: t('Waiting'), tone: 'warn', glyph: 'wait' },
   done: { label: t('Done'), tone: 'ok', glyph: 'done' },
   failed: { label: t('Failed'), tone: 'err', glyph: 'failed' },
-  cancelled: { label: t('Cancelled'), tone: 'pub', glyph: 'cancelled' },
+  cancelled: { label: t('Cancelled'), tone: 'neutral', glyph: 'cancelled' },
 };
+
+/** What a task is called that is done and whose work is on its branch, and a pull request that was merged. */
+export const MERGED: { label: string; tone: Tone; glyph: Glyph } = { label: GLYPH.merged, tone: 'merged', glyph: 'merged' };
 
 /** How a turn of an agent has ended. */
 export const STEP_OUTCOME: Record<StepOutcome, { label: string; tone: Tone; glyph: Glyph }> = {

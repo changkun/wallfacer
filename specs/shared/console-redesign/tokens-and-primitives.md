@@ -53,7 +53,8 @@ own is told apart by that; it wears the dark theme in light as well (`darkGround
 `stores/prefs.ts`).
 
 **Controls have no color of their own.** A button, a switch, a checkbox, a chosen
-tab and a tick are ink and grey, and in Graphite the accent is ink too. That leaves
+tab and a tick are ink and grey, and in Graphite the accent is ink too. The one exception is the button
+that merges or opens a pull request, which is green (`.btn.merges`). That leaves
 color for what the system reports, for names and for the accent, which is for links, the
 focus and what is new. A choice that a browser still has stored from an
 earlier set gives Graphite.
@@ -80,9 +81,11 @@ The values are in the stylesheet.
 | `--warn` | waits for a person |
 | `--run` | at work |
 | `--err` | failed |
-| `--purple` | plans, published |
+| `--purple` | plans, merged |
 | `--gold`, `--gold-fg` | the one mark that must not be overlooked |
 | `--exchange`, `--exchange-fg` | the button that syncs a branch with its remote |
+| `--merge`, `--merge-fg` | the button that merges or opens a pull request |
+| `--write-below` | the room below a field at the foot of a page or a panel, so that two beside each other end at one height |
 
 Each of the six colors $c$ has two derived forms:
 
@@ -242,10 +245,11 @@ own.
 | `.btn` | the ink button, which starts the work of a screen: one for each screen or dialog |
 | `.btn.ghost` | with a hairline: the other ways to go on, at the foot of a dialog or the head of a page |
 | `.btn.quiet` | words without a frame, for every control inside the content; `.lead` has the hairline and is the next step among several, `.block` is a line of a list that begins something new, `.at-edge` puts its words on the left edge of the text around it and `.at-end` on the right one, as for an `.icon-btn` |
+| `.merges` | the button that merges or opens a pull request, in green, whatever its rank |
 | `.danger`, `.dashed`, `.sm`, `.lg`, `.block` | what a button destroys, its size, its state |
 | `.icon-btn` | a button with an icon only, without a border; `.solid` is the ink one |
 | `.prompt-box`, `.prompt-box__bar` | the box in which a person writes Markdown, drawn by `ui/markdown/MarkdownField.vue`: the tools, the text, and below it in the same frame what concerns it |
-| `.state` with `-ok`, `-warn`, `-run`, `-err`, `-pub`, and `.pulse` | a state in a word or two behind a dot, which has the color |
+| `.state` with `-ok`, `-warn`, `-run`, `-err`, `-merged`, and `.pulse` | a state in a word or two behind a dot, which has the color |
 | `.list-rows`, `.list-row`, `.list-row__name`, `.list-row__beside`, `.list-row__end`, `.list-none` | a list on the page or in a menu, without a frame: rows of one height, a mark, the name, what is known of it in grey right behind, and what ends every row |
 | `.list-cards` | a list whose items need more than a line: each is a `ui/ListCard.vue`, with where it is, a mark, the name, why it is there and its buttons |
 | `.menu-rows`, `.menu-rows__name` | a group of such rows in a menu, and its name |

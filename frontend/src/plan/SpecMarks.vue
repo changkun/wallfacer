@@ -5,7 +5,6 @@ import { computed } from 'vue';
 import { t } from '../i18n';
 import { dayNamedBy } from '../lib/days';
 import { date } from '../lib/format';
-import { TASK_STATUS } from '../lib/labels';
 import { useSpecStore, type Spec } from '../stores/specs';
 import { taskName } from '../task/dependencies';
 import AppIcon from '../ui/AppIcon.vue';
@@ -14,6 +13,7 @@ import { useTaskOf } from './marks';
 import { statusOf } from './specStatus';
 import { isArchived } from './tree';
 import type { Property } from './view';
+import { stateOf } from '../task/state';
 
 const props = defineProps<{ spec: Spec; shown: readonly Property[] }>();
 const specs = useSpecStore();
@@ -25,7 +25,7 @@ const progress = computed(() => (props.spec.is_leaf ? undefined : specs.progress
 const task = computed(() => {
   const found = taskOf(props.spec);
   if (!found) return undefined;
-  const { label, tone } = TASK_STATUS[found.status];
+  const { label, tone } = stateOf(found);
   return { title: t('Task: {0}, {1}', taskName(found), label.toLowerCase()), tone };
 });
 </script>
@@ -69,6 +69,9 @@ const task = computed(() => {
 }
 .marks__task--warn {
   color: var(--warn);
+}
+.marks__task--merged {
+  color: var(--purple);
 }
 .marks__task--ok {
   color: var(--ok);

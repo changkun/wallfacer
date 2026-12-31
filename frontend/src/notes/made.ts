@@ -2,7 +2,7 @@
 import { computed, watch } from 'vue';
 import type { TaskShipping } from '../api/types.gen';
 import { t } from '../i18n';
-import { TASK_STATUS, type Glyph } from '../lib/labels';
+import { type Glyph } from '../lib/labels';
 import { specLink, taskLink } from '../lib/links';
 import { statusOf } from '../plan/specStatus';
 import { call } from '../stores/call';
@@ -13,6 +13,7 @@ import { useResource } from '../ui/resource';
 import { useWhileSeen } from '../ui/whileSeen';
 import { farOf, isOpen } from './facts';
 import type { Proposal } from './server';
+import { stateOf } from '../task/state';
 
 const EVERY_MS = 30_000;
 
@@ -48,7 +49,7 @@ export function useMade(of: () => Proposal) {
       return { to: specLink(spec.id, spec.folder), name: now?.spec.title || spec.title || spec.id, glyph: state?.glyph, far: state?.label ?? '' };
     }
     if (!id || isOpen(of(), () => task.value === null)) return null;
-    const state = task.value && TASK_STATUS[task.value.status];
+    const state = task.value && stateOf(task.value);
     const shipped = farOf(shipping.data.value?.ways ?? []);
     const far = shipping.error.value ? t('The status could not be loaded.') : shipped && task.value?.status === 'done' ? shipped : [state?.label, shipped].filter(Boolean).join(t(', ', { as: 'between facts' }));
     return { to: taskLink(id), name: task.value ? taskName(task.value) : title, glyph: state?.glyph, far };

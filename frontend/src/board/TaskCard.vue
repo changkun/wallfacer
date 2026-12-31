@@ -4,11 +4,13 @@
 // menu and the open task have the same. A phone has no menu on a card: it would lie below the round
 // button at the foot, and the open task has all of it.
 import { RouterLink } from 'vue-router';
+import { MERGED } from '../lib/labels';
 import { taskLink } from '../lib/links';
 import { standingOf } from '../preview/previews';
 import ProjectTile from '../projects/ProjectTile.vue';
 import { TASK_ACTIONS } from '../task/actions';
 import NoteLine from '../task/NoteLine.vue';
+import { stateOf } from '../task/state';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu from '../ui/AppMenu.vue';
 import ChangeSize from '../ui/ChangeSize.vue';
@@ -23,7 +25,7 @@ const { board, actions, name, naming, facts, late, reporter, app, live, model, e
 
 <template>
   <CardFrame
-    :to="taskLink(task.id)" :name="name" :status="task.status" :row="row" :in-column="inColumn" :live="live" :notes="facts.notes" :dated="dated" :waited="waited"
+    :to="taskLink(task.id)" :name="name" :status="task.status" :merged="stateOf(task) === MERGED" :row="row" :in-column="inColumn" :live="live" :notes="facts.notes" :dated="dated" :waited="waited"
     :wraps="board.large && !row" :class="{ 'task-card--fresh': fresh }"
     :data-task="task.id" :data-keeps-focus="task.id" @keydown="onKeydown"
   >
@@ -64,12 +66,12 @@ const { board, actions, name, naming, facts, late, reporter, app, live, model, e
       <span v-if="spec" class="task-card__named" title="Spec"><AppIcon name="plan" :size="12" /> {{ spec }}</span>
       <span v-if="reporter" :title="reporter.title">from {{ reporter.name }}</span>
       <span v-if="spent">{{ spent }}</span>
-      <span v-if="facts.landed" class="task-card__landed" :title="facts.landed.title"><AppIcon v-if="facts.landed.branch" name="branch" :size="12" /> <span>{{ facts.landed.text }}</span></span>
+      <span v-if="facts.landed" class="task-card__landed" :title="facts.landed.title"><AppIcon v-if="facts.landed.branch" class="task-card__merged" name="merge" :size="12" /> <span>{{ facts.landed.text }}</span></span>
     </template>
     <template v-if="facts.size" #size><ChangeSize :added="facts.size.added" :removed="facts.size.removed" :files="facts.size.files" :short="!row" /></template>
     <template v-if="main" #steps>
       <button
-        type="button" class="reach task-card__step" :class="main.id === 'start' ? 'icon-btn sm task-card__step--icon' : 'btn quiet lead'"
+        type="button" class="reach task-card__step" :class="main.id === 'start' ? 'icon-btn sm task-card__step--icon' : ['btn quiet lead', { merges: main.merges }]"
         :title="main.id === 'start' ? main.label : main.title" :aria-label="main.label" :disabled="actions.busy(task)" @click="actions.run(task, main.id)"
       ><AppIcon v-if="main.id === 'start'" :name="main.icon" :size="14" /><template v-else>{{ main.label }}</template></button>
     </template>

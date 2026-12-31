@@ -20,6 +20,9 @@ defineProps<{ dot: Dot; label?: string }>();
 .state-dot--ok {
   background: var(--ok);
 }
+.state-dot--merged {
+  background: var(--purple);
+}
 .state-dot--err {
   background: var(--err);
 }

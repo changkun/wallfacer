@@ -12,6 +12,7 @@ import { doingNow, useWorkNow } from '../task/now';
 import StateGlyph from '../ui/StateGlyph.vue';
 import { nameOf, USUAL, type Definitions } from './definitions';
 import PageSection from './PageSection.vue';
+import { stateOf } from '../task/state';
 
 const props = defineProps<{ of: Definitions; /** The short name of the workflow for new tasks. */ usual: string }>();
 const MOST = 5;
@@ -40,7 +41,7 @@ const factsOf = (task: Task) => [several.value && workflowOf(task) !== props.usu
     <ul class="rows current-tasks">
       <li v-for="t in shown" :key="t.id">
         <RouterLink class="row clickable current-tasks__task" :to="taskLink(t.id)">
-          <span class="current-tasks__state"><StateGlyph :glyph="TASK_STATUS[t.status].glyph" :label="TASK_STATUS[t.status].label" :size="14" /></span>
+          <span class="current-tasks__state"><StateGlyph :glyph="stateOf(t).glyph" :label="stateOf(t).label" :size="14" /></span>
           <span class="current-tasks__name">{{ taskName(t) }}</span>
           <span class="current-tasks__facts">{{ factsOf(t) }}</span>
         </RouterLink>

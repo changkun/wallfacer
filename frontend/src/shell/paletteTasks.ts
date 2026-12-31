@@ -5,7 +5,6 @@ import { useRouter } from 'vue-router';
 import type { Task } from '../api/types';
 import { orderTags } from '../board/tagBadge';
 import { ago, instant } from '../lib/format';
-import { TASK_STATUS } from '../lib/labels';
 import { taskLink } from '../lib/links';
 import { IN_TEXT, nameScore } from '../lib/nameScore';
 import { plainText } from '../lib/plainText';
@@ -17,12 +16,13 @@ import { taskName } from '../task/dependencies';
 import { excerpt, find, type PaletteAction, type PaletteRow, type PaletteSource } from './palette';
 import type { FoundTask } from './useServerSearch';
 import { t } from '../i18n';
+import { stateOf } from '../task/state';
 
 const isRoutine = (task: Task) => task.kind === 'routine';
 const changed = (task: Task) => task.updated_at || task.created_at;
 
 /** The state of a task, drawn in place of an icon; a routine keeps its own. */
-const stateOf = (task: Task): PaletteRow['state'] => (isRoutine(task) ? undefined : TASK_STATUS[task.status].glyph);
+const glyphOf = (task: Task): PaletteRow['state'] => (isRoutine(task) ? undefined : stateOf(task).glyph);
 
 /**
  * The server sends its snippet as HTML, in which only characters are escaped. It is cut out of a
@@ -50,7 +50,7 @@ export function usePaletteTasks(foundByServer: Ref<FoundTask[]>, now: number) {
   function context(task: Task): string {
     if (task.archived) return [t('Archived'), ago(changed(task), now)].join(' · ');
     if (isRoutine(task)) return whenText(task, now, rules.against('autoimplement'));
-    return `${TASK_STATUS[task.status].label} · ${ago(changed(task), now)}`;
+    return `${stateOf(task).label} · ${ago(changed(task), now)}`;
   }
 
   function more(task: Task): PaletteAction[] {
@@ -70,7 +70,7 @@ export function usePaletteTasks(foundByServer: Ref<FoundTask[]>, now: number) {
 
   const row = (task: Task, snippet?: string): PaletteRow => ({
     id: `task-${task.id}`, title: taskName(task), icon: isRoutine(task) ? 'routines' : 'board',
-    state: stateOf(task), away: task.archived, context: context(task), snippet, more: more(task), run: () => router.push(taskLink(task.id)),
+    state: glyphOf(task), away: task.archived, context: context(task), snippet, more: more(task), run: () => router.push(taskLink(task.id)),
   });
 
   function rowHere(task: Task, query: string): PaletteRow {

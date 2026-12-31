@@ -45,7 +45,7 @@ export const ship: Film = {
 
     stage.part();
     await stage.press(merge);
-    await stage.seen(partWith('.open-task', t('Done')), 12_000);
+    await stage.seen(partWith('.open-task', t('Merged')), 12_000);
     await stage.wait(900);
 
     stage.part();

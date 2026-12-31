@@ -22,7 +22,7 @@ describe('the notes on a card', () => {
 
   it('say that work which has landed is taken back', () => {
     expect(notes({ status: 'done' }, { takenBack: { status: 'committing' } })).toEqual(['run: Reverting']);
-    expect(notes({ status: 'done' }, { takenBack: { status: 'done' } })).toEqual(['pub: Reverted']);
+    expect(notes({ status: 'done' }, { takenBack: { status: 'done' } })).toEqual(['neutral: Reverted']);
   });
 
   it('say that the hooks of a repository are to be allowed, and not twice', () => {
@@ -84,7 +84,7 @@ describe('the notes on a card', () => {
     const other = toTask('m5', 'e', { from: { kind: 'task', task: 't2' } });
     expect(notes({ status: 'in_progress', inbox })).toEqual(['neutral: 2 messages queued']);
     expect(notes({ status: 'in_progress', inbox: [...inbox.slice(0, 1), other] })).toEqual(['neutral: Message queued', 'neutral: 1 unread message']);
-    expect(notes({ status: 'cancelled', inbox })).toEqual(['pub: Cancelled']);
+    expect(notes({ status: 'cancelled', inbox })).toEqual(['neutral: Cancelled']);
   });
 
   it('name the check that has not passed, and nothing of one that has', () => {
@@ -133,7 +133,7 @@ describe('the notes on a card', () => {
   it('say how it ended', () => {
     expect(notes({ status: 'failed', failure_category: 'timeout' })).toEqual(['err: Timed out']);
     expect(notes({ status: 'failed' })).toEqual(['err: Failed']);
-    expect(notes({ status: 'cancelled' })).toEqual(['pub: Cancelled']);
+    expect(notes({ status: 'cancelled' })).toEqual(['neutral: Cancelled']);
     expect(notes({ status: 'waiting', failure_category: 'silent' })).toEqual(['warn: No response']);
     expect(notes({ status: 'waiting', failure_category: 'budget_exceeded' })).toEqual(['warn: Over budget']);
   });

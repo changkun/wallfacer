@@ -139,7 +139,7 @@
   --warn: #eb9b0f;
   --run: #1f6fd1;
   --err: #d8393f;
-  --purple: #a549b3;
+  --purple: #8250df;
 
   /* The ground of the few controls that must not be overlooked, and what is written on it. */
   --gold: #f5bd41;
@@ -162,6 +162,10 @@
   --hue-5: #b83a6b;
   --hue-6: #7d4a94;
   --hue-fg: #ffffff;
+
+  /* The ground of a button that merges or opens a pull request, the green of GitHub, and what is written on it. */
+  --merge: #1f883d;
+  --merge-fg: #ffffff;
 
   /* Elevation — matte. A hairline separates what lies on the page. What floats over it, a menu
      or a dialog, has a shadow, and a field in which somebody writes has a faint one. */
@@ -253,7 +257,9 @@
   --warn: #f3b548;
   --run: #6aaef8;
   --err: #f47a7e;
-  --purple: #dd97e3;
+  --purple: #b48cfb;
+
+  --merge: #238636;
 
   --gold: #eab543;
   --gold-fg: #241800;

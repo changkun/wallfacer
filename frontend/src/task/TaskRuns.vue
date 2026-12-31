@@ -6,13 +6,13 @@ import { RouterLink } from 'vue-router';
 import type { Task } from '../api/types';
 import { t } from '../i18n';
 import { ago, cost, dateTime, instant } from '../lib/format';
-import { TASK_STATUS } from '../lib/labels';
 import { taskLink } from '../lib/links';
 import { useNow } from '../lib/useNow';
 import { useTaskStore } from '../stores/tasks';
 import AppIcon from '../ui/AppIcon.vue';
 import StateGlyph from '../ui/StateGlyph.vue';
 import { taskName } from './dependencies';
+import { stateOf } from './state';
 
 const props = withDefaults(defineProps<{
   runs: Task[];
@@ -42,7 +42,7 @@ const facts = (t: Task) => [ago(t.updated_at, now.value), t.usage.cost_usd && co
           :is="shown === undefined ? RouterLink : 'button'" v-bind="shown === undefined ? { to: taskLink(run.id) } : { type: 'button', 'aria-pressed': run.id === shown }"
           class="runs__run" @click="shown !== undefined && emit('show', run.id)"
         >
-          <StateGlyph :glyph="TASK_STATUS[run.status].glyph" :label="TASK_STATUS[run.status].label" :size="14" />
+          <StateGlyph :glyph="stateOf(run).glyph" :label="stateOf(run).label" :size="14" />
           <span class="runs__name">{{ taskName(run) }}</span>
           <span class="runs__facts" :title="dateTime(run.updated_at, now)">{{ facts(run) }}</span>
         </component>

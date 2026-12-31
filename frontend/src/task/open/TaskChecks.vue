@@ -72,7 +72,7 @@ const fixable = computed(() => (waiting.value ? open.value.filter((c) => c.fix) 
     <CheckList v-else-if="open.length" :checks="open" :label="title" :plain="ahead">
       <template #step="{ check }">
         <button v-if="waiting && check.fix" type="button" class="btn quiet" :class="{ 'at-end': !check.step }" title="Send to the agent" :disabled="fixing.busy()" @click="fixing.run([check])">Fix</button>
-        <button v-if="check.step" type="button" class="btn quiet at-end" :title="check.step.title" :disabled="actions.busy(task)" @click="actions.run(task, check.step.id)">{{ check.step.label }}</button>
+        <button v-if="check.step" type="button" class="btn quiet at-end" :class="{ merges: check.step.merges }" :title="check.step.title" :disabled="actions.busy(task)" @click="actions.run(task, check.step.id)">{{ check.step.label }}</button>
         <RunAgain v-else-if="check.again && !check.fix" class="at-end" :again="check.again" />
       </template>
     </CheckList>

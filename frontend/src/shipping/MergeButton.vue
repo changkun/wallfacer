@@ -23,11 +23,11 @@ const merging = useAction((body: BodyOf<'POST /shipping/merge'>) => call('POST /
 });
 async function merge() {
   const { number, head, merge: way, title } = props.pull;
-  const sure = way !== 'now' || await useDialogStore().confirm({ title: t('Merge #{0} into {1}?', number, props.branch), message: title, confirmLabel: t('Merge') });
+  const sure = way !== 'now' || await useDialogStore().confirm({ title: t('Merge #{0} into {1}?', number, props.branch), message: title, confirmLabel: t('Merge'), merges: true });
   if (sure && await merging.run({ folder: props.folder, number, head, way })) emit('merged');
 }
 </script>
 
 <template>
-  <button type="button" class="btn quiet lead" :title="WAYS[pull.merge].does" :disabled="merging.busy()" @click="merge">{{ LABEL[pull.merge] }}</button>
+  <button type="button" class="btn quiet merges" :title="WAYS[pull.merge].does" :disabled="merging.busy()" @click="merge">{{ LABEL[pull.merge] }}</button>
 </template>

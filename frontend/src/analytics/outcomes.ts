@@ -3,14 +3,14 @@
 import type { StatsResponse } from '../api/types.gen';
 import { t } from '../i18n';
 import { cost, count } from '../lib/format';
-import { TASK_STATUS } from '../lib/labels';
+import { MERGED, TASK_STATUS } from '../lib/labels';
 import type { Part } from './days';
 import type { Tile } from './FigureTiles.vue';
 
 interface Outcome extends Part { id: string; about?: string }
 
 export const OUTCOMES: Outcome[] = [
-  { id: 'merged', name: t('Merged'), color: 'var(--ok)' },
+  { id: 'merged', name: MERGED.label, color: 'var(--purple)' },
   { id: 'waiting', name: TASK_STATUS.waiting.label, color: 'var(--warn)' },
   { id: 'working', name: TASK_STATUS.in_progress.label, color: 'var(--run)' },
   { id: 'failed', name: TASK_STATUS.failed.label, color: 'var(--err)' },

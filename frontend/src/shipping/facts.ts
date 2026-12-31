@@ -10,8 +10,8 @@ export type Repository = ShippingRepository;
 export type Coming = ShippingComing;
 
 /** The state in front of a row. "none" is a ring of dots: nothing has happened yet. */
-export type Dot = 'ok' | 'err' | 'run' | 'warn' | 'none';
-export const GLYPH_OF: Record<Dot, Glyph> = { ok: 'done', err: 'failed', run: 'run', warn: 'wait', none: 'todo' };
+export type Dot = 'ok' | 'merged' | 'err' | 'run' | 'warn' | 'none';
+export const GLYPH_OF: Record<Dot, Glyph> = { ok: 'done', merged: 'merged', err: 'failed', run: 'run', warn: 'wait', none: 'todo' };
 export interface Fact { dot: Dot; text: string; /** An update is what it needs next. */ behind?: true }
 
 export const CHECK: Record<CheckState, Fact> = {
@@ -112,7 +112,7 @@ export function hooksFact(runs: HookRun[]): Fact | undefined {
   return { dot: 'ok', text: runs.length === 1 ? t('{0} passed', runs[0].name) : tn(runs.length, '{0} hook passed', '{0} hooks passed') };
 }
 
-const WORST: Dot[] = ['err', 'warn', 'run', 'ok', 'none'];
+const WORST: Dot[] = ['err', 'warn', 'run', 'ok', 'merged', 'none'];
 /** Of several facts the one that a person has to know first. */
 export const worst = (...facts: (Fact | undefined)[]): Fact | undefined => facts.filter((f) => !!f).sort((a, b) => WORST.indexOf(a.dot) - WORST.indexOf(b.dot))[0];
 

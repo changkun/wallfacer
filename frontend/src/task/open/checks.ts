@@ -44,7 +44,7 @@ export interface Check {
   /** Checks it again, where the agent can do nothing about it. */
   again?: () => Promise<unknown>;
   /** What can be done with the task that settles it, by the name that it has here. */
-  step?: { id: TaskAction; label: string; title?: string };
+  step?: { id: TaskAction; label: string; title?: string; merges?: boolean };
 }
 
 export interface CheckSource {

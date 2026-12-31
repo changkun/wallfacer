@@ -9,7 +9,7 @@ import { isReviewing } from '../../hooks/review';
 import { t } from '../../i18n';
 import { useWay } from '../../landing/way';
 import { ago, dateTime, duration, instant } from '../../lib/format';
-import { DOING, TASK_STATUS } from '../../lib/labels';
+import { DOING } from '../../lib/labels';
 import { useNow } from '../../lib/useNow';
 import { usePreviews } from '../../preview/previews';
 import { useRulesStore } from '../../rules/rules';
@@ -52,6 +52,7 @@ import { storyOf } from './story';
 import StoryView from './StoryView.vue';
 import TaskActions from './TaskActions.vue';
 import TaskFacts from './TaskFacts.vue';
+import { stateOf } from '../state';
 
 const props = defineProps<{
   task: TaskRecord;
@@ -167,7 +168,7 @@ const timeline = computed(() => timelineOf(spans.data.value ?? [], usage.data.va
   now: working() ? now.value : 0, working: isAgentAtWork(props.task), since: attemptStart(props.task), agentOf: (turn) => agentOfTurn(props.task, turn), task: props.task,
 }));
 
-const status = computed(() => TASK_STATUS[props.task.status]);
+const status = computed(() => stateOf(props.task));
 const REVIEWING: Note = { text: DOING.review!, tone: 'run' };
 const notes = computed(() => (props.task.deleted_at ? [] : besideState([...(isReviewing(props.task) ? [REVIEWING] : []), ...teamNotes(props.task, team, now.value), ...notesOf(props.task, {
   now: now.value, dependencies: waitsFor(props.task), way: way(props.task), takenBack: takenBackBy(props.task, tasks.takingBack),

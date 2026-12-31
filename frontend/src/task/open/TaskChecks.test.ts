@@ -172,6 +172,7 @@ test('a merge that was stopped stands before what was checked, with the words of
   expect(rows()).toEqual([STOP.text, 'It works with a bank account There is no test account. Not checked']);
   await press('Output');
   expect(textsIn(document.querySelector('details[open]')!)).toBe(`Output ${STOP.detail}`);
+  expect(control('Retry merge').classList.contains('merges'), 'is green, as what merges is everywhere').toBe(true);
   await press('Retry merge');
   expect(server.sent('POST /tasks/t1/done')).toEqual([{}]);
 });

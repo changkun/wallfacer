@@ -41,7 +41,7 @@ export type TaskAction =
 /** What the person has said about an action before it is done. */
 type Said = Excused<{ message?: string; pull_request?: boolean; commit_changes?: boolean; review?: ReviewMethod }>;
 
-interface Named { label: string; icon: IconName; /** What the word leaves open. */ title?: string; danger?: boolean }
+interface Named { label: string; icon: IconName; /** What the word leaves open. */ title?: string; danger?: boolean; /** It merges, or opens a pull request, and is green. */ merges?: true }
 
 /** To accept the work of a task is called what becomes of it, see named. */
 export const TASK_ACTIONS: Record<Exclude<TaskAction, 'done'>, Named> = {
@@ -72,9 +72,9 @@ export const TASK_ACTIONS: Record<Exclude<TaskAction, 'done'>, Named> = {
 };
 
 export const ACCEPT: Record<Way, Named> = {
-  merge: { label: t('Merge'), icon: 'merge', title: t('Commit and merge') },
-  pull: { label: t('Create pull request'), icon: 'pull' },
-  update: { label: t('Update pull request'), icon: 'pull' },
+  merge: { label: t('Merge'), icon: 'merge', title: t('Commit and merge'), merges: true },
+  pull: { label: t('Create pull request'), icon: 'pull', merges: true },
+  update: { label: t('Update pull request'), icon: 'pull', merges: true },
 };
 
 /** What it is called once the way to the branch was stopped. */
@@ -182,8 +182,8 @@ export function useTaskActions() {
 
   /** What accepting is called beside the reason why the last time was not enough. */
   function acceptAgain(task: Parameters<typeof way>[0], stop: LandingStop) {
-    const { label, title = label } = ACCEPT[way(task)];
-    return { label: asksToLook(stop) ? label : AGAIN[way(task)], title };
+    const { label, title = label, merges } = ACCEPT[way(task)];
+    return { label: asksToLook(stop) ? label : AGAIN[way(task)], title, merges };
   }
 
   const turnsAlone = () => workspace.state?.workspace.turns_alone ?? 0;
@@ -215,7 +215,7 @@ export function useTaskActions() {
       case 'done': {
         if (task.landing?.stop?.problem !== 'message') return {};
         const message = await dialog.prompt({
-          title: t('Commit message'), message: t('The agent could not write one. Leave empty to try again.'), placeholder: t('Fix the weekly total'), confirmLabel: named(task, 'done').label,
+          title: t('Commit message'), message: t('The agent could not write one. Leave empty to try again.'), placeholder: t('Fix the weekly total'), confirmLabel: named(task, 'done').label, merges: true,
         });
         return message === null ? null : { message: message.trim() };
       }

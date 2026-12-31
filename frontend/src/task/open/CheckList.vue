@@ -181,7 +181,7 @@ details[open] > .check .check__rest {
   align-items: center;
   height: var(--row);
 }
-.checks > li:not(:hover, :focus-within) > .check__step > :deep(.btn) {
+.checks > li:not(:hover, :focus-within) > .check__step > :deep(.btn:not(.merges)) {
   color: var(--ink-3);
 }
 .checks > li:not(.checks__named):has(> .check__step > button) {

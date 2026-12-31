@@ -6,7 +6,7 @@ import { computed, ref } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import type { Calendar, PlannedEvent } from '../api/types';
 import { t } from '../i18n';
-import { ANSWER, TASK_STATUS } from '../lib/labels';
+import { ANSWER } from '../lib/labels';
 import { noteLink, taskLink } from '../lib/links';
 import { noteOf } from '../notes/server';
 import { useTaskStore } from '../stores/tasks';
@@ -18,6 +18,7 @@ import StateGlyph from '../ui/StateGlyph.vue';
 import { colorOf, startedAt } from './entries';
 import EventElsewhere from './EventElsewhere.vue';
 import PlanField from './PlanField.vue';
+import { stateOf } from '../task/state';
 
 const props = defineProps<{ event: PlannedEvent; calendar?: Calendar; now: number; /** All events are of this one. */ onlyCalendar?: boolean }>();
 const emit = defineEmits<{ changed: [] }>();
@@ -68,7 +69,7 @@ const noting = useAction(async () => router.push(noteLink((await noteOf(props.ev
     <section v-if="task" class="list-rows" aria-label="Task">
       <h3 class="event__label">Task</h3>
       <RouterLink class="list-row" :to="taskLink(task.id)">
-        <StateGlyph :glyph="TASK_STATUS[task.status].glyph" :label="TASK_STATUS[task.status].label" />
+        <StateGlyph :glyph="stateOf(task).glyph" :label="stateOf(task).label" />
         <span class="list-row__name">{{ taskName(task) }}</span>
       </RouterLink>
     </section>

@@ -47,6 +47,9 @@ const closed = computed(() => `${AROUND * Math.min(1, Math.max(0, props.share))}
     <template v-else>
       <circle class="glyph__disc" cx="8" cy="8" r="7" />
       <path v-if="glyph === 'done'" class="glyph__cut" d="M4.9 8.3l2.1 2.1 4.2-4.6" />
+      <g v-else-if="glyph === 'merged'" class="glyph__cut glyph__cut--merge">
+        <path d="M5.8 4.9v6.2M5.8 5.1c0 2.3 1.6 3.4 4.4 3.4" /><path class="glyph__ends" d="M5.8 4.9h0M5.8 11.1h0M10.3 8.5h0" />
+      </g>
       <path v-else-if="glyph === 'failed'" class="glyph__cut" d="M5.6 5.6l4.8 4.8M10.4 5.6l-4.8 4.8" />
       <path v-else class="glyph__cut" d="M5.5 10.5l5-5" />
     </template>
@@ -91,5 +94,12 @@ const closed = computed(() => `${AROUND * Math.min(1, Math.max(0, props.share))}
   stroke-width: 1.7;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+/* Two lines that become one, each with a point at its end. */
+.glyph__cut--merge {
+  stroke-width: 1;
+}
+.glyph__ends {
+  stroke-width: 2.5;
 }
 </style>

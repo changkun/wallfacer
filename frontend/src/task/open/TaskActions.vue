@@ -63,7 +63,7 @@ function choose(id: Entry) {
     </span>
     <component :is="inPanel ? AppMenu : BarMenu" v-if="menu.length" :items="menu" label="More actions" button-class="icon-btn" :disabled="actions.busy(task)" @select="choose" />
     <AtFoot v-if="first" as="step">
-      <button type="button" class="btn actions__main" :class="{ ghost: replies.isBegun(task.id) }" :title="first.title" :disabled="actions.busy(task)" @click="actions.run(task, first.id)">
+      <button type="button" class="btn actions__main" :class="{ ghost: replies.isBegun(task.id), merges: first.merges }" :title="first.title" :disabled="actions.busy(task)" @click="actions.run(task, first.id)">
         <AppIcon :name="first.icon" :size="13" /> {{ first.label }}
       </button>
     </AtFoot>

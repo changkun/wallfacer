@@ -76,7 +76,7 @@ const shownPulls = computed(() => (pulls.data.value?.some((of) => of.pull_reques
     <p v-for="of in shownPulls" :key="of.repository" class="node__quiet">
       <template v-if="of.pull_request">
         <a class="link" :href="of.pull_request.html_url" target="_blank" rel="noopener">Pull request #{{ of.pull_request.number }} <AppIcon name="external" :size="11" /></a>
-        <template v-if="shownPulls.length > 1"> in {{ of.repository }}</template> is {{ PULL[of.pull_request.state] }}.
+        <template v-if="shownPulls.length > 1"> in {{ of.repository }}</template> is <span class="node__pull" :class="`node__pull--${of.pull_request.state}`">{{ PULL[of.pull_request.state] }}</span>.
       </template>
       <template v-else-if="of.unknown">The pull request in {{ of.repository }} could not be looked up.</template>
       <template v-else>There is no pull request in {{ of.repository }}.</template>
@@ -92,7 +92,7 @@ const shownPulls = computed(() => (pulls.data.value?.some((of) => of.pull_reques
         <AppMenu v-if="spec && more.items.length" :items="more.items" label="More actions" button-class="icon-btn sm" :disabled="actions.busy()" @select="more.run" />
       </template>
       <template v-else-if="task">
-        <button v-if="main" type="button" class="btn sm" :title="main.title" :disabled="taskActions.busy(task)" @click="act(main.id)">{{ main.label }}</button>
+        <button v-if="main" type="button" class="btn sm" :class="{ merges: main.merges }" :title="main.title" :disabled="taskActions.busy(task)" @click="act(main.id)">{{ main.label }}</button>
         <template v-if="task.kind === 'routine'">
           <button type="button" class="btn sm" :disabled="routine.busy(task)" @click="routine.runNow(task)">Run</button>
           <AppSwitch :on="!!task.routine_enabled" label="Scheduled" :busy="routine.busy(task)" @change="routine.schedule(task, { enabled: $event })" />
@@ -140,6 +140,15 @@ const shownPulls = computed(() => (pulls.data.value?.some((of) => of.pull_reques
 }
 p.node__quiet {
   margin-top: 4px;
+}
+.node__pull--open {
+  color: var(--ok-ink);
+}
+.node__pull--merged {
+  color: var(--purple-ink);
+}
+.node__pull--closed {
+  color: var(--err-ink);
 }
 /* Its words are on the edge of those above it. */
 .node__changed {

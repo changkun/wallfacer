@@ -58,7 +58,7 @@ async function accept() {
     </LoadState>
     <p v-if="accepting.error.value" class="look__error" role="alert">{{ accepting.error.value }}</p>
     <template #foot>
-      <button type="button" class="btn" :disabled="!changes.length || accepting.busy()" @click="accept">{{ name }}</button>
+      <button type="button" class="btn merges" :disabled="!changes.length || accepting.busy()" @click="accept">{{ name }}</button>
     </template>
   </AppDialog>
 </template>

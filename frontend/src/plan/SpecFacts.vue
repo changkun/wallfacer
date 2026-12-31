@@ -6,7 +6,7 @@ import { RouterLink } from 'vue-router';
 import type { TaskRecord } from '../api/types';
 import { t } from '../i18n';
 import { date } from '../lib/format';
-import { labelOf, TASK_STATUS } from '../lib/labels';
+import { labelOf } from '../lib/labels';
 import { taskLink } from '../lib/links';
 import ProjectOf from '../projects/ProjectOf.vue';
 import { specsOf, useProjectsStore } from '../projects/projects';
@@ -20,6 +20,7 @@ import SpecFile from './SpecFile.vue';
 import { isOutside, shortened } from './specPath';
 import { EFFORT, nameOf, statusOf } from './specStatus';
 import { useSpecLink } from './useSpecLink';
+import { stateOf } from '../task/state';
 
 const props = defineProps<{
   spec: Spec;
@@ -73,7 +74,7 @@ const pull = computed(() => shipping.pullOf(linked.value)?.pull);
       </template>
       <template v-if="task">
         <dt>Task</dt>
-        <dd><span class="facts__link"><StateGlyph :glyph="TASK_STATUS[task.status].glyph" :label="TASK_STATUS[task.status].label" :size="14" /> <RouterLink class="link" :to="taskLink(task.id)">{{ taskName(task) }}</RouterLink></span></dd>
+        <dd><span class="facts__link"><StateGlyph :glyph="stateOf(task).glyph" :label="stateOf(task).label" :size="14" /> <RouterLink class="link" :to="taskLink(task.id)">{{ taskName(task) }}</RouterLink></span></dd>
       </template>
       <template v-if="pull">
         <dt>Pull request</dt>

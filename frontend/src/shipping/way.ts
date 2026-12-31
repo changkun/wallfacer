@@ -2,6 +2,7 @@
 import type { CheckCounts, ShippingStage, ShippingStageName, ShippingStageState, ShippingWay } from '../api/types.gen';
 import { t, tn } from '../i18n';
 import { nth } from '../lib/format';
+import { MERGED } from '../lib/labels';
 import { askedText, factOf, queueLeft, type Dot, type Fact } from './facts';
 
 export type Way = ShippingWay;
@@ -46,10 +47,12 @@ function queueText({ pull }: Way): string {
 /** The host does not merge the pull request before it has what is new on the branch. */
 export const needsUpdate = (way: Way): boolean => !!factOf(way, way.branch).behind;
 
+const isMerged = (way: Way) => way.stages.some((s) => s.name === 'branch' && s.state === 'done');
+
 type Told = Pick<StageLine, 'name' | 'text'> & Partial<StageLine>;
 const TELL: Record<ShippingStageName, (way: Way, stage: Stage) => Told> = {
-  pull: ({ pull }, { state }) => ({
-    name: t('Pull request'), text: pull ? `#${pull.number}` : { failed: t('Closed without merging'), done: t('Merged'), ahead: '', waits: '', runs: '' }[state], href: pull?.url,
+  pull: (way, { state }) => ({
+    name: t('Pull request'), dot: isMerged(way) ? 'merged' : DOT[state], text: way.pull ? `#${way.pull.number}` : { failed: t('Closed without merging'), done: MERGED.label, ahead: '', waits: '', runs: '' }[state], href: way.pull?.url,
   }),
   pull_checks: ({ pull }, { state }) => ({ name: t('Checks'), text: checksText(pull?.checks, state), below: pull ? 'checks' : undefined }),
   review: (way, { state }) => ({

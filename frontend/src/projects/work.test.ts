@@ -126,7 +126,7 @@ describe('what has landed', () => {
     await openProject({ pinia, answers: withPage(aRepository({ waiting: [
       landed('Read entries', 3, 'p1', { at: hoursAgo(2) }), landed('Sign in', 2, ''), landed('Read entries', 1, 'p1', { at: hoursAgo(60) }), aChange('fix a typo', 4),
     ] })) });
-    expect(lines('Merged')).toEqual(['Done Read entries 2h ago']);
+    expect(lines('Merged')).toEqual(['Merged Read entries 2h ago']);
     expect(wordsOf(part('Merged')!)).toMatch(/^Merged ?1/);
   });
 
@@ -151,7 +151,7 @@ describe('what has landed', () => {
   it('is what landed in the last seven days in a workspace without releases, and has no button', async () => {
     const done = (id: string, days: number) => task(id, { status: 'done', updated_at: hoursAgo(days * 24), merges: [{ at: hoursAgo(days * 24), commits: { '/srv/app': 'abc' } }] as unknown as Task['merges'], commit_hashes: { '/srv/app': 'abc' } });
     await openProject({ pinia, answers: withPage(aRepository({ folder: '/srv/app', by_tag: false, waiting: [], releases: [] })), tasks: [done('Early', 6), done('Older', 8)] });
-    expect(lines('Merged')).toEqual([expect.stringMatching(/^Done Early /)]);
+    expect(lines('Merged')).toEqual([expect.stringMatching(/^Merged Early /)]);
     expect(() => control('Release')).toThrow();
   });
 

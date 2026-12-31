@@ -27,9 +27,9 @@ now and then on a phone. This spec says how it looks, how its code is arranged,
 and what every screen of it promises. Each screen has a spec of its own.
 
 The look follows from the use. Many tasks in several states are on one screen,
-so color is kept for things and never spent on a control: five colors for what the
+so color is kept for things and hardly ever spent on a control: a few colors for what the
 system reports, a few for the names that people give, and one rare accent.
-Everything else, buttons and switches included, is ink on a neutral ground.
+Everything else, buttons and switches included, is ink on a neutral ground. Only what merges is green.
 Surfaces are matte. A hairline separates what lies side by side, a fill marks what
 is open, what floats over the page has a shadow, and a field has a faint one. A bar that a page
 scrolls beneath has the ground of the page, and letters run out into it. Rank is drawn with the
@@ -142,8 +142,12 @@ size that a finger can hit.
   the mark alone, dark or light by the theme of the browser.
 - **The accent is not the color of the main button.** The button that starts work
   is ink in every palette, and so is a switch that is on. The accent marks links,
-  the focus and what is new. With five colors for states beside it, a colored button
+  the focus and what is new. With the colors for states beside it, a colored button
   would read as a state.
+- **What merges is green, and what is merged is purple.** These are the colors of GitHub, which people know
+  from there, and a merge is the one step that changes the branch of the person. The button has a green of its own
+  (`--merge`), darker than that of a state, so that white words on it can be read. A task whose changes were merged says
+  Merged in purple, and one that had none to merge says Done in green.
 - **The accent of Graphite is ink, and no palette is orange like the earlier one.**
   That orange is the color of the maker of one of the harnesses, and the console
   belongs to none of them. Since a link has no color of its own then, a link in a

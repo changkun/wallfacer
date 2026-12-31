@@ -63,7 +63,7 @@ async function wasReleased() {
       </section>
       <LineGroup v-for="g in groups" :key="g.id" :name="g.name" :glyph="g.glyph!" :lines="g.lines" />
       <LoadState :of="shipping" failed="What has landed could not be loaded." :lines="2">
-        <LineGroup v-for="g in merged" :key="g.id" name="Merged" glyph="done" :lines="g.lines" :more="g.more" :note="several ? g.repository?.name : undefined">
+        <LineGroup v-for="g in merged" :key="g.id" name="Merged" glyph="merged" :lines="g.lines" :more="g.more" :note="several ? g.repository?.name : undefined">
           <template v-if="g.repository?.by_tag" #head><ReleaseButton :repository="g.repository" quiet @release="releasing = g.repository" /></template>
         </LineGroup>
         <LineGroup v-if="done.length" :name="DONE.name" glyph="done" :lines="done" />

@@ -18,6 +18,7 @@ export interface Step {
   to?: RouteLocationRaw;
   run?: () => Promise<boolean>;
   busy?: boolean;
+  merges?: boolean;
 }
 
 /** The usual step is the first: an answer to a question of the agent, what moves the task forward, or a look at its changes. */
@@ -31,8 +32,8 @@ export function useSteps(of: () => Task | undefined) {
     const steps: Step[] = [];
     const main = actions.main(task);
     if (main) {
-      const { label, title } = actions.named(task, main);
-      steps.push({ label, title, spoken: t('{0} {1}', { as: 'action and task' }, label, name), run: () => actions.run(task, main), busy: actions.busy(task) });
+      const { label, title, merges } = actions.named(task, main);
+      steps.push({ label, title, merges, spoken: t('{0} {1}', { as: 'action and task' }, label, name), run: () => actions.run(task, main), busy: actions.busy(task) });
     }
     if (hasWork(task)) steps.push({ label: t('Changes'), spoken: t('Changes of {0}', name), to: taskLink(task.id, 'changes') });
     return steps;

@@ -7,7 +7,6 @@ import type { Task } from '../api/types';
 import { t } from '../i18n';
 import { dateTime } from '../lib/format';
 import { useNow } from '../lib/useNow';
-import { TASK_STATUS } from '../lib/labels';
 import { taskLink } from '../lib/links';
 import { useProjectsStore } from '../projects/projects';
 import { useRulesStore } from '../rules/rules';
@@ -19,6 +18,7 @@ import AppSwitch from '../ui/AppSwitch.vue';
 import StateGlyph from '../ui/StateGlyph.vue';
 import { besideControls } from '../ui/besideControls';
 import { broughtBy, lastRun, timesText, useRoutineActions, whenText } from './schedule';
+import { stateOf } from '../task/state';
 
 const props = defineProps<{
   routine: Task;
@@ -53,7 +53,7 @@ const menu = computed(() => actions.menu(props.routine, ['run-now', 'delete']));
       <span v-if="belongs" class="list-row__beside routine__belongs">{{ belongs }}</span>
       <span class="list-row__beside routine__when" :title="next">{{ when }}</span>
       <span class="routine__last" :title="lastRun(routine, now)">
-        <RouterLink v-if="last" class="reach" :to="taskLink(last.task.id)"><StateGlyph :glyph="TASK_STATUS[last.task.status].glyph" label="" /> {{ last.words }}</RouterLink>
+        <RouterLink v-if="last" class="reach" :to="taskLink(last.task.id)"><StateGlyph :glyph="stateOf(last.task).glyph" label="" /> {{ last.words }}</RouterLink>
         <template v-else>{{ lastRun(routine, now) }}</template>
       </span>
     </div>

@@ -64,6 +64,9 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.task-card__merged {
+  color: var(--purple);
+}
 .task-card__proven--open {
   color: var(--warn-ink);
 }

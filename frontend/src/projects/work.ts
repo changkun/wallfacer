@@ -27,6 +27,7 @@ import { landedIn, takenBackBy } from '../task/takeBack';
 import { titleOf } from '../team/board';
 import { whoHas } from '../team/here';
 import { teamTaskLink, useTeamStore } from '../team/team';
+import { stateOf } from '../task/state';
 
 /** One line of a list: what it is, and beside it the one thing to know of it. */
 export interface Line {
@@ -102,13 +103,10 @@ export function useProjectWork(project: () => string, sizeOf: (id: string) => Ch
     return places;
   });
 
-  const lineOf = ({ id, task, team: theirs }: Placed): Line => {
-    const { status } = task ?? theirs!;
-    return {
-      id, name: task ? taskName(task) : theirs!.title, glyph: TASK_STATUS[status].glyph,
-      to: task ? taskLink(id) : teamTaskLink(id), beside: '',
-    };
-  };
+  const lineOf = ({ id, task, team: theirs }: Placed): Line => ({
+    id, name: task ? taskName(task) : theirs!.title, glyph: (task ? stateOf(task) : TASK_STATUS[theirs!.status]).glyph,
+    to: task ? taskLink(id) : teamTaskLink(id), beside: '',
+  });
   const ownerOf = ({ team: theirs }: Placed) => (theirs?.owner && view.value ? titleOf(view.value, theirs.owner) : '');
 
   const waiting = computed<Asking[]>(() => [...at.value.waiting].sort(latestFirst).map((card) => {
@@ -173,7 +171,7 @@ export function useProjectWork(project: () => string, sizeOf: (id: string) => Ch
       if (!isOurs(here ? here.project : task.project)) continue;
       const undone = here && takenBackBy(here, tasks.takingBack);
       lines.set(task.id, {
-        id: task.id, name: here ? taskName(here) : task.title, to: taskLink(task.id), glyph: 'done',
+        id: task.id, name: here ? taskName(here) : task.title, to: taskLink(task.id), glyph: 'merged',
         beside: undone ? (undone.status === 'done' ? t('Reverted') : t('Reverting')) : sinceDay(landed, now.value),
       });
     }

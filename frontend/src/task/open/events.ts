@@ -71,7 +71,7 @@ function change({ from, to, trigger }: Data): { text: string; tone: Tone } | nul
     case 'committing': return { text: isAlone ? t('Merge started by automation') : t('Merge started'), tone: 'run' };
     case 'done': return { text: TASK_STATUS.done.label, tone: 'ok' };
     case 'failed': return { text: TASK_STATUS.failed.label, tone: 'err' };
-    case 'cancelled': return { text: TASK_STATUS.cancelled.label, tone: 'pub' };
+    case 'cancelled': return { text: TASK_STATUS.cancelled.label, tone: 'neutral' };
     case 'backlog':
       if (!from) return { text: MADE_FROM[text(trigger)] ?? HAPPENED.created, tone: 'neutral' };
       return { text: isAlone ? t('Moved back to the backlog by automation') : t('Moved back to the backlog'), tone: 'neutral' };
