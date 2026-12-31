@@ -9,6 +9,7 @@ import (
 	"errors"
 	"net/http"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -55,7 +56,7 @@ func TestOrganizationsAtLatere_HaveWorkspaces(t *testing.T) {
 
 	wantResponse(t, s.send(http.MethodPut, "/api/workspaces/app", `{"organization":"latere:o-3"}`), http.StatusUnprocessableEntity, "organization_not_joined")
 	wantResponse(t, s.send(http.MethodPut, "/api/workspaces/app", `{"organization":"latere:o-1"}`), http.StatusOK, `"organization":"latere:o-1"`)
-	wantResponse(t, s.send(http.MethodPost, "/api/workspaces", `{"name":"site","folders":["`+t.TempDir()+`"],"organization":"latere:o-2"}`), http.StatusCreated, `"organization":"latere:o-2"`)
+	wantResponse(t, s.send(http.MethodPost, "/api/workspaces", `{"name":"site","folders":["`+filepath.ToSlash(t.TempDir())+`"],"organization":"latere:o-2"}`), http.StatusCreated, `"organization":"latere:o-2"`)
 	// It shows its work to nobody: that is for the organizations that have a server.
 	wantResponse(t, s.ask(http.MethodGet, "/api/workspaces"), http.StatusOK, `"shown":false`)
 
