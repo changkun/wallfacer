@@ -208,7 +208,7 @@ section.demo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; 
 .pages [aria-current] { background: var(--bg-active); color: var(--ink); }
 .contents { font-size: 13.5px; }
 .contents .level-3 a { padding-left: 14px; }
-.prose { min-width: 0; font-size: 16px; line-height: 1.65; }
+.prose { min-width: 0; font-size: 16px; line-height: 1.65; overflow-wrap: break-word; }
 .prose h1 { margin-bottom: 18px; font-size: clamp(28px, 4vw, 36px); }
 .prose h2 { margin: 42px 0 12px; font-size: 22px; }
 .prose h3 { margin: 28px 0 8px; font-size: 17px; letter-spacing: -0.012em; }
@@ -252,7 +252,7 @@ section.demo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; 
 .zoom-bar button { min-width: 44px; height: 44px; padding: 0 14px; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 8px; background: #292929; color: #fff; font-size: 16px; }
 
 @media (max-width: 1100px) {
-  .doc { grid-template-columns: 190px minmax(0, 1fr); }
+  .doc:not(.doc--changelog) { grid-template-columns: 190px minmax(0, 1fr); }
   .doc:not(.doc--changelog) .contents, .doc > div { display: none; }
 }
 @media (max-width: 1167px) {

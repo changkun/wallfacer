@@ -2,6 +2,8 @@
 board/AutomationSwitches.vue: Stopped by an error. Retrying soon.
 # "Issues" and "Errors" are lists elsewhere. These switches make tasks of them.
 comments/CommentForm.vue: Send to agent
+# The row of a task that an agent proposes: what it is, and its two buttons.
+chat/ProposedTask.vue: Task Add Start
 # Two states of a summary, of which a row shows one.
 notes/NoteRow.vue: Summarizing Not summarized
 # "Plan" alone could be another page: it is the text of the task, edited in a chat.

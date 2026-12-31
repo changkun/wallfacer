@@ -1,5 +1,5 @@
 // Opens every page in the demo of the website, light, dark and as wide as a phone, plays its films
-// to their end in both languages, and does what a visitor may do, also on the start page around it. The guide and the changelog are opened on a phone. It fails on something that nobody
+// to their end in both languages, and does what a visitor may do, also on the start page around it. The guide and the changelog are opened in windows of several widths. It fails on something that nobody
 // recorded, on a request that leaves the website, on what is wider than the window, and on an
 // error in the browser or on the page.
 //
@@ -260,13 +260,26 @@ async function still(view) {
   await close();
 }
 
-/** Texts of the guide and the changelog, on a phone. */
+/** One width for each way in which the guide and the changelog are laid out, the phone first. */
+const WIDTHS = [390, 720, 1000, 1280];
+/** Texts of the guide and the changelog. The text has most of the page, and nothing in it stands out of its line. */
 async function texts(view, paths) {
   const { page, wrong, close } = await open(view, new URL(paths[0], site.website).href, 'main');
   for (const path of paths) {
     try {
       await page.goto(new URL(path, site.website).href);
-      if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) wrong.add(`/${path} is wider than the window`);
+      for (const width of WIDTHS) {
+        await page.setViewportSize({ width, height: view.height });
+        for (const problem of await page.evaluate(() => {
+          const [doc, text] = [document.querySelector('.doc'), document.querySelector('.prose')];
+          const out = [...text.querySelectorAll('p, li')].find((el) => el.scrollWidth > el.clientWidth + 1 && !el.closest('.table, pre'));
+          return [
+            document.documentElement.scrollWidth > innerWidth && 'is wider than the window',
+            text.clientWidth < doc.clientWidth / 2 && 'gives its text less than half of the page',
+            out && `has words that stand out of their line: ${out.textContent.trim().slice(0, 60)}`,
+          ].filter(Boolean);
+        })) wrong.add(`/${path} ${problem} at ${width}px`);
+      }
     } catch (e) { wrong.add(`/${path}: ${e.message.split('\n')[0]}`); }
   }
   note('the website', view.name, wrong);
