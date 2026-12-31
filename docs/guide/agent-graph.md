@@ -38,9 +38,12 @@ A large task often has parts that do not depend on each other. With **Implement 
 - Each part has an agent and a copy of the files of its own. How many work at the same time is set under [**Parallel**](workspaces.md).
 - A part that changes files is reviewed by another agent, whatever is set for the review of tasks. Then its changes are put together with those of the others. An agent whose changes do not fit resolves the conflict itself.
 - The agent of the task goes on when the parts are done, or when one of them has a question. In the end it checks the whole.
-- While parts are at work, the card of the task says how many are done. The open task lists them under **Parts**, and a press on one shows what its agent does and has changed.
-- You write to the agent of the task, as for every other task. It can change the parts, add some or end them. You can also write to the agent of a part, or stop it, on the page of the part.
-- **Stop** in the task stops the agents of all parts.
+- While parts are open, the card of the task says how many are done. The open task lists them under **Parts**, with the reason why the agent has split the work so. **Activity** has every such reason at its time.
+- Each row says what is done in the part now, or why nobody works on it: it waits for other parts, or it is blocked, and the agent of the task takes care of that. Parts that the agent has given up are in one line at the end.
+- A press on a part shows what its agent does and has changed. The name of the task above it leads back.
+- You write to the agent of the task, as for every other task. It can change the parts, add some or end them. You can also write to the agent of a part on the page of the part.
+- **Stop part** in the menu of a part ends it for good and discards its changes. The agent of the task then decides how to go on.
+- **Stop** in the task stops the agents of all parts and keeps their changes. The task can be merged when no part is open.
 
 You get one result to look at, and it is merged as one. Time and cost of the task include those of its parts.
 
