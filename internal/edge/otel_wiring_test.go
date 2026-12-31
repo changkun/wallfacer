@@ -106,8 +106,9 @@ func TestRunBootstrapsTelemetry(t *testing.T) {
 
 // TestRunExportsTelemetry checks that a collector gets all three kinds from a server. A version of
 // the OpenTelemetry SDK that the shared package does not know has once turned all of them off, with
-// a line in the log. The key that opens the console from another computer is in none of them, which
-// otelhttp v0.73.0 would change: it writes the query of a request into its span.
+// a line in the log. The key that opens the console from another computer is in none of them. It comes
+// in the query of an address, which otelhttp writes into the span of a request and otel.Handler of the
+// shared package keeps out of it.
 func TestRunExportsTelemetry(t *testing.T) {
 	received := otlpSink(t)
 	sc, key := newRunServer(t)
