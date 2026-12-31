@@ -76,11 +76,12 @@ a > .icon { margin-left: 0.35em; }
 main > section { font-size: 15px; }
 section.wide { margin-top: 80px; }
 section > h2, .heading h2 { margin-bottom: 20px; font-size: 23px; }
-section.hero { display: grid; grid-template-columns: minmax(0, 1fr) 656px; gap: 20px 40px; align-items: center; margin-top: 44px; }
+section.hero { display: grid; grid-template-columns: minmax(0, 1fr) 656px; gap: 20px 40px; align-items: start; margin-top: 44px; }
 /* Each of the two sentences has one line, however narrow the window is. --long is the longer one. */
-.hero h1 { --long: 14.2; font-size: 31px; line-height: 1.2; letter-spacing: -0.024em; white-space: nowrap; }
+/* Its first letters are as high as those of the text beside it, though they are larger. */
+.hero h1 { --long: 14.2; margin-top: -2.5px; font-size: 31px; line-height: 1.2; letter-spacing: -0.024em; white-space: nowrap; }
 .hero h1 span { display: block; }
-:lang(zh) .hero h1 { --long: 11.2; letter-spacing: 0; line-height: 1.35; font-size: 34px; }
+:lang(zh) .hero h1 { --long: 11.2; margin-top: -2px; letter-spacing: 0; line-height: 1.35; font-size: 34px; }
 .lead { color: var(--ink-2); font-size: 16px; }
 .hero-start { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
 .runs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: 20px; color: var(--ink-3); font-size: 14px; }

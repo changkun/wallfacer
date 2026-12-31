@@ -197,6 +197,8 @@ async function start(view, path) {
       for (const el of seen) { const corner = parseFloat(getComputedStyle(el).borderTopLeftRadius); if (corner && !corners.includes(corner) && !el.matches('.switch, .switch *')) found.push(`a corner of ${corner}px: ${el.tagName} ${el.className}`); }
       const ends = new Set([...document.querySelectorAll('.top .wide, main > section:not(.demo), .bottom .wide')].map((el) => Math.round(el.getBoundingClientRect().right)));
       if (ends.size > 1) found.push(`its parts end at ${[...ends].join(', ')}px`);
+      const [title, text] = ['.hero h1', '.hero .lead'].map((what) => document.querySelector(what).getBoundingClientRect());
+      if (text.left > title.right && Math.abs(text.top - title.top) > 4) found.push('the title is not as high as the text beside it');
       if (document.documentElement.scrollWidth > innerWidth) found.push('the page is wider than the window');
       return found;
     }, phone ? [...CORNERS, ...ON_PHONE] : CORNERS)) wrong.add(fault);
