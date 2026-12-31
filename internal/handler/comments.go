@@ -52,30 +52,27 @@ var (
 		"The team server did not confirm the comment. Check whether it arrived before sending it again.")
 )
 
-// failComment answers a request that changes a comment.
-func failComment(w http.ResponseWriter, r *http.Request, err error) {
-	switch {
-	case errors.Is(err, comments.ErrNotFound):
-		fail(w, r, failCommentNotFound, nil)
-	case errors.Is(err, comments.ErrSent):
-		fail(w, r, failCommentSent, nil)
-	case errors.Is(err, errShared):
-		fail(w, r, failCommentShared, nil)
-	case errors.Is(err, speccomment.ErrTextTooLong):
-		fail(w, r, failCommentTooLong, nil)
-	case errors.Is(err, speccomment.ErrLinesTooLong):
-		fail(w, r, failCommentLines, nil)
-	case errors.Is(err, speccomment.ErrThreadFull):
-		fail(w, r, failCommentThreadFull, nil)
-	case errors.Is(err, ErrCoordinatorUnavailable):
-		fail(w, r, failCommentsUnavailable, err)
-	case errors.Is(err, errNotConfirmed):
-		fail(w, r, failCommentNotConfirmed, err)
-	case errors.Is(err, errNotTold):
-		fail(w, r, failCommentNotSent, err)
-	default:
-		fail(w, r, failCommentNotSaved, err)
+// commentRefusal is why a comment cannot be changed.
+func commentRefusal(err error) *refusal {
+	for reason, f := range map[error]failure{
+		comments.ErrNotFound: failCommentNotFound, comments.ErrSent: failCommentSent, errShared: failCommentShared,
+		speccomment.ErrTextTooLong: failCommentTooLong, speccomment.ErrLinesTooLong: failCommentLines,
+		speccomment.ErrThreadFull: failCommentThreadFull,
+	} {
+		if errors.Is(err, reason) {
+			return &refusal{failure: f}
+		}
 	}
+	f := failCommentNotSaved
+	switch {
+	case errors.Is(err, ErrCoordinatorUnavailable):
+		f = failCommentsUnavailable
+	case errors.Is(err, errNotConfirmed):
+		f = failCommentNotConfirmed
+	case errors.Is(err, errNotTold):
+		f = failCommentNotSent
+	}
+	return &refusal{failure: f, cause: err}
 }
 
 // commentThread is a thread as people see it.
@@ -156,12 +153,11 @@ func (d discussion) placed() ([]comments.Placed, error) {
 	return placed, err
 }
 
-// answer tells the page all threads as they are now, after each change to one of them.
-func (d discussion) answer(w http.ResponseWriter, r *http.Request) {
+// list returns all threads as people see them now.
+func (d discussion) list() (commentList, error) {
 	placed, err := d.placed()
 	if err != nil {
-		fail(w, r, failCommentsNotRead, err)
-		return
+		return commentList{}, err
 	}
 	list := commentList{Threads: make([]commentThread, len(placed))}
 	for i, t := range placed {
@@ -179,102 +175,88 @@ func (d discussion) answer(w http.ResponseWriter, r *http.Request) {
 	if d.shared != nil {
 		d.shared(&list)
 	}
-	reply.JSON(w, http.StatusOK, list)
+	return list, nil
+}
+
+// newComment is what a person says about lines that they see.
+type newComment struct {
+	Folder  string `json:"folder"` // may be left out when there is one
+	Path    string `json:"path"`
+	Removed bool   `json:"removed"`
+	From    int    `json:"from"`
+	To      int    `json:"to"`
+	Lines   string `json:"lines"` // what they say on the screen
+	Text    string `json:"text"`
 }
 
 // begin stores a comment on lines that somebody sees. An agent can have changed them since, and
 // the comment then is about what was seen.
-func (d discussion) begin(w http.ResponseWriter, r *http.Request) {
-	req, ok := decodeBody[struct {
-		Folder  string `json:"folder"` // may be left out when there is one
-		Path    string `json:"path"`
-		Removed bool   `json:"removed"`
-		From    int    `json:"from"`
-		To      int    `json:"to"`
-		Lines   string `json:"lines"` // what they say on the screen
-		Text    string `json:"text"`
-	}](w, r)
-	if !ok {
-		return
+func (d discussion) begin(on *newComment) *refusal {
+	if strings.TrimSpace(on.Text) == "" {
+		return &refusal{failure: failCommentEmpty}
 	}
-	if strings.TrimSpace(req.Text) == "" {
-		fail(w, r, failCommentEmpty, nil)
-		return
+	folder := on.Folder
+	if folder == "" && len(d.folders) == 1 {
+		folder = d.folders[0]
 	}
-	if req.Folder == "" && len(d.folders) == 1 {
-		req.Folder = d.folders[0]
+	if !slices.Contains(d.folders, folder) {
+		return &refusal{failure: failCommentFolder}
 	}
-	if !slices.Contains(d.folders, req.Folder) {
-		fail(w, r, failCommentFolder, nil)
-		return
-	}
-	if !filepath.IsLocal(req.Path) {
-		fail(w, r, failFileOutside, nil)
-		return
+	if !filepath.IsLocal(on.Path) {
+		return &refusal{failure: failFileOutside}
 	}
 	thread := comments.Thread{
-		Folder: req.Folder, Path: spec.LogicalPath(req.Path), Removed: req.Removed, Anchor: comments.AnchorOfSeen(req.Lines, req.From),
+		Folder: folder, Path: spec.LogicalPath(on.Path), Removed: on.Removed, Anchor: comments.AnchorOfSeen(on.Lines, on.From),
 	}
 	text, _ := d.text(thread)
-	if at := (comments.Lines{From: req.From, To: req.To}); comments.Says(text, at, req.Lines) {
-		thread.Anchor = comments.AnchorOf(text, at, hasHeadings(req.Path))
+	if at := (comments.Lines{From: on.From, To: on.To}); comments.Says(text, at, on.Lines) {
+		thread.Anchor = comments.AnchorOf(text, at, hasHeadings(on.Path))
 		if d.writer != nil {
-			thread.Writer = d.writer(req.Folder, req.Path, at)
+			thread.Writer = d.writer(folder, on.Path, at)
 		}
 	}
-	if _, err := d.Begin(thread, req.Text); err != nil {
-		failComment(w, r, err)
-		return
+	if _, err := d.Begin(thread, on.Text); err != nil {
+		return commentRefusal(err)
 	}
-	d.answer(w, r)
+	return nil
 }
 
 func hasHeadings(path string) bool { return strings.EqualFold(filepath.Ext(path), ".md") }
 
 // say adds what a person says to a thread.
-func (d discussion) say(w http.ResponseWriter, r *http.Request) {
-	req, ok := decodeBody[struct {
-		Text string `json:"text"`
-	}](w, r)
-	if !ok {
-		return
+func (d discussion) say(thread, text string) *refusal {
+	if strings.TrimSpace(text) == "" {
+		return &refusal{failure: failCommentEmpty}
 	}
-	if strings.TrimSpace(req.Text) == "" {
-		fail(w, r, failCommentEmpty, nil)
-		return
+	if _, err := d.Say(thread, text); err != nil {
+		return commentRefusal(err)
 	}
-	if _, err := d.Say(r.PathValue("thread"), req.Text); err != nil {
-		failComment(w, r, err)
-		return
-	}
-	d.answer(w, r)
+	return nil
+}
+
+// commentChange is what is changed of a thread.
+type commentChange struct {
+	Resolved *bool  `json:"resolved"`
+	Comment  string `json:"comment,omitzero"` // the one to change, unless resolved is given
+	Text     string `json:"text,omitzero"`
 }
 
 // change resolves a thread or opens it again, or gives a comment that no agent has another
 // text. Without a text, the comment goes away.
-func (d discussion) change(w http.ResponseWriter, r *http.Request) {
-	req, ok := decodeBody[struct {
-		Resolved *bool  `json:"resolved"`
-		Comment  string `json:"comment,omitzero"` // the one to change, unless resolved is given
-		Text     string `json:"text,omitzero"`
-	}](w, r)
-	if !ok {
-		return
-	}
+func (d discussion) change(thread string, to *commentChange) *refusal {
 	var err error
-	switch thread := r.PathValue("thread"); {
-	case req.Resolved != nil:
-		_, err = d.Resolve(thread, *req.Resolved)
-	case strings.TrimSpace(req.Text) == "":
-		err = d.Remove(thread, req.Comment)
+	switch {
+	case to.Resolved != nil:
+		_, err = d.Resolve(thread, *to.Resolved)
+	case strings.TrimSpace(to.Text) == "":
+		err = d.Remove(thread, to.Comment)
 	default:
-		_, err = d.Rewrite(thread, req.Comment, req.Text)
+		_, err = d.Rewrite(thread, to.Comment, to.Text)
 	}
 	if err != nil {
-		failComment(w, r, err)
-		return
+		return commentRefusal(err)
 	}
-	d.answer(w, r)
+	return nil
 }
 
 // open returns those of the threads that have something for an agent to read, as it is told of
@@ -332,32 +314,70 @@ func (b *Board) onChanges(ctx context.Context, task *store.Task) discussion {
 	return d
 }
 
+// answerComments tells the page all threads as they are now, after each change to one of them.
+func answerComments(w http.ResponseWriter, r *http.Request, d discussion) {
+	list, err := d.list()
+	if err != nil {
+		fail(w, r, failCommentsNotRead, err)
+		return
+	}
+	reply.JSON(w, http.StatusOK, list)
+}
+
+func beginComment(w http.ResponseWriter, r *http.Request, d discussion) {
+	if req, ok := decodeBody[newComment](w, r); ok {
+		answerDiscussion(w, r, d, d.begin(req))
+	}
+}
+
+func answerComment(w http.ResponseWriter, r *http.Request, d discussion) {
+	if req, ok := decodeBody[struct {
+		Text string `json:"text"`
+	}](w, r); ok {
+		answerDiscussion(w, r, d, d.say(r.PathValue("thread"), req.Text))
+	}
+}
+
+func changeComment(w http.ResponseWriter, r *http.Request, d discussion) {
+	if req, ok := decodeBody[commentChange](w, r); ok {
+		answerDiscussion(w, r, d, d.change(r.PathValue("thread"), req))
+	}
+}
+
+func answerDiscussion(w http.ResponseWriter, r *http.Request, d discussion, refused *refusal) {
+	if refused != nil {
+		refused.answer(w, r)
+		return
+	}
+	answerComments(w, r, d)
+}
+
 // aboutChanges answers a request on the comments on the changes of a task.
-func (b *Board) aboutChanges(w http.ResponseWriter, r *http.Request, id uuid.UUID, answer func(discussion, http.ResponseWriter, *http.Request)) {
+func (b *Board) aboutChanges(w http.ResponseWriter, r *http.Request, id uuid.UUID, answer func(http.ResponseWriter, *http.Request, discussion)) {
 	task, err := b.store.GetTask(r.Context(), id)
 	if err != nil {
 		fail(w, r, failTaskNotFound, nil)
 		return
 	}
-	answer(b.onChanges(r.Context(), task), w, r)
+	answer(w, r, b.onChanges(r.Context(), task))
 }
 
 // ListTaskComments returns the comments on what a task has changed.
 func (b *Board) ListTaskComments(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	b.aboutChanges(w, r, id, discussion.answer)
+	b.aboutChanges(w, r, id, answerComments)
 }
 
 // BeginTaskComment stores a comment on lines of what a task has changed.
 func (b *Board) BeginTaskComment(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	b.aboutChanges(w, r, id, discussion.begin)
+	b.aboutChanges(w, r, id, beginComment)
 }
 
 // AnswerTaskComment adds what a person says below a comment.
 func (b *Board) AnswerTaskComment(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	b.aboutChanges(w, r, id, discussion.say)
+	b.aboutChanges(w, r, id, answerComment)
 }
 
 // ChangeTaskComment resolves a comment, or changes one that the agent does not have yet.
 func (b *Board) ChangeTaskComment(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	b.aboutChanges(w, r, id, discussion.change)
+	b.aboutChanges(w, r, id, changeComment)
 }

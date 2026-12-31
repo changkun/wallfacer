@@ -194,32 +194,33 @@ func (b *Board) freeComments(ctx context.Context) {
 	}
 }
 
-// aboutFiles answers a request on the comments on files of the workspace.
-func (b *Board) aboutFiles(w http.ResponseWriter, r *http.Request, answer func(discussion, http.ResponseWriter, *http.Request)) {
+// commentsOnFiles returns the comments on files of the workspace. Those whose agent is lost are
+// open again.
+func (b *Board) commentsOnFiles(ctx context.Context) discussion {
 	b.sending.Lock()
-	b.freeComments(r.Context())
+	b.freeComments(ctx)
 	b.sending.Unlock()
-	answer(b.onFiles(r.Context()), w, r)
+	return b.onFiles(ctx)
 }
 
 // ListComments returns the comments on files of the workspace.
 func (b *Board) ListComments(w http.ResponseWriter, r *http.Request) {
-	b.aboutFiles(w, r, discussion.answer)
+	answerComments(w, r, b.commentsOnFiles(r.Context()))
 }
 
 // BeginComment stores a comment on lines of a file.
 func (b *Board) BeginComment(w http.ResponseWriter, r *http.Request) {
-	b.aboutFiles(w, r, discussion.begin)
+	beginComment(w, r, b.commentsOnFiles(r.Context()))
 }
 
 // AnswerComment adds what a person says below a comment.
 func (b *Board) AnswerComment(w http.ResponseWriter, r *http.Request) {
-	b.aboutFiles(w, r, discussion.say)
+	answerComment(w, r, b.commentsOnFiles(r.Context()))
 }
 
 // ChangeComment resolves a comment, or changes one that no agent has yet.
 func (b *Board) ChangeComment(w http.ResponseWriter, r *http.Request) {
-	b.aboutFiles(w, r, discussion.change)
+	changeComment(w, r, b.commentsOnFiles(r.Context()))
 }
 
 // SendComments gives comments on files to the agents that they are for.
@@ -228,11 +229,11 @@ func (b *Board) SendComments(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if refused := b.sendComments(r, req); refused != nil {
+	if refused := b.sendComments(r.Context(), req); refused != nil {
 		refused.answer(w, r)
 		return
 	}
-	b.onFiles(r.Context()).answer(w, r)
+	answerComments(w, r, b.commentsOnFiles(r.Context()))
 }
 
 type commentsToSend struct {
@@ -241,14 +242,15 @@ type commentsToSend struct {
 	Project string   `json:"project,omitzero"` // of the task that is made for those on code; the first one when it is left out
 }
 
-func (b *Board) sendComments(r *http.Request, send *commentsToSend) *refusal {
+// sendComments gives comments on files to their agents.
+func (b *Board) sendComments(ctx context.Context, send *commentsToSend) *refusal {
 	if refused := b.checkProject(send.Project); refused != nil {
 		return refused
 	}
 	b.sending.Lock()
 	defer b.sending.Unlock()
-	b.freeComments(r.Context())
-	d := b.onFiles(r.Context())
+	b.freeComments(ctx)
+	d := b.onFiles(ctx)
 	open, err := d.open(send.Threads)
 	if err != nil {
 		return &refusal{failure: failCommentsNotRead, cause: err}
@@ -264,7 +266,7 @@ func (b *Board) sendComments(r *http.Request, send *commentsToSend) *refusal {
 		return &refusal{failure: failCommentNotSaved, cause: err}
 	}
 	for _, p := range parcels(open, d.receiver, send.New) {
-		if refused := b.handOver(r, p, send.Project); refused != nil {
+		if refused := b.handOver(ctx, p, send.Project); refused != nil {
 			return refused
 		}
 	}
@@ -299,8 +301,8 @@ func parcels(open []comments.Placed, receiver func(comments.Thread) commentRecei
 // handOver gives comments to their agent, which goes to work on them. Nothing of it depends on
 // the browser that asks. A task that is made for comments on code
 // belongs to the project, and a chat to the one of its spec.
-func (b *Board) handOver(r *http.Request, p parcel, project string) *refusal {
-	ctx := context.WithoutCancel(r.Context())
+func (b *Board) handOver(ctx context.Context, p parcel, project string) *refusal {
+	ctx = context.WithoutCancel(ctx)
 	switch {
 	case p.to.Kind == toChat:
 		return b.tellChat(ctx, p)
@@ -400,7 +402,7 @@ func (b *Board) StreamComments(w http.ResponseWriter, r *http.Request) {
 	}
 	changed, stop := b.store.WatchComments()
 	defer stop()
-	ofTeam, stopTeam := b.teamSaid.Watch()
+	ofTeam, stopTeam := b.watchTeam()
 	defer stopTeam()
 	stream.Flush()
 	keepalive := time.NewTicker(constants.SSEKeepaliveInterval)

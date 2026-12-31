@@ -97,6 +97,10 @@ func (h *Handler) TeamsChanged() {
 	h.workspaceChanged()
 }
 
+// watchTeam returns what is told until stop is called when what an organization says about specs
+// is not as it was.
+func (h *Handler) watchTeam() (said <-chan struct{}, stop func()) { return h.teamSaid.Watch() }
+
 // team returns the organization that the workspace belongs to, and nil without one.
 func (b *Board) team() *Team { return b.teams.Of(b.record().Organization) }
 

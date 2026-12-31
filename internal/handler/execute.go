@@ -178,10 +178,11 @@ func (b *Board) ResumeTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 	case value(task.SessionID) == "":
 		fail(w, r, failTaskWithoutSession, nil)
 	default:
-		b.say(w, r, id, work.Word{
-			From: store.Sender{Kind: store.FromPerson}, Text: "Continue where you stopped.",
+		goesOn, refused := b.tell(r.Context(), id, work.Word{
+			Text: "Continue where you stopped.",
 			When: func(t *store.Task) bool { return hasStopped(t) && value(t.SessionID) != "" },
 		})
+		answerTold(w, r, goesOn, refused)
 	}
 }
 

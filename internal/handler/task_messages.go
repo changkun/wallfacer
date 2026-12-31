@@ -31,40 +31,52 @@ var (
 // SubmitFeedback gives a task a message of its person. A task that stands still
 // goes to work on it. In any other state its agent reads it with the next turn.
 func (b *Board) SubmitFeedback(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	req, ok := decodeBody[struct {
-		Message string      `json:"message"`
-		Files   []uuid.UUID `json:"files"` // those that wait
-		// Comments are the threads on the changes of the task that go with the message.
-		Comments []string `json:"comments"`
-	}](w, r)
+	req, ok := decodeBody[messageToTask](w, r)
 	if !ok {
 		return
 	}
-	if strings.TrimSpace(req.Message) == "" && len(req.Files) == 0 && len(req.Comments) == 0 {
-		fail(w, r, failMessageEmpty, nil)
-		return
+	goesOn, refused := b.tellFromPage(r.Context(), id, req)
+	answerTold(w, r, goesOn, refused)
+}
+
+// messageToTask is what a person sends to the agent of a task from its page.
+type messageToTask struct {
+	Message string      `json:"message"`
+	Files   []uuid.UUID `json:"files"` // those that wait
+	// Comments are the threads on the changes of the task that go with the message.
+	Comments []string `json:"comments"`
+}
+
+// tellFromPage gives a task a message of its person, and reports whether its agent goes to work
+// on it now.
+func (b *Board) tellFromPage(ctx context.Context, id uuid.UUID, message *messageToTask) (goesOn bool, refused *refusal) {
+	empty := strings.TrimSpace(message.Message) == ""
+	if empty && len(message.Files) == 0 && len(message.Comments) == 0 {
+		return false, &refusal{failure: failMessageEmpty}
 	}
-	files, refused := b.chosenFiles(req.Files, "", nil)
+	files, refused := b.chosenFiles(message.Files, "", nil)
 	if refused != nil {
-		refused.answer(w, r)
-		return
+		return false, refused
 	}
 	var on []comments.Placed
-	if len(req.Comments) > 0 {
+	if len(message.Comments) > 0 {
 		b.sending.Lock() // another window may send the same ones
 		defer b.sending.Unlock()
-		if on, refused = b.openOnChanges(r.Context(), id, req.Comments); refused != nil {
-			refused.answer(w, r)
-			return
+		if on, refused = b.openOnChanges(ctx, id, message.Comments); refused != nil {
+			return false, refused
 		}
 	}
-	if strings.TrimSpace(req.Message) == "" && len(files) == 0 && len(on) == 0 {
-		fail(w, r, failCommentSent, nil)
-		return
+	if empty && len(files) == 0 && len(on) == 0 {
+		return false, &refusal{failure: failCommentSent}
 	}
-	b.say(w, r, id, work.Word{
-		From: store.Sender{Kind: store.FromPerson}, Text: req.Message, On: on, Files: files,
-	})
+	return b.tell(ctx, id, work.Word{Text: message.Message, On: on, Files: files})
+}
+
+// tell gives a task a message of its person, and reports whether its agent goes to work on it now.
+func (b *Board) tell(ctx context.Context, id uuid.UUID, word work.Word) (goesOn bool, refused *refusal) {
+	word.From = store.Sender{Kind: store.FromPerson}
+	goesOn, err := b.work.Tell(ctx, id, word)
+	return goesOn, workRefusal(err, failTaskNotStopped)
 }
 
 // openOnChanges returns those comments on the changes of a task that its agent was not given
@@ -81,18 +93,16 @@ func (b *Board) openOnChanges(ctx context.Context, id uuid.UUID, threads []strin
 	return open, nil
 }
 
-// say gives a task a message of the person who asks, and answers the request.
-func (b *Board) say(w http.ResponseWriter, r *http.Request, id uuid.UUID, word work.Word) {
-	goesOn, err := b.work.Tell(r.Context(), id, word)
-	if refused := workRefusal(err, failTaskNotStopped); refused != nil {
+// answerTold answers a request that gave a task a message.
+func answerTold(w http.ResponseWriter, r *http.Request, goesOn bool, refused *refusal) {
+	switch {
+	case refused != nil:
 		refused.answer(w, r)
-		return
-	}
-	if !goesOn {
+	case goesOn:
+		reply.JSON(w, http.StatusOK, statusAnswer{Status: "resumed"})
+	default:
 		reply.JSON(w, http.StatusOK, statusAnswer{Status: "waits"})
-		return
 	}
-	reply.JSON(w, http.StatusOK, statusAnswer{Status: "resumed"})
 }
 
 // TakeMessageBack removes a message that the agent has not been given yet.
