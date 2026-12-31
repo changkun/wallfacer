@@ -30,13 +30,13 @@ func (b *Board) OpenNoteOf(w http.ResponseWriter, r *http.Request, e calendar.Ev
 // WriteNoteBrief has an agent write the brief of a note. The answer comes at once, and
 // the note says how far it is.
 func (b *Board) WriteNoteBrief(w http.ResponseWriter, r *http.Request) {
-	n, err := b.writeBrief(r.Context(), r.PathValue("note"), nil)
+	n, err := b.writeBrief(r.PathValue("note"), nil)
 	answerNote(w, r, http.StatusAccepted, n, err)
 }
 
 // writeBrief has the brief of a note written in the background, and calls done with the
 // note, unless it is nil.
-func (b *Board) writeBrief(ctx context.Context, id string, done func(context.Context, notes.Note)) (notes.Note, error) {
+func (b *Board) writeBrief(id string, done func(context.Context, notes.Note)) (notes.Note, error) {
 	folder, work := b.Notes(), boardWork{b}
 	n, err := folder.BeginBrief(id)
 	if err != nil {

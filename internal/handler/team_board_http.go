@@ -155,7 +155,7 @@ func (b *Board) ShareWorkspace(w http.ResponseWriter, r *http.Request) {
 	b.readTeamBoard()
 	b.syncTeam(ctx, b.desk.Load(), true)
 	b.boards.tellSettings()
-	reply.JSON(w, http.StatusOK, b.workspaceDTO(r, ws))
+	reply.JSON(w, http.StatusOK, b.workspaceDTO(ws))
 }
 
 // ChangeTeamBoard gives the board another name or another owner.
@@ -205,7 +205,7 @@ func (b *Board) leaveTeamBoard(w http.ResponseWriter, r *http.Request, d *desk.D
 	}
 	b.readTeamBoard()
 	b.boards.tellSettings()
-	reply.JSON(w, http.StatusOK, b.workspaceDTO(r, ws))
+	reply.JSON(w, http.StatusOK, b.workspaceDTO(ws))
 }
 
 // askTeam does something at the server of the team, or answers why it was not done. When that
@@ -502,7 +502,7 @@ func (h *Handler) OpenTeamBoard(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("board")
 	if ws := showing(list, id); ws != nil {
-		reply.JSON(w, http.StatusOK, h.workspaceDTO(r, *ws))
+		reply.JSON(w, http.StatusOK, h.workspaceDTO(*ws))
 		return
 	}
 	boards, err := h.sharedBoards(r.Context())
@@ -539,7 +539,7 @@ func (h *Handler) OpenTeamBoard(w http.ResponseWriter, r *http.Request) {
 		failWorkspace(w, r, err, nil, failWorkspaceNotSaved)
 		return
 	}
-	reply.JSON(w, http.StatusCreated, h.workspaceDTO(r, ws))
+	reply.JSON(w, http.StatusCreated, h.workspaceDTO(ws))
 }
 
 // showing returns the workspace that shows a board, or nil.

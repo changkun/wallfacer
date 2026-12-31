@@ -282,7 +282,7 @@ func (k *Keeper) End(ctx context.Context) error {
 		return err
 	case err == nil && s.RefreshToken != "":
 		if err := k.revoke(ctx, s); err != nil {
-			logger.Main.Warn("the sign-in is deleted on this computer, and the service has not confirmed its end", "error", err)
+			logger.Main.WarnContext(ctx, "the sign-in is deleted on this computer, and the service has not confirmed its end", "error", err)
 		}
 	}
 	if err := os.Remove(k.file); err != nil && !errors.Is(err, fs.ErrNotExist) {

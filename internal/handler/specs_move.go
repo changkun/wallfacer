@@ -126,7 +126,7 @@ func (h *Handler) MoveSpecs(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failWorkspaceNotFound, nil)
 		return
 	}
-	reply.JSON(w, http.StatusOK, h.workspaceDTO(r, ws))
+	reply.JSON(w, http.StatusOK, h.workspaceDTO(ws))
 }
 
 func failMove(w http.ResponseWriter, r *http.Request, err error) {

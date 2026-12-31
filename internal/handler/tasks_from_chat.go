@@ -23,7 +23,7 @@ var failTaskFromChat = newFailure(http.StatusBadRequest, "task_chat_invalid",
 const longestProposal = 100
 
 // checkFromChat refuses a task from a chat that the person does not see.
-func (b *Board) checkFromChat(r *http.Request, from *store.ChatOrigin) *refusal {
+func (b *Board) checkFromChat(from *store.ChatOrigin) *refusal {
 	if from == nil {
 		return nil
 	}

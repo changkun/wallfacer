@@ -69,6 +69,8 @@ type startResponse struct {
 // AuthDeviceStart begins a sign-in with a code. When the service gives none to this program, it
 // answers with the code of [failSignInCodeUnavailable], and the console goes to /login. That way
 // is open to the computer itself only.
+//
+//nolint:contextcheck // a code is confirmed on another page, long after this request
 func (a *accountRoutes) AuthDeviceStart(w http.ResponseWriter, r *http.Request) {
 	if a.keeper == nil {
 		failNoSignIn.Answer(w, r, nil)
@@ -87,7 +89,6 @@ func (a *accountRoutes) AuthDeviceStart(w http.ResponseWriter, r *http.Request) 
 		failSignInCodeNotGiven.Answer(w, r, err)
 		return
 	}
-	// It is confirmed long after this request, on another page.
 	ctx, give := context.WithDeadline(a.ctx, code.Expires)
 	asked := &askedCode{give: give, done: make(chan struct{})}
 	a.code.replace(asked)

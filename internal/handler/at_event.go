@@ -23,7 +23,7 @@ import (
 func (b *Board) AtEvent(ctx context.Context, s calendar.Step) error {
 	switch s.Action {
 	case calendar.Prepare:
-		return b.prepareEvent(ctx, s.Event)
+		return b.prepareEvent(s.Event)
 	case calendar.TakeNotes:
 		return b.takeNotes(ctx, s.Event)
 	case calendar.WriteUp:
@@ -34,12 +34,12 @@ func (b *Board) AtEvent(ctx context.Context, s calendar.Step) error {
 	return fmt.Errorf("nothing is known about %q", s.Action)
 }
 
-func (b *Board) prepareEvent(ctx context.Context, e calendar.Event) error {
+func (b *Board) prepareEvent(e calendar.Event) error {
 	n, err := b.Notes().ForEvent(e)
 	if err != nil {
 		return err
 	}
-	_, err = b.writeBrief(ctx, n.ID, func(ctx context.Context, n notes.Note) {
+	_, err = b.writeBrief(n.ID, func(ctx context.Context, n notes.Note) {
 		text := "Brief ready"
 		if n.Brief.State != notes.Written {
 			text = "Brief failed"

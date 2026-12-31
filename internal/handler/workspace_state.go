@@ -60,7 +60,7 @@ func (s *boardStream) sendWorkspace(r *http.Request) error {
 // state returns the workspace as the person who asks sees it.
 func (b *Board) state(r *http.Request) workspaceState {
 	state := workspaceState{
-		Workspace:      b.workspaceDTO(r, b.record()),
+		Workspace:      b.workspaceDTO(b.record()),
 		Automation:     b.automationSwitches(),
 		AutomationRows: b.automationRows(r.Context()),
 		GitHub:         b.pagesOnGitHub(),

@@ -195,7 +195,7 @@ type workspaceDTO struct {
 	TeamBoard string `json:"team_board"`
 }
 
-func (h *Handler) workspaceDTO(r *http.Request, ws workspace.Workspace) workspaceDTO {
+func (h *Handler) workspaceDTO(ws workspace.Workspace) workspaceDTO {
 	of := make(map[string]shipchoice.Shipping, len(ws.ShippingOf))
 	for folder := range ws.ShippingOf {
 		of[folder] = ws.ShippingFor(folder)
@@ -289,7 +289,7 @@ func (h *Handler) ListWorkspaces(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]workspaceDTO, 0, len(list))
 	for _, ws := range list {
-		out = append(out, h.workspaceDTO(r, ws))
+		out = append(out, h.workspaceDTO(ws))
 	}
 	reply.JSON(w, http.StatusOK, workspaceList{Workspaces: out, FolderWindow: h.host.FolderWindow(r), StartedIn: h.proposed(r.Context(), list)})
 }
@@ -310,7 +310,7 @@ func (h *Handler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 		failWorkspace(w, r, err, nil, failWorkspaceNotSaved)
 		return
 	}
-	reply.JSON(w, http.StatusCreated, h.workspaceDTO(r, ws))
+	reply.JSON(w, http.StatusCreated, h.workspaceDTO(ws))
 }
 
 // UpdateWorkspace changes those settings of a workspace that the request has. A
@@ -454,7 +454,7 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 	if ws.Organization != before.Organization {
 		h.TeamsChanged()
 	}
-	reply.JSON(w, http.StatusOK, h.workspaceDTO(r, ws))
+	reply.JSON(w, http.StatusOK, h.workspaceDTO(ws))
 }
 
 // DeleteWorkspace deletes a workspace for good, with its tasks and its chats. The

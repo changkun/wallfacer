@@ -130,7 +130,7 @@ func (k *Keeper) alone(ctx context.Context) (*folderlock.Lock, error) {
 		return nil, fmt.Errorf("another program is changing the sign-in of this computer: %w", err)
 	}
 	if err != nil {
-		logger.Main.Warn("nothing keeps two programs from renewing the sign-in at Latere at once", "error", err)
+		logger.Main.WarnContext(ctx, "nothing keeps two programs from renewing the sign-in at Latere at once", "error", err)
 	}
 	return lock, nil
 }

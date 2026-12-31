@@ -116,7 +116,7 @@ func usageStats[K comparable](rows map[K]analytics.Row) map[K]UsageStat {
 // chatSpending returns what the chats of all workspaces have cost since then, by the data key of the workspace. A workspace without a
 // message since then is left out. The titles of the chats and the messages of their commits count
 // as well.
-func (h *Handler) chatSpending(r *http.Request, since time.Time) (map[string]AgentSessionGroupStat, error) {
+func (h *Handler) chatSpending(since time.Time) (map[string]AgentSessionGroupStat, error) {
 	list, err := h.workspace.ListWorkspaces()
 	if err != nil {
 		return nil, err
@@ -189,7 +189,7 @@ func (b *Board) GetStats(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	chats, err := b.chatSpending(r, period.Since())
+	chats, err := b.chatSpending(period.Since())
 	if err != nil {
 		fail(w, r, failInternal, err)
 		return

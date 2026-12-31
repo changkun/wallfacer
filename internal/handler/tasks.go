@@ -108,7 +108,7 @@ func (b *Board) CreateTask(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if refused := cmp.Or(b.checkText(req.taskText), b.checkSettings(req.taskSettings), checkAbout(req.About), b.checkFromChat(r, req.FromChat)); refused != nil {
+	if refused := cmp.Or(b.checkText(req.taskText), b.checkSettings(req.taskSettings), checkAbout(req.About), b.checkFromChat(req.FromChat)); refused != nil {
 		refused.answer(w, r)
 		return
 	}

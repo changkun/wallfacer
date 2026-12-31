@@ -243,7 +243,7 @@ func (b *Board) checkWork(r *http.Request, work *projectWork) *refusal {
 		}
 	}
 	for _, id := range work.Chats {
-		if _, err := b.chatMeta(r, id); err != nil {
+		if _, err := b.chatMeta(id); err != nil {
 			return chatRefusal(err)
 		}
 		if _, pinned := b.taskOfChat(id); pinned {
@@ -264,7 +264,7 @@ func (b *Board) checkWork(r *http.Request, work *projectWork) *refusal {
 }
 
 // chatMeta returns a chat that the person sees.
-func (b *Board) chatMeta(r *http.Request, id string) (agentsession.SessionMeta, error) {
+func (b *Board) chatMeta(id string) (agentsession.SessionMeta, error) {
 	chats := b.agentSession.Sessions()
 	if chats == nil {
 		return agentsession.SessionMeta{}, agentsession.ErrThreadNotFound
