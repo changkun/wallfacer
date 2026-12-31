@@ -190,7 +190,7 @@ A page that takes nothing for 20 seconds loses its connection. One slow stream h
 | `task-deleted` | a task or a part was deleted | its `id` |
 | `counts` | at the start, and when a number changes in any workspace | how many tasks run and wait in every workspace that the caller may see and that has such tasks |
 | `previews` | at the start, and when one starts, changes or ends | all [previews](preview.md) of the workspace |
-| `agents` | at the start, and when one begins or ends | all [agents at work](agents.md#who-works-now) in the workspace, without those at a task or in a chat that the caller may not see |
+| `agents` | at the start, when one begins or ends, and when one that works on a task does [something else](agents.md#what-an-agent-does-at-this-moment) | all [agents at work](agents.md#who-works-now) in the workspace, without those at a task or in a chat that the caller may not see |
 | `projects` | at the start, and when one is made or changed | all [projects](workspaces-and-config.md#projects) of the workspace |
 | `workspace` | at the start, and when it has changed: its settings, a switch of the automation, a limit, Linear, a step that [rests](automation.md#circuit-breakers) | the workspace as `GET …` returns it |
 

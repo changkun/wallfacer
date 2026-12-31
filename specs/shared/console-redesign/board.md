@@ -98,7 +98,7 @@ every layout by the state of the task, and no person chooses single facts:
 | State | What the card has |
 |---|---|
 | Backlog | What the task is blocked by, with names, or when it starts |
-| In progress | What is done now (`task/now.ts`) and since when, in whole minutes; a thin bar for a [budget](../../local/budgets.md) |
+| In progress | What is done now (`task/now.ts`), and for how long the agent or the check has worked, in whole minutes; a thin bar for a [budget](../../local/budgets.md) |
 | Waiting | The question or the last sentence of its agent (`task/lastWords.ts`), or what has failed; how many requirements are proven; how long the person has been waited for |
 | Done | The size of the change; the pull request that it was merged with, or else the branch it went to, "Merged", "Not merged" or "No changes" |
 
@@ -120,7 +120,14 @@ no proof, or the agent asks something. The merge is in the menu then. A wait for
 another task shows that alone, as the person is not waited for.
 
 The line below the title has the same height whatever it says, so a card at work does not move the
-others. Large cards have all notes, the text, the spec, the cost and how far the base branch has gone
+others. While a task is at work, the line is only for what is done now: a check that runs, a conflict that
+is resolved, or else what the agent does at this moment, which the
+[list of agents](../../../docs/internals/agents.md#what-an-agent-does-at-this-moment) says. `steps/words.ts`
+words it as in the open task. The notes stand below it, beside the tags. The time stays at the end of the
+line, and the words before it give way: a path keeps the name of its file, and the tooltip of the title has
+all of it. A light goes over the words from left to right (`ui/LiveWords.vue`), as in the sidebar under
+Running and in the work of a project. It moves only the background, stands still for a person who wants
+less motion, and does not run on a card that is out of sight. Large cards have all notes, the text, the spec, the cost and how far the base branch has gone
 on, which is asked of the server only for them.
 
 A routine is a card with the time of its next run. Running, pausing and editing it are in its menu,

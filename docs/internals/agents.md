@@ -144,6 +144,28 @@ An entry names the piece of work and not the agent: a task, a chat, a note, a pu
 
 The list is in memory alone, because the agents end with their server.
 
+### What an agent does at this moment
+
+An agent that works on a task has an `action` on the list: the tool that it uses, what it uses it on, and since when. An action without a tool says that it thinks. No action means that nothing is known, before the first event of the agent and after its last. Agents beside the task, such as the one that writes the title, and those of a chat have none.
+
+`runOn` gets the action from the events of the agent as `RunAgent` writes them down, so it is the same for every program (`follow` in `internal/runner/doing.go`). When several tools are in use, it is the one that began last. The tool of a helper counts, and the tool that has started the helper does not.
+
+Others see the list, so an action has less than the output of the agent has:
+
+| Tool on | What the action says |
+|---|---|
+| A file | The path from the working copy on. Of a file elsewhere only its name. |
+| A command | Its first line, without the path of the working copy and without keys. |
+| An address | What stands before the `?`. |
+| A pattern or words | The text, without keys. |
+| Anything else, such as a message to a helper | Nothing. |
+
+It has 200 letters at most, and of a longer path it is the end. Nothing of an action is written to the disk.
+
+An action stays for a second at least (`actionLasts` in `internal/atwork`), so the list changes at most about once in a second for each agent. An agent that uses many tools in that time shows the last of them, and a thought between two tools is left out when it is shorter. The end of the agent is told at once.
+
+The action is on this list and not on the task for two reasons. A console that connects again gets the whole list, while of a task it gets only the changes that were stored, so an action there could stay after its end. And what listens for changes of tasks, such as the automation, the notifications and the search, is not woken.
+
 ## The agent of Wallfacer itself
 
 An agent can work with a key and no other program. For the harness `topos` the server starts its own program again, as `wallfacer agent`, which nobody types. It is started, stopped and counted by the same code as every other program, and only a few things are its own:
