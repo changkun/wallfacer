@@ -21,11 +21,15 @@ import (
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/procgroup"
+	"latere.ai/x/wallfacer/internal/testenv"
 )
 
 func TestMain(m *testing.M) {
 	retries.Base, retries.Max = time.Millisecond, time.Millisecond
-	os.Exit(m.Run())
+	if os.Getenv("BUILTIN_CHILD") != "" {
+		os.Exit(m.Run()) // the test that has started it says what is in its environment
+	}
+	os.Exit(testenv.RunIsolated(m))
 }
 
 func last(p *modeltest.Provider) modeltest.Request { return p.Asked()[len(p.Asked())-1] }

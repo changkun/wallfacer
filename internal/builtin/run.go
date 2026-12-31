@@ -40,6 +40,9 @@ const agentID = "agent_00000000000000000000000000"
 
 // run works on a prompt, tells what happens, and returns how it has ended.
 func run(ctx context.Context, asked harness.Request, environ []string, tell func(...harness.Event)) harness.Event {
+	if level, ok := harness.LevelOf(asked.Model); ok {
+		return runHosted(ctx, asked, level, environ, tell)
+	}
 	model, err := connect(ctx, asked.Model, environ)
 	if err != nil {
 		return failed(err)

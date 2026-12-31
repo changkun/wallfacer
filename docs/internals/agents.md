@@ -174,7 +174,7 @@ An agent can work with a key and no other program. For the harness `topos` the s
 - **Its output** is one `harness.Event` on each line. `harness.Topos` also reads the output of versions up to 0.8, where such an agent ran inside the server.
 - **Its program** is the one that runs now. `main` tells it to the harness (`harness.IAm`), so a test, which is another program, never starts itself.
 
-`builtin.Main` in `internal/builtin` does the work, on the library Topos (`latere.ai/x/topos`): it asks the model, runs the tools and keeps the conversation. No other package may import the library (`TestOnlyThisPackageKnowsTopos`), and nothing of it is in what the agent prints. Its tools are those to read, search, edit and write files, to run a command, to read a page of the web and to keep a list of what is to do. It has no MCP servers and no search in the web. For Claude and OpenAI it is therefore the last one, and works on a task only when that names it (`Need.takes`).
+`builtin.Main` in `internal/builtin` does the work, on the library Topos (`latere.ai/x/topos`): it asks the model, runs the tools and keeps the conversation. No other package may import the library (`TestOnlyThisPackageKnowsTheAgents`), and nothing of it is in what the agent prints. Its tools are those to read, search, edit and write files, to run a command, to read a page of the web and to keep a list of what is to do. It has no MCP servers and no search in the web. For Claude and OpenAI it is therefore the last one, and works on a task only when that names it (`Need.takes`).
 
 ### Its models
 

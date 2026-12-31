@@ -28,6 +28,7 @@ require (
 	google.golang.org/grpc v1.85.0
 	gopkg.in/yaml.v3 v3.0.1
 	latere.ai/x/pkg v0.120.0
+	latere.ai/x/sdk-go v0.33.0
 	latere.ai/x/topos v0.73.1
 )
 
@@ -69,7 +70,6 @@ require (
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20261202194610-22e8acf14972 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
 	latere.ai/x/ci-gate v0.73.0 // indirect
-	latere.ai/x/sdk-go v0.33.0 // indirect
 )
 
 tool (
