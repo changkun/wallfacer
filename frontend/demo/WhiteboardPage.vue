@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // The whiteboard without its tools, which have 17 MB of fonts: the drawing of the example is a
-// picture. The bar, and what an agent makes of the drawing, are those of the console.
+// picture, and a line below it says so. The bar, and what an agent makes of the drawing, are
+// those of the console.
 import drawing from './recording/drawing.svg?raw';
 import { useChatWindowStore } from '../src/chat/chatWindow';
 import { useSubject, useSubjectStore } from '../src/chat/subject';
@@ -22,7 +23,8 @@ function ask(what: Request) {
   chat.begin({ text: beginning(what, list.data.value![0].name, false) });
 }
 const toasts = useToastStore();
-const refuse = () => { toasts.push(t('The demo has no tools to draw. Install Wallfacer to use them.')); };
+const refusal = () => t('The whiteboard cannot be used in the demo. Install Wallfacer to draw.');
+const refuse = () => { toasts.push(refusal()); };
 </script>
 
 <template>
@@ -33,6 +35,7 @@ const refuse = () => { toasts.push(t('The demo has no tools to draw. Install Wal
     />
     <!-- eslint-disable-next-line vue/no-v-html -- the file is a part of the demo -->
     <div class="drawing" v-html="drawing" />
+    <p class="refusal">{{ refusal() }}</p>
   </LoadState>
 </template>
 
@@ -48,6 +51,14 @@ const refuse = () => { toasts.push(t('The demo has no tools to draw. Install Wal
 .drawing :deep(svg) {
   width: min(100%, 910px);
   height: auto;
+}
+.refusal {
+  margin: 0;
+  padding: 12px 16px;
+  border-top: 1px solid var(--rule);
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+  text-align: center;
 }
 /* As Excalidraw shows a drawing in the dark. */
 :root[data-theme='dark'] .drawing {
