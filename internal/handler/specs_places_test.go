@@ -280,7 +280,7 @@ func TestSpecsInTheApp_Refused(t *testing.T) {
 	p := newPlanner(t, repo)
 	p.agent.then(func(executor.Spec) string { return "Written." })
 	p.say(t, on{"message": "/create Login"})
-	for _, folder := range []string{"", ".", "../specs", "/tmp", ".git/specs", ".wallfacer"} {
+	for _, folder := range []string{"", ".", "../specs", "/tmp", ".git/specs", ".wallfacer", ".latere"} {
 		if code, body := p.move(t, repo, folder); code != http.StatusUnprocessableEntity || !strings.Contains(body, `"specs_folder_invalid"`) {
 			t.Errorf("the move to %q ends with %d %s", folder, code, body)
 		}
