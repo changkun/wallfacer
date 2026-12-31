@@ -367,12 +367,12 @@ wallfacer auth whoami                      # 输出你在各处的身份
 | `-server <address>` | `logout` | 只退出这个服务器上的组织，保留 latere.ai 的登录 |
 | `-no-browser` | `login` | 只输出页面的地址，不打开页面 |
 | `-home`、`-env-file` | 全部 | 要连接的 Wallfacer 的文件夹和环境变量文件，与 `wallfacer run` 相同 |
-| `-org <id>`、`-personal` | `login`（latere.ai） | 以组织或个人的身份登录，默认为个人。只有[评论](plan.md#with-an-account-at-latereai)需要组织 |
+| `-org <id>`、`-personal` | `login`（latere.ai） | 以组织或个人的身份登录，默认为个人。只有[评论](plan.md#with-an-account-at-latereai)需要组织。`whoami` 会列出组织的 ID |
 | `-auth-url`、`-client-id`、`-scopes` | `login`（latere.ai） | 另一个同类服务的地址、它的客户端，以及要请求的权限。默认值是 `AUTH_URL` 和 `AUTH_CLIENT_ID`，与 [`wallfacer run`](#sign-in-oidc) 相同 |
 
 `whoami` 会询问每个服务器，这台电脑是否仍然连接，并向 latere.ai 查询登录的是谁。
 
-一台电脑在 latere.ai 只有[一个登录](getting-started.md#signing-in)，控制台和 `latere` 命令也使用它。latere.ai 的页面会返回 `http://localhost:8080`，所以 `login` 需要这个端口。如果 Wallfacer 正在使用它，请在控制台中登录。如果是其他程序在使用，请运行 `latere login`。
+一台电脑在 latere.ai 只有[一个登录](getting-started.md#signing-in)，控制台和 `latere` 命令也使用它。latere.ai 的页面会返回 `http://localhost:8080`，所以 `login` 需要这个端口。如果 Wallfacer 正在使用它，请在控制台中登录；要以组织的身份登录，请先停止 Wallfacer。如果是其他程序在使用，请运行 `latere login`。
 
 ### wallfacer web
 

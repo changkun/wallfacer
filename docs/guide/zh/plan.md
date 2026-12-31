@@ -249,7 +249,7 @@ wallfacer web -addr :8080
    WALLFACER_COORDINATION_URL=wss://wallfacer.example.com/api/coordination/ws
    ```
 
-2. [登录 latere.ai](getting-started.md#signing-in)。要和那里某个组织的成员共享评论，请以该组织的身份登录：`wallfacer auth login -org <id>`。如果是用 `latere` 命令登录的，请先退出登录，因为它的登录不能用于评论服务器。
+2. [登录 latere.ai](getting-started.md#signing-in)。要和那里某个组织的成员共享评论，请在 Wallfacer 没有运行时，以该组织的身份登录：`wallfacer auth login -org <id>`。`wallfacer auth whoami` 会列出当前用户所属组织的 ID。如果是用 `latere` 命令登录的，请先退出登录，因为它的登录不能用于评论服务器。
 
 之后，如果工作区属于这个组织，其中设计文档的评论会发给该组织中连接到同一服务器的成员，其他工作区的评论只保存在这台电脑上。如果以个人身份登录，则相反：只属于个人的工作区，评论会发到当前用户的其他电脑；属于组织的工作区，评论只保存在这台电脑上。工作区属于谁，见工作区设置的**团队**中的**所有者**。用上文方式连接的人收不到这些评论。Wallfacer 会向这个地址出示登录信息，所以只能填写所有者可信的服务器。已经用上文方式加入组织的电脑会使用那个连接，不使用这一个。
 

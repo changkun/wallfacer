@@ -531,7 +531,7 @@ v0.8.0 的界面只有英文，所以左栏是当时的英文名称，括号中�
 | `/api/auth/orgs` | `/api/organizations` 中的 `latere` |
 | `/api/day` | `/api/inbox`；已合并的内容在 `…/shipping` 中 |
 | `PATCH /api/auth/me`、`POST /api/me/switch-org` | 工作区的 `organization` |
-| `/logout/notify`、`/login` 的 `org_id` | 无 |
+| `/logout/notify`、`/login` 的 `org_id`、`POST /api/auth/device/start` 的 `org_id` 和 `personal` | 无 |
 | `GET /logout` | `POST /logout`，在 `redirect` 中返回下一个地址 |
 | 团队服务器上的 `/api/me`，用来读取账号显示的内容时 | `/api/me/profile` |
 | `…/rebuild-index` | 重新启动 |

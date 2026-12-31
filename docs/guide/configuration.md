@@ -367,12 +367,12 @@ Both ways to log in open a page in the browser, where you confirm it. The first 
 | `-server <address>` | `logout` | Leave only the organizations at this server, and stay signed in at latere.ai |
 | `-no-browser` | `login` | Print the address of the page and do not open it |
 | `-home`, `-env-file` | all | Folder and env file of the Wallfacer that is connected, as for `wallfacer run` |
-| `-org <id>`, `-personal` | `login` at latere.ai | Sign in for an organization, or for yourself, which is the default. Only [comments](plan.md#with-an-account-at-latereai) need an organization |
+| `-org <id>`, `-personal` | `login` at latere.ai | Sign in for an organization, or for yourself, which is the default. Only [comments](plan.md#with-an-account-at-latereai) need an organization. `whoami` lists the IDs |
 | `-auth-url`, `-client-id`, `-scopes` | `login` at latere.ai | Another service of the same kind, its client, and what to ask it for. The defaults are `AUTH_URL` and `AUTH_CLIENT_ID`, as for [`wallfacer run`](#sign-in-oidc) |
 
 `whoami` asks each server whether the computer is still connected, and latere.ai who is signed in.
 
-There is [one sign-in at latere.ai](getting-started.md#signing-in) for the computer, which the console and the `latere` command use too. The page of latere.ai leads back to `http://localhost:8080`, so `login` needs that port. If Wallfacer is running there, sign in in its console. If another program is, run `latere login`.
+There is [one sign-in at latere.ai](getting-started.md#signing-in) for the computer, which the console and the `latere` command use too. The page of latere.ai leads back to `http://localhost:8080`, so `login` needs that port. If Wallfacer is running there, sign in in its console, or stop it first to sign in for an organization. If another program is, run `latere login`.
 
 ### wallfacer web
 

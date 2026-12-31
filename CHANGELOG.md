@@ -813,7 +813,7 @@ Below, `…` stands for `/api/o/{org}/w/{workspace}`, where `{org}` is always `l
 | `/api/auth/orgs` | `latere` in `/api/organizations` |
 | `/api/day` | `/api/inbox`; what is merged is in `…/shipping` |
 | `PATCH /api/auth/me`, `POST /api/me/switch-org` | `organization` of a workspace |
-| `/logout/notify`, `org_id` in `/login` | Nothing |
+| `/logout/notify`, `org_id` in `/login`, `org_id` and `personal` in `POST /api/auth/device/start` | Nothing |
 | `GET /logout` | `POST /logout`, which returns the next address in `redirect` |
 | `/api/me` on the server of a team, for what an account shows | `/api/me/profile` |
 | `…/rebuild-index` | A restart |

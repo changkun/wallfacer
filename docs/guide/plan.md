@@ -249,7 +249,7 @@ People with an account at latere.ai can connect to a server without signing in o
    WALLFACER_COORDINATION_URL=wss://wallfacer.example.com/api/coordination/ws
    ```
 
-2. [Sign in to latere.ai](getting-started.md#signing-in). To share comments with the people of an organization there, sign in for it: `wallfacer auth login -org <id>`. If you are signed in with the `latere` command, sign out first, because its sign-in does not open a comment server.
+2. [Sign in to latere.ai](getting-started.md#signing-in). To share comments with the people of an organization there, sign in for it while Wallfacer is not running: `wallfacer auth login -org <id>`. `wallfacer auth whoami` lists the IDs of your organizations. If you are signed in with the `latere` command, sign out first, because its sign-in does not open a comment server.
 
 In a workspace that belongs to this organization, comments on specs then reach its people who are connected to the same server. All other workspaces keep their comments on this computer. If you have signed in for yourself, it is the other way round: comments in the workspaces that are only yours reach your other computers, and those of an organization stay here. **Owner**, under **Team** in the settings of a workspace, says whom it belongs to. Comments do not reach those who are connected as described above. Wallfacer presents your sign-in to this address, so name only a server whose owner you trust. A computer that has joined an organization as described above uses that connection and not this one.
 
