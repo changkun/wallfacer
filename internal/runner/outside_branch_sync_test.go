@@ -206,7 +206,6 @@ func TestSyncBranch_APersonLooksFirst(t *testing.T) {
 	}{
 		"another file":   {resolving("done", alias("echo more > more.txt"), []string{"add", "."}, amend), "The agent resolved a conflict in shop. The agent also changed files without a conflict: `more.txt`."},
 		"it is not sure": {resolving("I kept yours.\n\n**REVIEW:** which text is right"), "The agent resolved a conflict in shop and says: “Which text is right.”"},
-		"markers stay":   {resolving("done", alias("printf '<<<<<<< a\\nx\\n=======\\ny\\n>>>>>>> b\\n' > README.md"), []string{"add", "."}, amend), "The agent resolved a conflict in shop. There are still conflict markers in `README.md`."},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

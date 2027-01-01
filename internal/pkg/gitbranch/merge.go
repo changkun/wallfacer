@@ -6,6 +6,8 @@ package gitbranch
 import (
 	"context"
 	"fmt"
+	"maps"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -76,33 +78,94 @@ func Besides(ctx context.Context, dir, one, other, now string) ([]string, error)
 	return slices.DeleteFunc(changed, func(file string) bool { return slices.Contains(made[1:], file) }), err
 }
 
-// Markers returns the files that got markers of a conflict between two commits.
-func Markers(ctx context.Context, dir, from, to string) ([]string, error) {
-	out, err := cmdexec.Git(dir, "diff", "--check", "--no-color", "--no-ext-diff", from, to, "--").WithContext(ctx).Output()
-	if err != nil && out == "" {
-		return nil, fmt.Errorf("look for markers of a conflict in %s: %w", dir, err)
+// Git writes lines around the two sides of a conflict. A row of equals signs is one of them, too,
+// but it is also what underlines a heading, so it does not count here.
+const marker = "^(<<<<<<<|>>>>>>>)( |$)"
+
+// named matches the marker at the end of a conflict when git has written it: it names the commit that
+// did not fit.
+var named = regexp.MustCompile(`^>>>>>>> (?:parent of )?([0-9a-f]{7,64})\b`)
+
+// Markers returns the files of the commit now with a marker of a conflict that none of its sides
+// has: what somebody has left of it. A file that is about conflicts has had its markers before.
+func Markers(ctx context.Context, dir, now string, sides ...string) ([]string, error) {
+	var left []string
+	for i, side := range sides {
+		added, err := addedMarkers(ctx, dir, side, now)
+		if err != nil {
+			return nil, err
+		}
+		files := slices.Sorted(maps.Keys(added))
+		if i > 0 {
+			files = slices.DeleteFunc(left, func(file string) bool { return !slices.Contains(files, file) })
+		}
+		left = files
 	}
-	var found []string
-	for line := range strings.Lines(out) {
-		at, is := strings.CutSuffix(strings.TrimSpace(line), ": leftover conflict marker")
-		if end := strings.LastIndex(at, ":"); is && end > 0 && !slices.Contains(found, at[:end]) {
-			found = append(found, at[:end])
+	return left, nil
+}
+
+// Committed returns the files that have got a conflict of this repository between two commits as git
+// has written it. An example of one in a text names no commit that is here.
+func Committed(ctx context.Context, dir, from, to string) ([]string, error) {
+	added, err := addedMarkers(ctx, dir, from, to)
+	if err != nil {
+		return nil, err
+	}
+	var files []string
+	for _, file := range slices.Sorted(maps.Keys(added)) {
+		for _, line := range added[file] {
+			of := named.FindStringSubmatch(line)
+			if of == nil {
+				continue
+			}
+			commit, err := gitref.Tip(ctx, dir, of[1])
+			if err != nil {
+				return nil, err
+			}
+			if commit != "" {
+				files = append(files, file)
+				break
+			}
 		}
 	}
-	if len(found) == 0 {
-		return nil, nil
-	}
-	// A row of equals signs alone is one for git, too, but also what underlines a heading.
-	args := append([]string{"grep", "-l", "-z", "-E", "^(<<<<<<<|>>>>>>>)( |$)", to, "--"}, found...)
-	marked, err := cmdexec.Git(dir, args...).WithContext(ctx).OutputBytes()
-	if err != nil && !gitrun.SaidNo(ctx, err) {
+	return files, nil
+}
+
+// addedMarkers returns the markers by file that the commit to has and the commit from has not.
+func addedMarkers(ctx context.Context, dir, from, to string) (map[string][]string, error) {
+	out, err := cmdexec.Git(dir, "diff", "--name-only", "-z", "--no-ext-diff", "--no-textconv", "-G"+marker, from, to, "--").WithContext(ctx).OutputBytes()
+	if err != nil {
 		return nil, fmt.Errorf("look for markers of a conflict in %s: %w", dir, err)
 	}
-	files := names(marked)
-	for i := range files {
-		files[i] = strings.TrimPrefix(files[i], to+":")
+	files := names(out)
+	if len(files) == 0 {
+		return nil, nil
 	}
-	return files, nil
+	had, err := markersIn(ctx, dir, from, files)
+	if err != nil {
+		return nil, err
+	}
+	added, err := markersIn(ctx, dir, to, files)
+	maps.DeleteFunc(added, func(file string, lines []string) bool {
+		added[file] = slices.DeleteFunc(lines, func(line string) bool { return slices.Contains(had[file], line) })
+		return len(added[file]) == 0
+	})
+	return added, err
+}
+
+// markersIn returns the markers of a conflict in some files of a commit.
+func markersIn(ctx context.Context, dir, commit string, files []string) (map[string][]string, error) {
+	out, err := cmdexec.Git(dir, append([]string{"--literal-pathspecs", "grep", "--no-color", "--no-line-number", "--no-column", "-I", "-z", "-E", marker, commit, "--"}, files...)...).WithContext(ctx).Output()
+	if err != nil && !gitrun.SaidNo(ctx, err) { // no: there are none
+		return nil, fmt.Errorf("look for markers of a conflict in %s: %w", dir, err)
+	}
+	found := map[string][]string{}
+	for line := range strings.Lines(out) {
+		if at, text, is := strings.Cut(strings.TrimPrefix(line, commit+":"), "\x00"); is {
+			found[at] = append(found[at], strings.TrimSpace(text))
+		}
+	}
+	return found, nil
 }
 
 // Continue puts the commits that the branch of worktree has after the commit done

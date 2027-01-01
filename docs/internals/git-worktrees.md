@@ -174,7 +174,9 @@ A sync is refused while a rebase, merge, cherry-pick or revert is unfinished in 
 
 When the two sides conflict, `handOver` makes a task. Its work are the commits that only this computer has, in a copy that begins where they do, and `Task.Syncs` names the folder, the branch, its last commit here and the ref of the remote. The task is accepted from its start, so it lands like all others: the conflict goes to its agent as a message, and the same hooks have to pass. Then the branch here moves from the commit in `Syncs` to the work, and what a person has committed in the meantime goes on top. A second press finds the task that is at work and leads to it. A cancelled one leaves the branch as it was.
 
-After an agent has resolved a conflict, in a sync or in a landing, `internal/runner/resolved.go` compares what it changed with what was in conflict. The landing stops with the problem `resolved` when a person has to look.
+After an agent has resolved a conflict, in a sync or in a landing, `internal/runner/resolved.go` looks at the result. When markers of the conflict are left, the agent gets another message. When it changed files without a conflict or asks for a person, the landing stops with the problem `resolved`, and goes on when that person has accepted the work again.
+
+Every landing also looks for a conflict that was committed as git wrote it (`wantNoMarkers`), after the work was put onto its base. It is one when the work adds a line `>>>>>>>` that names a commit of this repository, so a text about conflicts is not taken for one. Such work goes back to its agent, whoever has accepted it, and never lands.
 
 ## Merging a Part
 

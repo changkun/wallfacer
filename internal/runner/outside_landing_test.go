@@ -278,6 +278,61 @@ func TestLine_AConflictThatStaysGoesToThePerson(t *testing.T) {
 	}
 }
 
+// leavingMarkers is a turn of an agent that commits a conflict as git has written it.
+func leavingMarkers() reply {
+	rep := says("resolved")
+	rep.Git = [][]string{alias("git rebase -q main; git add -A && GIT_EDITOR=true git rebase --continue")}
+	return rep
+}
+
+// TestLine_MarkersOfAConflict lets no work land in which a conflict is as git has written it, whoever
+// accepts it. Its agent goes on until they are gone.
+func TestLine_MarkersOfAConflict(t *testing.T) {
+	t.Parallel()
+	const marked = "the markers of git"
+	both := says("now both")
+	both.Git = [][]string{alias("echo both > README.md"), {"commit", "-qam", "both"}}
+	begin := func(t *testing.T, rules ...rule) (b *bench, task *store.Task, repo string) {
+		t.Helper()
+		repo = runner.NewRepo(t)
+		b = newBench(t, []string{repo}, append([]rule{{Match: oversightPrompt, Replies: []reply{oversightReply}}}, rules...))
+		task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
+		commit(t, wt, "README.md", "task side\n")
+		commit(t, repo, "README.md", "main side\n")
+		return b, task, repo
+	}
+
+	t.Run("the agent takes them away", func(t *testing.T) {
+		t.Parallel()
+		b, task, repo := begin(t, rule{Match: conflictPrompt, Replies: []reply{leavingMarkers()}}, rule{Match: marked, Replies: []reply{both}})
+		wantDone(t, b.land(task))
+		if got := readFile(filepath.Join(repo, "README.md")); got != "both\n" {
+			t.Errorf("README.md is %q, want what the agent made of both", got)
+		}
+		if told := b.launchedWith(marked); len(told) != 1 || !strings.Contains(told[0], "- README.md") {
+			t.Errorf("the agent was told %q, want the file once", told)
+		}
+	})
+
+	t.Run("they stay", func(t *testing.T) {
+		t.Parallel()
+		b, task, repo := begin(t, rule{Match: conflictPrompt, Replies: []reply{leavingMarkers()}},
+			rule{Match: marked, Replies: []reply{says("done"), says("done"), says("done"), says("done"), says("done"), both}})
+		before := testrepo.Tip(t, repo, "main")
+		got := b.land(task)
+		wantStop(t, got, store.ProblemConflict, "There are still conflict markers in `README.md`. The agent tried 3 times.")
+		got = b.land(got) // the person presses the button without a look
+		wantStop(t, got, store.ProblemConflict, "There are still conflict markers in `README.md`. The agent tried 3 times.")
+		if testrepo.Tip(t, repo, "main") != before {
+			t.Fatalf("main has %q", readFile(filepath.Join(repo, "README.md")))
+		}
+		wantDone(t, b.land(got))
+		if got := readFile(filepath.Join(repo, "README.md")); got != "both\n" {
+			t.Errorf("README.md is %q, want what the agent made of both", got)
+		}
+	})
+}
+
 // TestLine_TakingATaskOut checks that a task leaves the line at once and keeps its
 // work, that the next one moves up, and that one which has landed stays done.
 func TestLine_TakingATaskOut(t *testing.T) {

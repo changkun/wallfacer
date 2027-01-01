@@ -417,6 +417,9 @@ func (l *landing) bring(task *store.Task, shares []*share) error {
 		if err := l.putOnBase(ctx, task, p); err != nil {
 			return err
 		}
+		if err := l.wantNoMarkers(ctx, p); err != nil {
+			return err
+		}
 		return l.wantLooks(ctx, task, p)
 	}); err != nil {
 		return err

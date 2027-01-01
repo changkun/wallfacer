@@ -658,7 +658,7 @@ func TestBesidesAndMarkers(t *testing.T) {
 		if err != nil || strings.Join(more, ",") != besides {
 			t.Errorf("besides the conflict %q was changed (%v), want %q", more, err, besides)
 		}
-		left, err := gitbranch.Markers(t.Context(), work, theirs, now)
+		left, err := gitbranch.Markers(t.Context(), work, now, theirs, mine)
 		if err != nil || strings.Join(left, ",") != markers {
 			t.Errorf("%q has markers (%v), want %q", left, err, markers)
 		}
@@ -668,6 +668,32 @@ func TestBesidesAndMarkers(t *testing.T) {
 	commit(t, work, "a.txt", "<<<<<<< HEAD\nmine\n=======\ntheirs\n>>>>>>> theirs\n")
 	now = commit(t, work, "with space.txt", "<<<<<<< HEAD\n")
 	check("title.md,with space.txt", "a.txt,with space.txt")
+	if left, err := gitbranch.Markers(t.Context(), work, now, theirs, now); err != nil || len(left) != 0 {
+		t.Errorf("%q has markers (%v), want none that one of the sides had", left, err)
+	}
+}
+
+// TestCommitted tells a conflict that was committed as git has written it from a text about one.
+func TestCommitted(t *testing.T) {
+	t.Parallel()
+	dir := testrepo.New(t, "a.txt", "a\n")
+	git(t, dir, "config", "grep.lineNumber", "true") // as some people have it
+	base := testrepo.Tip(t, dir, "main")
+	here := commit(t, dir, "a.txt", "mine\n")
+	conflict := func(names string) string { return "<<<<<<< HEAD\nmine\n=======\ntheirs\n>>>>>>> " + names + "\n" }
+	commit(t, dir, "guide.md", conflict("1234567 (add a parser)")+conflict("main")+conflict("topic"))
+	commit(t, dir, "rebase [1].md", "Title\n"+conflict(here[:7]+" (change a.txt)"))
+	commit(t, dir, "sub/merge.md", conflict(here))
+	now := commit(t, dir, "sub/revert.md", conflict("parent of "+here[:9]+" (change a.txt)"))
+	got, err := gitbranch.Committed(t.Context(), dir, base, now)
+	if want := []string{"rebase [1].md", "sub/merge.md", "sub/revert.md"}; err != nil || !slices.Equal(got, want) {
+		t.Errorf("the conflicts are in %q (%v), want %q", got, err, want)
+	}
+	commit(t, dir, "sub/merge.md", "both\n")
+	after := commit(t, dir, "rebase [1].md", conflict(here[:7]+" (change a.txt)"))
+	if got, err := gitbranch.Committed(t.Context(), dir, now, after); err != nil || len(got) != 0 {
+		t.Errorf("what was there before is in %q (%v)", got, err)
+	}
 }
 
 func TestApartAndSubjects(t *testing.T) {
@@ -858,6 +884,7 @@ func TestNoRepository(t *testing.T) {
 		"CanReplace": func() error { return gitbranch.CanReplace(ctx, dir, "main", "main") },
 		"Besides":    func() error { _, err := gitbranch.Besides(ctx, dir, "main", "main", "main"); return err },
 		"Markers":    func() error { _, err := gitbranch.Markers(ctx, dir, "main", "main"); return err },
+		"Committed":  func() error { _, err := gitbranch.Committed(ctx, dir, "main", "main"); return err },
 		"Reapply":    func() error { return gitbranch.Reapply(ctx, dir, "main", "main", dir) },
 		"Rebase":     func() error { return gitbranch.Rebase(ctx, dir, "main", "main") },
 		"Abandon":    func() error { return gitbranch.Abandon(ctx, dir) },

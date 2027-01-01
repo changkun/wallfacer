@@ -755,6 +755,9 @@ See [Signing in](https://github.com/changkun/wallfacer/blob/main/docs/guide/gett
 
 - **A task whose merge met a conflict waits for you.** It could go back into the queue before.
 
+- **A conflict is merged only when it is resolved.** Before, files in which an agent had left the
+  markers of git, such as `<<<<<<<`, were merged. Now the agent goes on until they are gone.
+
 - **Titles and commit messages of chats count in the costs.** They were in no total before.
 
 - **Enter begins a new line in an empty message.** It did nothing before.
