@@ -82,7 +82,7 @@ describe('what a task offers', () => {
     // It stopped at a limit of an earlier version.
     expect(offered({ ...waits, failure_category: 'budget_exceeded' })).toBe('resume done cancel delete');
     expect(offered({ ...waits, status: 'failed', failure_category: 'timeout' })).toBe('resume retry to-backlog cancel delete');
-    expect(actions.main(aTask({ ...waits, failure_category: 'stopped' }))).toBe('resume');
+    for (const failure_category of ['stopped', 'interrupted'] as const) expect(actions.main(aTask({ ...waits, failure_category }))).toBe('resume');
     // The work was there before the review that was stopped.
     const steps = [{ agent: 'impl', turn: 1, started: '' }, { agent: 'hook-review', turn: 2, started: '' }];
     expect(actions.main(aTask({ ...waits, failure_category: 'stopped', steps }))).toBe('done');

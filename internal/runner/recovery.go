@@ -22,7 +22,7 @@ import (
 // RecoverOrphanedTasks settles the tasks of a store that were under way when
 // the server stopped. Their agents ended with it.
 //
-//   - A task in progress waits for its user, who sees what there is. A part, and a task whose
+//   - A task in progress waits for its person, who has it go on. A part, and a task whose
 //     parts are not over, goes on by itself when there is room. Without
 //     its worktree it fails. When its agent had finished and hooks ran on its work, they
 //     run again, see [Runner.KeepHooks].
@@ -58,11 +58,16 @@ func recoverRun(ctx context.Context, t taskRecord, task store.Task) {
 		return
 	}
 	t.openCopies(ctx, task)
+	goesOn := task.IsPart() || task.Parts.Open() > 0
+	if !goesOn {
+		t.failsFor(store.FailureCategoryInterrupted)
+		t.filesUnchanged(hasNoChange(ctx, &task))
+	}
 	if t.force(store.TaskStatusWaiting, store.TriggerRecovery) != nil {
 		return
 	}
-	if !task.IsPart() && task.Parts.Open() == 0 {
-		t.note("The server restarted while the agent was working, and the agent was stopped. Check its work, then message it or accept the task.")
+	if !goesOn {
+		t.note("The server restarted while the agent was working, and the agent was stopped. Select Resume to continue.")
 		return
 	}
 	// Whoever has started the task wants all of its parts done, and nobody else would write to them.

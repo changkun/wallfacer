@@ -222,7 +222,7 @@ stateDiagram-v2
 
 A task that is done goes on when you write to its agent. It never goes from `in_progress` to `done` directly. It always waits first, for you or for the automation that merges finished work. [Task Lifecycle](../internals/task-lifecycle.md) and [Git Worktrees](../internals/git-worktrees.md) describe what happens inside. The console calls `committing` **Merging**.
 
-An agent works for as long as its task takes. One that has printed nothing for two hours is stopped, because it hangs: the task then waits and says "No response", what was done stays, and **Resume** lets it go on. You can end its turn yourself with [**Send now**](#writing-to-the-agent) beside a message, or stop the task with **Cancel**.
+An agent works for as long as its task takes. One that has printed nothing for two hours is stopped, because it hangs: the task then waits and says "No response", what was done stays, and **Resume** lets it go on. An agent that was at work when Wallfacer restarted is stopped too: its task says "Interrupted", and **Resume** lets it go on in the same conversation. You can end its turn yourself with [**Send now**](#writing-to-the-agent) beside a message, or stop the task with **Cancel**.
 
 A failed task says why on its card: the working copy could not be set up or brought up to date, the agent stopped unexpectedly or reported an error, or there was no access to the model. Some of these are tried again by themselves; see [Automation](automation.md).
 

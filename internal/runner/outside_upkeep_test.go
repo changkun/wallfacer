@@ -151,11 +151,13 @@ func TestEdge_WorktreesOfSeveralWorkspaces(t *testing.T) {
 
 // TestEdge_RecoveryAfterARestart checks what a start does with the tasks it
 // finds under way: an agent that stopped with the server leaves its task
-// waiting, a task without its worktree fails, and accepted work stays accepted.
+// waiting to be resumed, a task without its worktree fails, and accepted work stays accepted.
 func TestEdge_RecoveryAfterARestart(t *testing.T) {
 	t.Parallel()
 	b := newBench(t, []string{runner.NewRepo(t)}, nil)
 	stopped, _ := b.addWorktreeTask(store.TaskStatusInProgress)
+	changed, wt := b.addWorktreeTask(store.TaskStatusInProgress)
+	writeFile(t, filepath.Join(wt, "half.txt"), "half done")
 	committing, wt := b.addWorktreeTask(store.TaskStatusCommitting)
 	writeFile(t, filepath.Join(wt, "work.txt"), "not committed yet")
 	lost, wt := b.addWorktreeTask(store.TaskStatusInProgress)
@@ -169,19 +171,24 @@ func TestEdge_RecoveryAfterARestart(t *testing.T) {
 	for _, tc := range []struct {
 		task   *store.Task
 		status store.TaskStatus
+		why    store.FailureCategory
 		typ    store.EventType
 		event  string
 	}{
-		{stopped, store.TaskStatusWaiting, store.EventTypeSystem, "The server restarted while the agent was working"},
-		{away, store.TaskStatusWaiting, store.EventTypeSystem, "The server restarted while the agent was working"},
-		{lost, store.TaskStatusFailed, store.EventTypeError, "the working copy of the task is gone"},
+		{stopped, store.TaskStatusWaiting, store.FailureCategoryInterrupted, store.EventTypeSystem, "The server restarted while the agent was working"},
+		{away, store.TaskStatusWaiting, store.FailureCategoryInterrupted, store.EventTypeSystem, "The server restarted while the agent was working"},
+		{lost, store.TaskStatusFailed, store.FailureCategoryWorktree, store.EventTypeError, "the working copy of the task is gone"},
 	} {
-		if got := b.task(tc.task).Status; got != tc.status {
-			t.Errorf("%q: status = %s, want %s", tc.event, got, tc.status)
+		if got := b.task(tc.task); got.Status != tc.status || got.FailureCategory != tc.why {
+			t.Errorf("%q: %s for %q, want %s for %q", tc.event, got.Status, got.FailureCategory, tc.status, tc.why)
 		}
 		if got := b.events(tc.task, tc.typ); !strings.Contains(got, tc.event) {
 			t.Errorf("events = %s, want %q", got, tc.event)
 		}
+	}
+	// What was not begun needs no check.
+	if begun, none := b.task(changed).Evidence, b.task(stopped).Evidence; !begun.Nothing || none.Nothing {
+		t.Errorf("unchecked is %v with a changed file and %v without one", begun.Nothing, none.Nothing)
 	}
 }
 

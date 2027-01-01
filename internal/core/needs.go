@@ -231,6 +231,8 @@ func (b *Board) whyItNeedsPerson(ctx context.Context, t *store.Task) stop {
 	switch ready := b.readyToSubmit(t); {
 	case t.FailureCategory == store.FailureCategorySilent:
 		return stop{why: "The agent did not respond and was stopped", do: "Send it a message to continue"}
+	case t.FailureCategory == store.FailureCategoryInterrupted:
+		return stop{why: "Wallfacer restarted and the agent was stopped", do: "Select Resume to continue"}
 	case t.IsStopped():
 		return stop{why: "You stopped the agent", do: "Send it a message to continue"}
 	case t.Parts.Open() == 1:

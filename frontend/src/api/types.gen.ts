@@ -1348,7 +1348,7 @@ export interface FailedRelease {
 }
 
 /** FailureCategory identifies the root cause of a task failure. */
-export type FailureCategory = 'agent_error' | 'budget_exceeded' | 'commit_error' | 'container_crash' | 'hook' | 'model_credential_missing' | 'silent' | 'stopped' | 'sync_error' | 'timeout' | 'unknown' | 'worktree_setup';
+export type FailureCategory = 'agent_error' | 'budget_exceeded' | 'commit_error' | 'container_crash' | 'hook' | 'interrupted' | 'model_credential_missing' | 'silent' | 'stopped' | 'sync_error' | 'timeout' | 'unknown' | 'worktree_setup';
 
 export interface FileEntry {
   name: string;

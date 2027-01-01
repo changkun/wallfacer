@@ -58,6 +58,7 @@ export const FAILURE: Record<FailureCategory, string> = {
   budget_exceeded: t('Over budget'),
   stopped: t('Stopped'),
   silent: t('No response'),
+  interrupted: t('Interrupted'),
   worktree_setup: t('Setup failed'),
   hook: t('Hook failed'),
   container_crash: t('Agent crashed'),

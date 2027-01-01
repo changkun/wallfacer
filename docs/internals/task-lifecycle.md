@@ -236,6 +236,7 @@ A failed task has a category that says why. It decides whether a retry can help.
 | Category | Meaning |
 |---|---|
 | `silent` | The agent printed nothing for two hours. The task is `waiting`, with this as the reason. |
+| `interrupted` | The server ended while the agent worked. The task is `waiting`, with this as the reason, and **Resume** has the agent go on in its conversation. |
 | `stopped` | A person has stopped the agent. The task is `waiting`, with this as the reason. |
 | `worktree_setup` | No working copy could be made, or it was gone after a restart. |
 | `hook` | A [hook](hooks.md#before-an-agent-works) could not get the working copy ready. |

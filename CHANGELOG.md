@@ -224,6 +224,9 @@ before you merge it.
 - **Stop ends the turn of an agent and keeps its changes.** Until now you could only cancel the
   task, which threw them away.
 
+- **A task whose agent was at work when Wallfacer restarted says “Interrupted”**, and **Resume**
+  has the agent go on in its conversation. Before, it waited like a task that was finished.
+
 - **Retry starts the task at once.** Before, it went to the backlog, which **To backlog** does
   now.
 

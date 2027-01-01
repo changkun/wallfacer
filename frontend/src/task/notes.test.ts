@@ -135,6 +135,7 @@ describe('the notes on a card', () => {
     expect(notes({ status: 'failed' })).toEqual(['err: Failed']);
     expect(notes({ status: 'cancelled' })).toEqual(['neutral: Cancelled']);
     expect(notes({ status: 'waiting', failure_category: 'silent' })).toEqual(['warn: No response']);
+    expect(notes({ status: 'waiting', failure_category: 'interrupted', evidence: { nothing: true } })).toContain('warn: Interrupted');
     expect(notes({ status: 'waiting', failure_category: 'budget_exceeded' })).toEqual(['warn: Over budget']);
   });
 

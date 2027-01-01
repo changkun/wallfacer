@@ -217,6 +217,9 @@ const (
 	// FailureCategorySilent marks a task that waits because its agent printed nothing for
 	// too long and was ended.
 	FailureCategorySilent FailureCategory = "silent"
+	// FailureCategoryInterrupted marks a task that waits because the server ended while its
+	// agent was at work.
+	FailureCategoryInterrupted FailureCategory = "interrupted"
 	// FailureCategoryStopped marks a task whose person has ended the turn of its agent. It is
 	// set as soon as they ask for it, so also while the agent still ends.
 	FailureCategoryStopped FailureCategory = "stopped"
@@ -239,6 +242,7 @@ func ParseFailureCategory(raw string) (FailureCategory, bool) {
 		FailureCategoryCommit,
 		FailureCategoryModelCredential,
 		FailureCategorySilent,
+		FailureCategoryInterrupted,
 		FailureCategoryStopped,
 		FailureCategoryHook,
 		FailureCategoryUnknown:

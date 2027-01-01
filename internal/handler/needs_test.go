@@ -111,6 +111,9 @@ func TestNeeds_WhyATaskWaits(t *testing.T) {
 		"the agent hung": {status: store.TaskStatusWaiting, why: "The agent did not respond and was stopped. Send it a message to continue", becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
 			return s.SetTaskFailureCategory(ctx, id, store.FailureCategorySilent)
 		}},
+		"the server ended": {status: store.TaskStatusWaiting, why: "Wallfacer restarted and the agent was stopped. Select Resume to continue", becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
+			return s.SetTaskFailureCategory(ctx, id, store.FailureCategoryInterrupted)
+		}},
 		"review found faults":   {status: store.TaskStatusWaiting, why: "“Review” failed. Have the agent fix it, or accept the work", becomes: reviewEnds(hooks.Failed)},
 		"review was impossible": {status: store.TaskStatusWaiting, why: "“Review” could not run. Run it again, or review the work yourself", becomes: reviewEnds(hooks.Impossible)},
 		"did not land": {status: store.TaskStatusCommitting, why: "The remote does not take it.", becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {

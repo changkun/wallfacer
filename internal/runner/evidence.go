@@ -395,22 +395,26 @@ func (x *taskRun) sayUnchanged(ctx context.Context) {
 	if x.r.isCancelled(x.id) { // the files are gone, or about to go
 		return
 	}
-	task, err := x.read()
-	if err != nil {
+	if task, err := x.read(); err != nil {
 		x.check("whether files have changed", err)
-		return
+	} else if hasNoChange(ctx, task) {
+		x.filesUnchanged(true)
 	}
+}
+
+// hasNoChange reports whether a task is known to have not a single changed file.
+func hasNoChange(ctx context.Context, task *store.Task) bool {
 	for folder := range task.WorktreePaths {
 		files, err := changedIn(ctx, task, folder)
 		if err != nil {
-			logger.Runner.Warn("a task does not know whether it has changed files", "task", x.id, "folder", folder, "error", err)
-			return
+			logger.Runner.Warn("a task does not know whether it has changed files", "task", task.ID, "folder", folder, "error", err)
+			return false
 		}
 		if len(files) > 0 {
-			return
+			return false
 		}
 	}
-	x.filesUnchanged(true)
+	return true
 }
 
 // isNeeded reports whether the task goes on after this run, so that its work is not finished: it

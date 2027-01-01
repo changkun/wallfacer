@@ -298,6 +298,7 @@ export const shared = {
   Added: '新增',
   'Not started': '未开始',
   Cancelled: '已取消',
+  Interrupted: '已中断',
   Stopped: '已停止',
   'Not sent': '未发送',
   Sent: '已发送',

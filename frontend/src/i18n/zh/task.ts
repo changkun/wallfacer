@@ -290,7 +290,6 @@ export const task = {
   'The history could not be loaded. {0}': '无法加载历史记录。{0}',
   'The timeline could not be loaded.': '无法加载时间线。',
   'No activity yet.': '还没有活动。',
-  Interrupted: '已中断',
   'Attempt {0} {1}': '第 {0} 次尝试 {1}',
   'Failed: {0}': '失败：{0}',
   'Check for changes': '检查更改',
