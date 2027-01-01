@@ -890,6 +890,16 @@ describe('the overview', () => {
     expect(document.querySelector('[aria-label="Message to the agent"]')!.contains(document.activeElement)).toBe(true);
   });
 
+  it.each([
+    ['is ready for the answer to a question', { question: 'How long?' }, 1280, true],
+    ['does not hide the question under the keyboard of a phone', { question: 'How long?' }, 390, false],
+    ['leaves the focus alone when nothing is asked', { result: 'It greets.' }, 1280, false],
+  ])('%s', async (_, over, width, ready) => {
+    windowIs(width);
+    await open(over);
+    expect(document.querySelector('[aria-label="Message to the agent"]')!.contains(document.activeElement)).toBe(ready);
+  });
+
   it('does not lead by keys to a link in the part of an answer that is cut off', async () => {
     const heights = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(innerHeight);
     const rects = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) { return { top: this.textContent === 'below' ? 900 : 10, bottom: 400 } as DOMRect; });

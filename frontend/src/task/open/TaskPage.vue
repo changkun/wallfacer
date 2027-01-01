@@ -11,6 +11,7 @@ import { useWay } from '../../landing/way';
 import { ago, dateTime, duration, instant } from '../../lib/format';
 import { DOING } from '../../lib/labels';
 import { useNow } from '../../lib/useNow';
+import { PHONE, useMedia } from '../../lib/useSize';
 import { usePreviews } from '../../preview/previews';
 import { useRulesStore } from '../../rules/rules';
 import { call } from '../../stores/call';
@@ -32,7 +33,7 @@ import WayBackLink from '../../ui/WayBackLink.vue';
 import { hasWork } from '../actions';
 import { taskName, useDependencies } from '../dependencies';
 import { takesMessages, unreadOf } from '../messages';
-import { besideState, notesOf, type Note } from '../notes';
+import { besideState, notesOf, questionOf, type Note } from '../notes';
 import { doingNow } from '../now';
 import { hasOpenParts, isAgentAtWork, isLeftToParts, isPart } from '../parts';
 import { takenBackBy } from '../takeBack';
@@ -102,6 +103,10 @@ function look() {
   if (!name) passed.value = false;
   else if (page.value) passed.value = page.value.scrollTop > name.offsetTop + name.offsetHeight - head.value!.offsetTop;
 }
+
+// What an agent asks is answered next. On a phone its keyboard would hide the question.
+const isPhone = useMedia(PHONE);
+onMounted(() => { if (!isPhone.value && questionOf(props.task)) void write(); });
 
 /** Over all of the page, or as a panel again. The button for that is gone then. */
 async function fill(on: boolean) {
