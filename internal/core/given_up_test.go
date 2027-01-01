@@ -14,6 +14,7 @@ import (
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
 // A page that is left gives its requests up, and git ends with them. The log has only what failed
@@ -31,7 +32,7 @@ func TestGivenUp_IsNotInTheLog(t *testing.T) {
 		t.Fatal(err)
 	}
 	folder := b.Folders()[0]
-	spectest.Git(t, folder, "init", "-b", "main")
+	testrepo.Init(t, folder)
 	spectest.Git(t, folder, "commit", "--allow-empty", "-m", "begin")
 	if err := b.Store.UpdateTaskWorktrees(t.Context(), task.ID, map[string]string{folder: folder}, "main"); err != nil {
 		t.Fatal(err)
