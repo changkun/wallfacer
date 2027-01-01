@@ -62,6 +62,8 @@ describe('the panel of an open task', () => {
     expect(document.querySelector('.topbar__over')).toBeNull();
     // What can be done with the task is in the head of its panel.
     expect([control('More actions', panel()).closest('.topbar'), control('Close', panel()) !== null]).toEqual([null, true]);
+    // The step and the menu are always in this order, whatever the step is.
+    expect([...panel().querySelectorAll('.actions button')].map((b) => b.getAttribute('aria-label') ?? wordsOf(b))).toEqual(['Merge', 'More actions']);
     await press('Task b');
     expect([open(), marked()]).toEqual(['Task b', ['Task b']]);
   });

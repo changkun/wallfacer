@@ -62,12 +62,14 @@ function choose(id: Entry) {
         :disabled="actions.busy(task)" @select="actions.run(task, 'review', { review: $event })"
       />
     </span>
-    <component :is="inPanel ? AppMenu : BarMenu" v-if="menu.length" :items="menu" label="More actions" button-class="icon-btn" :disabled="actions.busy(task)" @select="choose" />
+    <BarMenu v-if="menu.length && !inPanel" :items="menu" label="More actions" button-class="icon-btn" :disabled="actions.busy(task)" @select="choose" />
     <AtFoot v-if="first" as="step">
       <button type="button" class="btn actions__main" :class="{ ghost: replies.isBegun(task.id), merges: first.merges }" :title="first.title" :disabled="actions.busy(task)" @click="actions.run(task, first.id)">
         <AppIcon :name="first.icon" :size="13" /> {{ first.label }}
       </button>
     </AtFoot>
+    <!-- In a panel each button has the same place, before the menu. -->
+    <AppMenu v-if="menu.length && inPanel" :items="menu" label="More actions" button-class="icon-btn" :disabled="actions.busy(task)" @select="choose" />
   </section>
 </template>
 
