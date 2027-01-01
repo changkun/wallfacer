@@ -19,6 +19,8 @@ export interface Entry {
   body?: string;
   /** A person wrote it to the agent. */
   person?: boolean;
+  /** It is the text of the task, with which the agent began. */
+  first?: boolean;
   /** The state that the task has since then. */
   state?: TaskStatus;
   /** The body is what a program has printed, and no Markdown. */
@@ -55,6 +57,9 @@ export const HAPPENED = {
 /** What a task was made from without anybody asking. */
 const MADE_FROM: Record<string, string> = { issue: t('Created from an issue'), error: t('Created from an error in production') };
 
+/** A part of a task is at work from its first moment. */
+const begins = (from: unknown) => !from || from === 'backlog';
+
 function change({ from, to, trigger }: Data): { text: string; tone: Tone } | null {
   const isAlone = BY_ITSELF.has(text(trigger));
   switch (to) {
@@ -63,7 +68,7 @@ function change({ from, to, trigger }: Data): { text: string; tone: Tone } | nul
       if (from === 'committing') return { text: t('Not merged yet, the agent continues'), tone: 'run' };
       if (trigger === 'feedback') return { text: HAPPENED.answered, tone: 'run' };
       if (trigger === 'auto_test') return { text: HAPPENED.tested, tone: 'run' };
-      if (from === 'backlog') return { text: isAlone ? HAPPENED.startedAlone : HAPPENED.started, tone: 'run' };
+      if (begins(from)) return { text: isAlone ? HAPPENED.startedAlone : HAPPENED.started, tone: 'run' };
       return { text: isAlone ? t('Resumed by automation') : HAPPENED.resumed, tone: 'run' };
     case 'waiting':
       if (from === 'committing') return trigger === 'user' ? { text: t('Removed from the queue'), tone: 'neutral' } : { text: t('Not merged'), tone: 'warn' };
@@ -194,9 +199,14 @@ export function problemOf(events: TaskEvent[]): string {
 /** All the words of a message, those of the comments that went with it too, as the agent was given them. */
 const wordsIn = ({ text: said, comments }: Data) => [text(said), ...((comments ?? []) as Asked[]).map((c) => c.words ?? '')].filter(Boolean).join('\n\n');
 
-/** What has happened, the first thing first. What an agent did in a turn, and its answer, are not among it. */
-export function entriesOf(events: TaskEvent[]): Entry[] {
+/**
+ * What has happened, the first thing first. What an agent did in a turn, and its answer, are not
+ * among it. Of the text that the agent began with there is no event: it is the one of the task, or
+ * of an earlier attempt, and stands before its start.
+ */
+export function entriesOf(events: TaskEvent[], asked?: { prompt: string; files?: AttachedFile[] }): Entry[] {
   const entries: Entry[] = [];
+  let told = !asked?.prompt.trim();
   let turned = false; // a turn has begun since the last entry
   const add = (e: TaskEvent, sentence: string, tone: Tone = 'neutral', body = '', more: Pick<Entry, 'task' | 'files' | 'person' | 'state' | 'printed'> = {}) => {
     const last = entries.at(-1);
@@ -211,6 +221,10 @@ export function entriesOf(events: TaskEvent[]): Entry[] {
     turned ||= isTurn(e);
     switch (e.event_type) {
       case 'state_change': {
+        if (!told && d.to === 'in_progress' && begins(d.from)) {
+          told = true;
+          entries.push({ id: e.id - 0.5, at: e.created_at, text: t('Message to the agent'), tone: 'neutral', body: asked!.prompt, files: asked!.files, person: true, first: true });
+        }
         const said = change(d);
         if (said) add(e, said.text, said.tone, '', { state: d.to as TaskStatus });
         break;

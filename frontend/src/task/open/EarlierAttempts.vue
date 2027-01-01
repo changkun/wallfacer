@@ -22,7 +22,7 @@ const attempts = computed(() => (props.task.retry_history ?? []).map((a, i, all)
     ended: a.status === 'failed' ? t('Failed: {0}', labelOf(FAILURE, a.failure_category, FAILURE.unknown) || FAILURE.unknown) : TASK_STATUS[a.status]?.label,
     facts: [tn(a.turns, '{0} turn', '{0} turns'), cost(a.cost_usd)].filter(Boolean),
     at: a.retired_at,
-    entries: entriesOf(props.events.filter((e) => instant(e.created_at) >= from && instant(e.created_at) < to)),
+    entries: entriesOf(props.events.filter((e) => instant(e.created_at) >= from && instant(e.created_at) < to), a),
   };
 }));
 </script>

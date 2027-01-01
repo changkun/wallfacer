@@ -46,6 +46,16 @@ test('what happened, what the person wrote and what the agent said stand in thei
   ]);
 });
 
+test('begins with what was asked, once, and not before the agent has begun', () => {
+  const asks = { over: { prompt: 'Say hello' } };
+  const again = [...events(), to(150, 'waiting', 'committing'), to(151, 'committing', 'done', 'system'), to(160, 'done', 'in_progress', 'feedback'), wrote(161, 'Louder')];
+  expect(told(again, turns, asks).slice(0, 3)).toEqual(['“Say hello”', 'Started', '- Turn 1: read, write, test']);
+  expect(told(again, turns, asks).filter((x) => x.startsWith('“'))).toEqual(['“Say hello”', '“Shorter”', '“Louder”']);
+  expect(told([to(0, '', 'backlog', 'issue'), to(5, 'backlog', 'in_progress')], [], asks)).toEqual(['Created from an issue', '“Say hello”', 'Started']);
+  expect(told([to(0, '', 'in_progress', 'system')], [], asks)).toEqual(['“Say hello”', 'Started']); // a part of a task
+  expect(told([to(0, '', 'backlog')], [], asks)).toEqual(['Created']);
+});
+
 test('a task that is closed without a change tells of no merge', () => {
   const closed = [...events(), to(150, 'waiting', 'committing'), to(151, 'committing', 'done', 'system')];
   expect(told(closed, turns, { over: { status: 'done' } }).slice(-2)).toEqual(['Merge started', 'Done']);

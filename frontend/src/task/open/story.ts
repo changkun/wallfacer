@@ -100,7 +100,7 @@ function inOrder({ task, events, turns }: Told): (Entry | Block)[] {
     return [span, { ...span, rows: done?.rows ?? [], answer: done?.answer || answer?.text || '', cut: !!answer?.cut, within: [] }];
   }));
   const placed: { id: number; is: Entry | Block }[] = [...blocks].map(([span, is]) => ({ id: span.id, is }));
-  for (const entry of [...entriesOf(events), ...plansOf(task, events)].sort((a, b) => a.id - b.id)) {
+  for (const entry of [...entriesOf(events, task), ...plansOf(task, events)].sort((a, b) => a.id - b.id)) {
     const during = spans.findLast((s) => s.id < entry.id && s.endId !== undefined && entry.id < s.endId);
     if (during) blocks.get(during)!.within.push(entry);
     else placed.push({ id: entry.id, is: entry });
@@ -133,7 +133,8 @@ function worthTelling(all: (Entry | Block)[], task: TaskRecord): (Entry | Block)
     const near = [all[i - 1], next].filter((n) => n && !isBlock(n)) as Entry[];
     const last = !all.slice(i + 1).some((n) => isBlock(n) || n.state);
     // Both at the same minute as a rule. Where it comes from is said all the same.
-    if (x.text === HAPPENED.created && next && !isBlock(next) && [HAPPENED.started, HAPPENED.startedAlone].includes(next.text)) return [];
+    const start = next && !isBlock(next) && next.first ? all[i + 2] : next;
+    if (x.text === HAPPENED.created && start && !isBlock(start) && [HAPPENED.started, HAPPENED.startedAlone].includes(start.text)) return [];
     if (x.text === HAPPENED.answered && near.some((n) => n.person)) return [];
     if (x.state === 'committing' && task.status === 'done' && task.unchanged && !task.merges?.length) return []; // there was nothing to merge
     if (x.text === HAPPENED.waiting && (!last || isWorking(task))) return []; // it waits for its parts then

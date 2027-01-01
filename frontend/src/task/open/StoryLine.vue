@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Something that has happened to the task: a quiet line with its time. What a person wrote to the
-// agent stands there as in a chat, and any other text is one press away.
+// agent, the text of the task first, stands there as in a chat, and any other text is one press away.
 import { RouterLink } from 'vue-router';
 import { filesOf } from '../../attachments/files';
 import { dateTime } from '../../lib/format';
@@ -9,6 +9,7 @@ import { TASK_STATUS } from '../../lib/labels';
 import { useNow } from '../../lib/useNow';
 import AppIcon from '../../ui/AppIcon.vue';
 import FileList from '../../ui/FileList.vue';
+import LongText from '../../ui/LongText.vue';
 import MarkdownText from '../../ui/MarkdownText.vue';
 import StateGlyph from '../../ui/StateGlyph.vue';
 import type { Entry } from './events';
@@ -22,7 +23,7 @@ const glyphOf = ({ state }: Entry) => (state && ['waiting', 'done', 'failed', 'c
 
 <template>
   <div v-if="entry.person" class="message" :title="dateTime(entry.at, now)">
-    <MarkdownText v-if="entry.body" typed class="message__text" :text="entry.body" />
+    <LongText v-if="entry.body" class="message__text"><MarkdownText typed :text="entry.body" /></LongText>
     <FileList v-if="entry.files" class="message__files" label="Attachments" :files="filesOf(`/tasks/${of}`, entry.files)" />
   </div>
   <component :is="entry.body ? 'details' : 'div'" v-else class="happened" :data-tone="entry.tone" :open="entry.tone === 'err' || undefined">

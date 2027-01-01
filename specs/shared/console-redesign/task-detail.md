@@ -163,7 +163,7 @@ pull request says does not count, because to accept the work is what brings that
 
 ## Activity
 
-One story, the oldest first and live at its end (`story.ts`): what the person wrote,
+One story, the oldest first and live at its end (`story.ts`): what the person wrote, the text of the task first,
 what the agent said, its steps, and what has happened to the task ("Started",
 "Test started", "Done"), each at its place. What has happened is a quiet line
 with its time.

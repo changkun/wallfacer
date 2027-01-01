@@ -122,16 +122,16 @@ describe('the story of a task', () => {
   });
 
   it('begins with the earlier attempts, folded', async () => {
-    const attempt = { retired_at: today('09:00:00'), prompt: 'P', status: 'failed' as const, result: 'Half of it', turns: 2, cost_usd: 0.5, failure_category: 'timeout' as const };
-    const before = [event('state_change', { from: '', to: 'backlog', trigger: 'user' }, today('08:00:00')), event('message', { id: 'm0', from: { kind: 'person' }, text: 'Quick' }, today('08:30:00'))];
-    await open({ retry_history: [attempt] }, { 'GET /tasks/t1/events': historyOf([...before, started()]) });
+    const attempt = { retired_at: today('09:00:00'), prompt: 'Greet all', status: 'failed' as const, result: 'Half of it', turns: 2, cost_usd: 0.5, failure_category: 'timeout' as const };
+    const before = [event('state_change', { from: '', to: 'backlog', trigger: 'user' }, today('08:00:00')), event('state_change', { from: 'backlog', to: 'in_progress', trigger: 'user' }, today('08:10:00')), event('message', { id: 'm0', from: { kind: 'person' }, text: 'Quick' }, today('08:30:00'))];
+    await open({ retry_history: [attempt], prompt: 'Greet everybody' }, { 'GET /tasks/t1/events': historyOf([...before, started()]) });
     await printed(tool('Read'));
-    expect(items()[0]).toBe('Started 10:00');
+    expect(items().slice(0, 2)).toEqual(['Greet everybody', 'Started 10:00']);
     const earlier = document.querySelector('.attempt')!;
     expect(textsIn(earlier.querySelector('summary')!)).toMatch(/^Attempt 1 Failed: Timed out 2 turns \$0\.50 .*9:00/);
     expect(earlier.compareDocumentPosition(document.querySelector('.story')!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     await press(/^Attempt 1/);
-    expect(textsIn(earlier.querySelector('.attempt__body')!)).toMatch(/^Created .*8:00.* Quick Half of it$/);
+    expect(textsIn(earlier.querySelector('.attempt__body')!)).toMatch(/^Created .*8:00.* Greet all Started .*8:10.* Quick Half of it$/);
   });
 
   it('is there before an agent has worked on the task', async () => {

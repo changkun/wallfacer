@@ -269,8 +269,9 @@ before you merge it.
   line. **Settings › General** has the choice for both.
 
 - **Its tabs are Overview, Activity and Changes**, and **Preview** once there are changes.
-  Activity has what was in History and Timeline, and Overview what was in Verification. The
-  line under the name has the state, the model, the time and the cost.
+  Activity has what was in History and Timeline, and begins with what you asked for. Overview
+  has what was in Verification. The line under the name has the state, the model, the time and
+  the cost.
 
 - **You see what the agent does at this moment**, such as "Reading week.go" or
   "Running go test ./...". A light moves over the words while it works. They are on the card

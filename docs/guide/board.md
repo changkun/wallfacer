@@ -239,7 +239,7 @@ The cross or `Esc` closes the panel. At full width the way back is at the left o
 | Tab | What it shows |
 |---|---|
 | **Overview** | Where the task stands, and what is left to do. See below. |
-| **Activity** | What has happened to the task from its beginning: your messages, what the agent did and said, checks, merges. See [One task](oversight.md#one-task). |
+| **Activity** | What has happened to the task from its beginning: what you asked for, your messages, what the agent did and said, checks, merges. See [One task](oversight.md#one-task). |
 | **Changes** | The commits of the task and all changes against the base branch, file by file. On a phone, press a file to see its lines. |
 | **Preview** | Your app, started from the working copy of the task. See [Preview](preview.md). |
 
