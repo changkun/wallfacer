@@ -119,6 +119,21 @@ describe('what a task offers', () => {
     expect(actions.main(waits({ ...open[2], failure_category: 'timeout' }))).toBe('resume');
   });
 
+  it('is called what becomes of it: work without a changed file has nothing to merge', () => {
+    const called = (over: Partial<Task>) => { const { label, merges } = actions.named(aTask({ status: 'waiting', ...over }), 'done'); return [label, merges]; };
+    expect([called({}), called({ unchanged: true })]).toEqual([['Merge', true], ['Done', undefined]]);
+    expect(actions.acceptAgain(aTask({ status: 'waiting', unchanged: true }), { problem: 'hook', text: '' } as never).label).toBe('Retry');
+  });
+
+  it('can be closed on its card without a changed file, also when its agent ends with a question', () => {
+    const onCard = (over: Partial<Task>) => actions.onCard(aTask({ status: 'waiting', session_id: 's', ...over }));
+    const asks = { result: 'Hello!\n\nWhat would you like to work on?' };
+    expect([onCard(asks), onCard({ ...asks, unchanged: true }), onCard({ unchanged: true })]).toEqual([null, 'done', 'done']);
+    expect(onCard({ ...asks, unchanged: true, failure_category: 'timeout' })).toBe('resume');
+    expect(onCard({ ...onGitHub(7), unchanged: true })).toBeNull();
+    expect(onCard({ status: 'done', unchanged: true })).toBeNull();
+  });
+
   it('has one step that moves it forward, and none once it is over', () => {
     const main = (over: Partial<Task>) => actions.main(aTask(over));
     expect(main({ status: 'backlog' })).toBe('start');

@@ -18,7 +18,7 @@ const NONE: TaskPullRequests = { repositories: [], offered: false };
 export function useOpenPull(task: () => Task) {
   const router = useRouter();
   const actions = useTaskActions();
-  const isPossible = () => task().status === 'waiting' && !!task().branch_name && hasWork(task()) && !waitsForHost(task());
+  const isPossible = () => task().status === 'waiting' && !task().unchanged && !!task().branch_name && hasWork(task()) && !waitsForHost(task());
   const pull = useResource<TaskPullRequests | 'not connected'>(async (signal) => {
     if (!isPossible()) return NONE;
     try {

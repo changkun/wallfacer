@@ -86,6 +86,7 @@ export const task = {
   'Run now': '立即运行',
   Pause: '暂停',
   'Commit and merge': '提交并合并',
+  'Done|action': '完成',
   'Commit and push': '提交并推送',
   'Create pull request': '新建 pull request',
   'Update pull request': '更新 pull request',

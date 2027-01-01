@@ -325,6 +325,13 @@ describe('on a phone', () => {
     ]);
   });
 
+  test('of a task that asks and has changed nothing is the answer or its end', async () => {
+    const { sent } = await open([taskItem('Greeting', { result: 'Hello!\n\nWhat would you like to work on?', stop_reason: 'end_turn', unchanged: true })], { 'POST /tasks/greeting/done': () => { says = inboxOf(); return DONE; } });
+    expect(buttons(rows()[0])).toEqual(['Answer', 'Done']);
+    await press('Done “Greeting”');
+    expect(sent('POST /tasks/greeting/done')).toHaveLength(1);
+  });
+
   test('a press on the card opens the task over the Inbox', async () => {
     const { router } = await open([taskItem('Dark mode')]);
     await press('Dark mode');

@@ -138,7 +138,7 @@ export function useTaskCard(props: TaskCardProps) {
   });
 
   const main = computed(() => {
-    const step = actions.main(props.task);
+    const step = actions.onCard(props.task);
     return step && { id: step, ...actions.named(props.task, step) };
   });
   const offered = steady(() => actions.offered(props.task));

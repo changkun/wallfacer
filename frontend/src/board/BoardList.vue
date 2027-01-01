@@ -32,7 +32,7 @@ const actions = useTaskActions();
 const isLong = (label: string) => label.length > 10;
 /** The buttons have one place in all lines, which is as wide as the longest needs. */
 const hasLongStep = computed(() => groups.value.some((g) => g.shown.some(({ task }) => {
-  const main = task && actions.main(task);
+  const main = task && actions.onCard(task);
   return !!main && isLong(actions.named(task, main).label);
 })));
 

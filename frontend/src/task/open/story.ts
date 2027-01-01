@@ -135,6 +135,7 @@ function worthTelling(all: (Entry | Block)[], task: TaskRecord): (Entry | Block)
     // Both at the same minute as a rule. Where it comes from is said all the same.
     if (x.text === HAPPENED.created && next && !isBlock(next) && [HAPPENED.started, HAPPENED.startedAlone].includes(next.text)) return [];
     if (x.text === HAPPENED.answered && near.some((n) => n.person)) return [];
+    if (x.state === 'committing' && task.status === 'done' && task.unchanged && !task.merges?.length) return []; // there was nothing to merge
     if (x.text === HAPPENED.waiting && (!last || isWorking(task))) return []; // it waits for its parts then
     if (x.tone === 'err' && isBlock(all[i - 1]) && (all[i - 1] as Block).rows.some((r) => r.error && [x.text, x.body].includes(r.error))) return [];
     if (last && (x.state === 'waiting' || x.state === 'failed') && task.failure_category && task.status === x.state) {

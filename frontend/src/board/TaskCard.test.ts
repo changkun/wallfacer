@@ -392,6 +392,7 @@ describe('the buttons of a card', () => {
       [{}, 'Start', ['Plan']],
       [{ status: 'waiting', session_id: 's' }, 'Merge', ['Resume', 'Cancel']],
       [{ status: 'waiting', session_id: 's', ...REFUSED }, '', ['Resume', 'Merge']],
+      [{ status: 'waiting', session_id: 's', unchanged: true, result: 'Hello!\n\nWhat would you like to work on?' }, 'Done', ['Resume', 'Cancel']],
       [{ status: 'failed', session_id: 's' }, 'Resume', ['Retry']],
       [{ status: 'done' }, '', ['Archive', 'Retry', 'Delete']],
     ] as const) {

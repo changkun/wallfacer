@@ -80,6 +80,9 @@ export const ACCEPT: Record<Way, Named> = {
   update: { label: t('Update pull request'), icon: 'pull', merges: true },
 };
 
+/** What it is called for a task whose agent has changed no file. */
+const CLOSE: Named = { label: t('Done', { as: 'action' }), icon: 'check', title: t('No changes') };
+
 /** What it is called once the way to the branch was stopped. */
 const AGAIN: Record<Way, string> = { merge: t('Retry merge'), pull: t('Retry'), update: t('Retry') };
 
@@ -185,19 +188,23 @@ export function useTaskActions() {
   const way = useWay();
   const routines = useRoutineActions();
 
+  type Ended = Parameters<typeof way>[0] & Pick<Task, 'unchanged'>;
+  const accepting = (task: Ended) => (task.unchanged ? CLOSE : ACCEPT[way(task)]);
   /** What an action is called for a task. */
-  const named = (task: Parameters<typeof way>[0], what: TaskAction): Named => (what === 'done' ? ACCEPT[way(task)] : TASK_ACTIONS[what]);
+  const named = (task: Ended, what: TaskAction): Named => (what === 'done' ? accepting(task) : TASK_ACTIONS[what]);
 
   /** What accepting is called beside the reason why the last time was not enough. */
-  function acceptAgain(task: Parameters<typeof way>[0], stop: LandingStop) {
-    const { label, title = label, merges } = ACCEPT[way(task)];
-    return { label: asksToLook(stop) ? label : AGAIN[way(task)], title, merges };
+  function acceptAgain(task: Ended, stop: LandingStop) {
+    const { label, title = label, merges } = accepting(task);
+    return { label: asksToLook(stop) ? label : task.unchanged ? t('Retry') : AGAIN[way(task)], title, merges };
   }
 
   const turnsAlone = () => workspace.state?.workspace.turns_alone ?? 0;
   /** Why its agent does not go on by itself, or nothing. */
   const pauseOf = (task: Parameters<typeof pause>[0]) => pause(task, turnsAlone());
   const main = (task: State) => mainActionFor(task, turnsAlone());
+  /** The one button of its card: work without a changed file can be closed there, whatever its agent asks at the end. */
+  const onCard = (task: State & Pick<Task, 'id' | 'unchanged'>) => main(task) ?? (task.unchanged && offered(task).includes('done') ? 'done' : null);
 
   /** Whether a rule has the work land otherwise than the workspace has chosen, and has exceptions. */
   const landsByRule = (task: State) => {
@@ -355,5 +362,5 @@ export function useTaskActions() {
     return (what === 'archive' || what === 'delete' ? away : here).run(task, what, { ...said, ...more });
   }
 
-  return { run, busy, main, offered, named, acceptAgain, pauseOf, reviewHint, otherReviews, menu: (task: Task, ids: readonly TaskAction[]) => menuOf(ids, (id) => named(task, id)) };
+  return { run, busy, main, onCard, offered, named, acceptAgain, pauseOf, reviewHint, otherReviews, menu: (task: Task, ids: readonly TaskAction[]) => menuOf(ids, (id) => named(task, id)) };
 }

@@ -46,6 +46,12 @@ test('what happened, what the person wrote and what the agent said stand in thei
   ]);
 });
 
+test('a task that is closed without a change tells of no merge', () => {
+  const closed = [...events(), to(150, 'waiting', 'committing'), to(151, 'committing', 'done', 'system')];
+  expect(told(closed, turns, { over: { status: 'done' } }).slice(-2)).toEqual(['Merge started', 'Done']);
+  expect(told(closed, turns, { over: { status: 'done', unchanged: true } }).slice(-2)).toEqual(['Agent: It is shorter.', 'Done']);
+});
+
 test('the phases of the summary are the headings of the steps that they are about', () => {
   expect(told(events(), turns, { work: summary(150, phase(11, 'Look', 1), phase(30, 'Build', 1), phase(111, 'Shorten', 2)) })).toEqual([
     'Started', '+ Look: read', '+ Build: write, test', 'Agent: Built it.', '“Shorter”', '+ Shorten: cut', 'Agent: It is shorter.', 'Waiting',

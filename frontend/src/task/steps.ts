@@ -21,21 +21,25 @@ export interface Step {
   merges?: boolean;
 }
 
-/** The usual step is the first: an answer to a question of the agent, what moves the task forward, or a look at its changes. */
+/**
+ * The usual step is the first: an answer to a question of the agent, what moves the task forward,
+ * or a look at its changes. Beside the answer, a task without a changed file can be closed.
+ */
 export function useSteps(of: () => Task | undefined) {
   const actions = useTaskActions();
   return computed<Step[]>(() => {
     const task = of();
     if (!task) return [];
     const name = `“${taskName(task)}”`;
-    if (questionOf(task)) return [{ label: t('Answer'), spoken: t('Answer {0}', name), to: taskLink(task.id) }];
     const steps: Step[] = [];
-    const main = actions.main(task);
+    const asks = !!questionOf(task);
+    if (asks) steps.push({ label: t('Answer'), spoken: t('Answer {0}', name), to: taskLink(task.id) });
+    const main = actions.onCard(task);
     if (main) {
       const { label, title, merges } = actions.named(task, main);
       steps.push({ label, title, merges, spoken: t('{0} {1}', { as: 'action and task' }, label, name), run: () => actions.run(task, main), busy: actions.busy(task) });
     }
-    if (hasWork(task)) steps.push({ label: t('Changes'), spoken: t('Changes of {0}', name), to: taskLink(task.id, 'changes') });
+    if (!asks && !task.unchanged && hasWork(task)) steps.push({ label: t('Changes'), spoken: t('Changes of {0}', name), to: taskLink(task.id, 'changes') });
     return steps;
   });
 }

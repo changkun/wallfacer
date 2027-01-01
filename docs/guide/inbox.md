@@ -8,7 +8,7 @@ The button at the end of a row is the usual next step:
 
 | What waits | Button |
 |---|---|
-| A [task](board.md) that is ready, asks something or has failed | That of its card, such as **Merge**, **Answer**, **Resume** or **Retry**, or its **Changes** where something is open |
+| A [task](board.md) that is ready, asks something or has failed | That of its card, such as **Merge**, **Done**, **Answer**, **Resume** or **Retry**, or its **Changes** where something is open |
 | A [message](team.md#writing-about-a-task) about a task from your team | **Reply** |
 | A task that somebody asks you to take | |
 | [Hooks](workspaces.md#hooks-in-the-repository) of a repository that are not allowed yet | **Allow** |

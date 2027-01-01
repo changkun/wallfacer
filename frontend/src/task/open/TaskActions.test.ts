@@ -43,6 +43,7 @@ test('work that is not accepted says why', async () => {
 test.each([
   ['would go into one by itself', { offered: false }, {}],
   ['is at work', {}, { status: 'in_progress' as const }],
+  ['has changed nothing', {}, { unchanged: true }],
 ])('work that %s is not offered one', async (_, answer, task) => {
   await open({ 'GET /tasks/t1/pr': { ...NONE, ...answer } }, task);
   expect(entries().join()).not.toContain('pull request');

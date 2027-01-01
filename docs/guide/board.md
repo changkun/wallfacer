@@ -48,7 +48,7 @@ Below its title a card has what you need to know in its state:
 
 The model, the project, a tag or the person is there only if it differs between your tasks. Point at the title to see when the task was created or changed. **View** has [larger cards](#showing-the-board-your-way) with more on them.
 
-A waiting task has no **Merge** button on its card while something is [open](#what-is-open), such as a failed check, a question or a merge that was stopped. Open the task and deal with that first. To merge it all the same, use the menu **⋯**.
+A waiting task has no **Merge** button on its card while something is [open](#what-is-open), such as a failed check, a question or a merge that was stopped. Open the task and deal with that first. To merge it all the same, use the menu **⋯**. A task without changes always has **Done**, also when its agent ends with a question.
 
 If Wallfacer cannot read the file of a task, for example because the computer lost its power while the file was written, a line above the columns says so and names the folder of the task. The other tasks are not affected. A [backup](backup.md) may have the missing one. The line goes away when the folder is moved elsewhere and Wallfacer is started again.
 
@@ -145,7 +145,7 @@ A card shows the next step as a button and the rest in its menu. The open task a
 | cancelled | **Retry**, **To backlog**, **Archive**, **Delete** |
 | archived | **Unarchive**, **Delete** |
 
-- **Merge** commits the work and brings it onto its branch; see [Merging](#merging). In a workspace that ships by [pull request](shipping.md#pull-requests), the button is **Create pull request**, or **Update pull request** when one is open.
+- **Merge** commits the work and brings it onto its branch; see [Merging](#merging). In a workspace that ships by [pull request](shipping.md#pull-requests), the button is **Create pull request**, or **Update pull request** when one is open. A task whose agent has changed no file has **Done** instead: there is nothing to merge.
 - **Leave queue** takes the work out of the queue again. The task waits for you as before. For a task in the backlog that starts next, it takes back the start.
 - **Stop** ends the turn of the agent. Its changes stay, and the task waits for you.
 - **Resume** goes on in the same session of the agent.

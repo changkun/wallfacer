@@ -262,7 +262,8 @@ before you merge it.
   them.
 
 - **Merge is at the top of every task that waits**, and is the main button when nothing is
-  open. A stopped merge has **Retry merge**, and a paused task **Resume**.
+  open. A stopped merge has **Retry merge**, and a paused task **Resume**. A task whose agent has
+  changed nothing has **Done** in its place, on its card too.
 
 - **`Enter` sends your message to the agent**, as in a chat, and `Shift+Enter` begins a new
   line. **Settings › General** has the choice for both.
