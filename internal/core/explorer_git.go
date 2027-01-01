@@ -5,6 +5,7 @@ package core
 
 import (
 	"context"
+	"errors"
 	"path"
 	"path/filepath"
 	"time"
@@ -36,7 +37,23 @@ const (
 	// indefinitely. Commits are normally tens of milliseconds; hooks are
 	// skipped, so this only guards pathological stalls.
 	explorerCommitTimeout = 10 * time.Second
+
+	// historyTimeout bounds the search of git through the history of a file, which takes long in a
+	// large repository. Nobody waits for the answer.
+	historyTimeout = 20 * time.Second
 )
+
+// HistoryOf says who changed the lines of a file last, and has none when that is not known. The
+// folder of the file can be in another repository than that of the workspace, such as in a submodule.
+func (a *App) HistoryOf(ctx context.Context, file string) place.History {
+	ctx, cancel := context.WithTimeout(ctx, historyTimeout)
+	defer cancel()
+	history, err := a.place.Repository(filepath.Dir(file)).History(ctx, filepath.Base(file))
+	if err != nil && !errors.Is(ctx.Err(), context.Canceled) { // otherwise the page is closed
+		logger.Core.WarnContext(ctx, "who changed the lines of a file is not known", "file", file, "error", err)
+	}
+	return history
+}
 
 // commitExplorerEdit commits a single file saved through the explorer with a
 // deterministic, scope-prefixed message:

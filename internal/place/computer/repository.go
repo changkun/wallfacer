@@ -5,25 +5,33 @@ package computer
 
 import (
 	"context"
+	"errors"
+	"os/exec"
+	"strings"
 
 	"latere.ai/x/pkg/cmdexec"
 
+	"latere.ai/x/wallfacer/internal/pkg/gitblame"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/gitcommit"
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/pkg/gitorigin"
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
+	"latere.ai/x/wallfacer/internal/pkg/gitrun"
 	"latere.ai/x/wallfacer/internal/place"
+	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 // repository is a folder on this computer, by its path.
 type repository string
 
+func (r repository) Exists() bool { return gitfolder.IsIn(string(r)) }
+
 // State starts git only for what has changed since it was asked last. What cannot be read is left out.
 func (r repository) State(ctx context.Context) (place.State, bool) {
 	folder := string(r)
-	if !gitfolder.IsIn(folder) {
+	if !r.Exists() {
 		return place.State{}, false
 	}
 	var s place.State
@@ -46,6 +54,28 @@ func (r repository) Branch(ctx context.Context) (string, error) {
 	return gitref.Branch(ctx, string(r))
 }
 
+func (r repository) Branches(ctx context.Context) ([]string, error) {
+	out, err := cmdexec.Git(string(r), "branch", "--list", "--format=%(refname:short)").WithContext(ctx).Output()
+	return strings.Fields(out), err // the name of a branch has no spaces
+}
+
+func (r repository) Switch(ctx context.Context, branch string, create bool) error {
+	args := []string{"checkout"}
+	if create {
+		args = append(args, "-b")
+	}
+	out, said, err := gitrun.Run(ctx, string(r), append(args, branch)...)
+	if err != nil {
+		return &place.Refused{Output: strings.TrimSpace(out + "\n" + said), Err: err}
+	}
+	return nil
+}
+
+func (r repository) Unfinished(ctx context.Context) (bool, error) {
+	command, err := gitbranch.Unfinished(ctx, string(r))
+	return command != "", err
+}
+
 func (r repository) IsMain(ctx context.Context, branch string) bool {
 	return gitbranch.IsMain(ctx, string(r), branch)
 }
@@ -63,6 +93,28 @@ func (r repository) Uncommitted(ctx context.Context) (int, error) {
 func (r repository) Save(ctx context.Context, message string, files ...string) error {
 	_, err := gitcommit.Files(ctx, string(r), message, files, "--no-verify")
 	return err
+}
+
+// History compares the address of each author with that of the person, and gives none of them away.
+func (r repository) History(ctx context.Context, file string) (place.History, error) {
+	blame, err := gitblame.Of(ctx, string(r), file)
+	if _, ended := errors.AsType[*exec.ExitError](err); ended && ctx.Err() == nil {
+		return place.History{}, nil // git ends with an error for each file that it does not track
+	}
+	if err != nil {
+		return place.History{}, err
+	}
+	var history place.History
+	you := workcopy.PersonOf(ctx, string(r)).Email
+	for _, c := range blame.Commits {
+		history.Commits = append(history.Commits, place.Commit{
+			Hash: c.Hash, Author: c.Author, IsYou: you != "" && strings.EqualFold(c.Email, you), At: c.At, Subject: c.Subject,
+		})
+	}
+	for _, l := range blame.Lines {
+		history.Lines = append(history.Lines, place.Lines(l))
+	}
+	return history, nil
 }
 
 func (r repository) HasRemote(ctx context.Context) bool { return gitorigin.IsSet(ctx, string(r)) }

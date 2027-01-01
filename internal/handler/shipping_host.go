@@ -296,5 +296,5 @@ func failSaid(w http.ResponseWriter, r *http.Request, f failure.Failure, err err
 		failGitHub(w, r, err)
 		return
 	}
-	failGit(w, r, f, err, said)
+	failWith(w, r, f, err, map[string]any{"output": strings.TrimSpace(said)})
 }

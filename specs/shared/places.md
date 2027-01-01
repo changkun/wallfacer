@@ -311,7 +311,7 @@ Step 1 moves code and changes no behavior. Each row can land alone:
 | Subject | What goes behind the border |
 |---|---|
 | What git knows, for the core | Every question of `internal/core` to git: branches, remotes, the changes of a task, conflicts, and where its work begins. This is the first row, and [it is built](../../docs/internals/architecture.md#the-border-to-the-code) |
-| The same for the API | The questions of `internal/handler` to git, such as who wrote a line, and its buttons for branches |
+| The same for the API | The questions of `internal/handler` to git, such as who wrote a line, and its buttons for branches. It is built, too: a handler reads the request and the core asks the place |
 | Chats | The copy in which a chat works, and what it has changed (`internal/agentsession`) |
 | Agents | `Ask`: what `runOn` in `internal/runner` does with a process, with the choice of the model and the retries left in the core |
 | Checks | `Check`: the commands of [hooks](task-hooks.md), which are read from the repository |

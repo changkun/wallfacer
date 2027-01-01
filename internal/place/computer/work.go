@@ -76,6 +76,18 @@ func isLost(worktree string) bool {
 	return err != nil || !gitfolder.IsIn(at)
 }
 
+// Unfinished passes over a copy that is not there or that git cannot read.
+func (w work) Unfinished(ctx context.Context) (bool, error) {
+	for _, worktree := range w.task.WorktreePaths {
+		if copied := repository(worktree); copied.Exists() {
+			if unfinished, err := copied.Unfinished(ctx); err != nil || unfinished {
+				return unfinished, err
+			}
+		}
+	}
+	return false, nil
+}
+
 // InConflict asks no copy whose files are away: with a conflict they would have stayed.
 func (w work) InConflict(ctx context.Context) ([]string, error) {
 	var all []string

@@ -65,8 +65,7 @@ func (b *Board) GitRebaseOnMain(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	onto := gitbranch.Remote(gitbranch.OfRemote(r.Context(), folder))
-	done, err := b.SyncBranch(r.Context(), b.Runner.SyncBranch, runner.BranchSync{Folder: folder, Onto: onto})
+	done, err := b.SyncBranch(r.Context(), b.Runner.SyncBranch, runner.BranchSync{Folder: folder, OnMain: true})
 	answerSynced(w, r, done, err)
 }
 
@@ -105,7 +104,7 @@ func answerSynced(w http.ResponseWriter, r *http.Request, done runner.Synced, er
 func whyNotSynced(err error) *core.Refusal {
 	if blocked, ok := errors.AsType[*gitbranch.InTheWay](err); ok {
 		if blocked.Busy {
-			return &core.Refusal{Failure: failGitUnfinished}
+			return &core.Refusal{Failure: core.FailGitUnfinished}
 		}
 		return &core.Refusal{Failure: failGitInTheWay, Details: map[string]any{"files": blocked.Files}}
 	}
@@ -120,7 +119,7 @@ func whyNotSynced(err error) *core.Refusal {
 	}
 	switch failed.Step {
 	case runner.SyncTurn:
-		return &core.Refusal{Failure: failGitLanding}
+		return &core.Refusal{Failure: core.FailGitLanding}
 	case runner.SyncFetch:
 		return &core.Refusal{Failure: core.FailGitFetch, Cause: failed.Err}
 	default:

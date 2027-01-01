@@ -24,8 +24,9 @@ type BranchSync struct {
 	// Branch is the one to sync, with that of the same name on the remote. Empty, it is the one
 	// that is checked out, with the one that it follows.
 	Branch string
-	// Onto is another branch of the remote to put the commits on, as a full ref.
-	Onto string
+	// OnMain puts the commits on the main branch of the remote, and not on the one that the branch
+	// follows.
+	OnMain bool
 	// Push has the remote get the commits that only the branch here has. It is for the branch that
 	// is checked out.
 	Push bool
@@ -167,13 +168,16 @@ func (x *branchSync) look(ctx context.Context) (at *branchesApart, err error) {
 	} else if command != "" {
 		return nil, &gitbranch.InTheWay{Folder: x.Folder, Busy: true}
 	}
-	at = &branchesApart{branch: x.Branch, onto: x.Onto}
+	at = &branchesApart{branch: x.Branch}
+	if x.OnMain {
+		at.onto = gitbranch.Remote(gitbranch.OfRemote(ctx, x.Folder))
+	}
 	fetch := func() error { return gitremote.Fetch(ctx, x.Folder) }
 	if x.Branch == "" {
 		if at.branch, err = gitref.Branch(ctx, x.Folder); err != nil {
 			return nil, err
 		}
-	} else if x.Onto == "" {
+	} else if !x.OnMain {
 		at.onto = gitbranch.Remote(gitbranch.Upstream(ctx, x.Folder, x.Branch))
 	}
 	if at.onto == "" {

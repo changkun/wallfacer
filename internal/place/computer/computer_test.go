@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
@@ -142,6 +143,81 @@ func TestRepository_Commits(t *testing.T) {
 	}
 	if after, _ := repo.Commit(ctx, "HEAD"); after == before || git(t, folder, "log", "-1", "--format=%s") != "save a" {
 		t.Error("the file is not committed")
+	}
+}
+
+func TestRepository_Branches(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	if computer.New().Repository(t.TempDir()).Exists() {
+		t.Error("a plain folder is a repository")
+	}
+	folder := testrepo.New(t, "a.txt", "a\n")
+	repo := computer.New().Repository(folder)
+	must(t, repo.Switch(ctx, "feature/x", true))
+	if names, err := repo.Branches(ctx); !repo.Exists() || err != nil || !slices.Equal(names, []string{"feature/x", "main"}) {
+		t.Errorf("the branches are %q (%v)", names, err)
+	}
+	commit(t, folder, "a.txt", "theirs\n")
+	must(t, repo.Switch(ctx, "main", false))
+	if branch, _ := repo.Branch(ctx); branch != "main" {
+		t.Errorf("on the branch %q", branch)
+	}
+
+	for name, create := range map[string]bool{"nowhere": false, "main": true} {
+		err := repo.Switch(ctx, name, create)
+		if refused, ok := errors.AsType[*place.Refused](err); !ok || !strings.Contains(refused.Output, "'"+name+"'") || refused.Unwrap() == nil || err.Error() == "" {
+			t.Errorf("%s: git said %+v", name, err)
+		}
+	}
+
+	commit(t, folder, "a.txt", "mine\n")
+	if waits, err := repo.Unfinished(ctx); waits || err != nil {
+		t.Errorf("git waits before the merge (%v)", err)
+	}
+	if err := exec.CommandContext(ctx, "git", "-C", folder, "merge", "-q", "feature/x").Run(); err == nil {
+		t.Fatal("there is no conflict")
+	}
+	if waits, err := repo.Unfinished(ctx); !waits || err != nil {
+		t.Errorf("git does not wait in the middle of a merge (%v)", err)
+	}
+	if _, err := computer.New().Repository(t.TempDir()).Branches(ctx); err == nil {
+		t.Error("a plain folder has branches")
+	}
+}
+
+// TestRepository_History says which lines are of the person, without the address of anybody.
+func TestRepository_History(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	folder := testrepo.New(t, "a.txt", "one\ntwo\n")
+	git(t, folder, "config", "user.email", "Ada@example.com")
+	must(t, os.WriteFile(filepath.Join(folder, "a.txt"), []byte("one\nTWO\n"), 0o600))
+	git(t, folder, "commit", "-q", "-am", "shout", "--author", "Ada <ada@example.com>", "--date", "2026-12-01T10:00:00Z")
+	must(t, os.WriteFile(filepath.Join(folder, "a.txt"), []byte("one\nTWO\nthree\n"), 0o600))
+	must(t, os.WriteFile(filepath.Join(folder, "new.txt"), []byte("new\n"), 0o600))
+
+	repo := computer.New().Repository(folder)
+	history, err := repo.History(ctx, "a.txt")
+	must(t, err)
+	if want := []place.Lines{{From: 1, To: 1}, {From: 2, To: 2, Commit: 1}, {From: 3, To: 3, Commit: -1}}; !slices.Equal(history.Lines, want) {
+		t.Errorf("the lines are %+v, want %+v", history.Lines, want)
+	}
+	if len(history.Commits) != 2 || history.Commits[0].IsYou {
+		t.Fatalf("the commits are %+v", history.Commits)
+	}
+	want := place.Commit{Hash: testrepo.Tip(t, folder, "HEAD"), Author: "Ada", IsYou: true, At: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC), Subject: "shout"}
+	if got := history.Commits[1]; got != want {
+		t.Errorf("the commit is %+v, want %+v", got, want)
+	}
+
+	if none, err := repo.History(ctx, "new.txt"); err != nil || len(none.Lines) > 0 {
+		t.Errorf("a file that git does not track has %+v (%v)", none, err)
+	}
+	gone, leave := context.WithCancel(ctx)
+	leave()
+	if _, err := repo.History(gone, "a.txt"); err == nil {
+		t.Error("a question that was given up has an answer")
 	}
 }
 
@@ -385,6 +461,34 @@ func TestWork_InConflict(t *testing.T) {
 	must(t, os.Remove(filepath.Join(c.Dir, ".git")))
 	if files, err := w.InConflict(t.Context()); err == nil {
 		t.Errorf("a copy that git cannot read has the conflicts %q", files)
+	}
+}
+
+// TestWork_Unfinished asks only the copies that are there.
+func TestWork_Unfinished(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	folder := testrepo.New(t, "a.txt", "a\n")
+	task, c := begin(t, folder)
+	task.WorktreePaths[t.TempDir()] = filepath.Join(t.TempDir(), "gone")
+	waits := func() bool {
+		unfinished, err := computer.New().Work(task).Unfinished(ctx)
+		must(t, err)
+		return unfinished
+	}
+	commit(t, c.Dir, "a.txt", "mine\n")
+	if waits() {
+		t.Error("git waits in a copy in which nothing goes on")
+	}
+	theirs := commit(t, folder, "a.txt", "theirs\n")
+	if err := exec.CommandContext(ctx, "git", "-C", c.Dir, "fetch", "-q", folder, theirs).Run(); err != nil {
+		t.Fatal(err)
+	}
+	if err := exec.CommandContext(ctx, "git", "-C", c.Dir, "rebase", "-q", theirs).Run(); err == nil {
+		t.Fatal("there is no conflict")
+	}
+	if !waits() {
+		t.Error("git does not wait in the middle of a rebase")
 	}
 }
 

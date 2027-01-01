@@ -163,7 +163,7 @@ var besidePlaces = map[string][]string{
 	"boardkey":     {"pkg/gitremote"},
 	"codebase":     {"pkg/gitrun"},
 	"coordinator":  {"pkg/gitorigin"},
-	"handler":      {"executor", "pkg/gitblame", "pkg/gitbranch", "pkg/gitcommit", "pkg/gitfolder", "pkg/gitref", "pkg/gitremote", "pkg/gitrun", "workcopy"},
+	"handler":      {"executor", "pkg/gitbranch", "pkg/gitcommit", "pkg/gitremote"},
 	"hookfile":     {"pkg/gitref"},
 	"look":         {"pkg/gitchanges", "pkg/gitrun"},
 	"release":      {"pkg/gitorigin", "pkg/gitpast", "pkg/gitref", "pkg/gitremote"},
@@ -176,8 +176,8 @@ var besidePlaces = map[string][]string{
 	"specplace": {"pkg/gitfolder", "pkg/gitref"},
 }
 
-// The core decides, and a place has the code. So the core itself runs no git and no program, and
-// what else does is known.
+// The core decides, and a place has the code. So neither the core nor what answers a request runs
+// git or a program itself, and what else does is known.
 func theCodeIsReachedThroughAPlace(t *testing.T, all map[string][]string) {
 	const inside = module + "internal/"
 	// gitpatch reads and writes the text of a change as well, which needs no repository.
@@ -209,9 +209,11 @@ func theCodeIsReachedThroughAPlace(t *testing.T, all map[string][]string) {
 			t.Errorf("there is no package %s any more; take it out of the list", name)
 		}
 	}
-	for _, runs := range []string{"os/exec", "latere.ai/x/pkg/cmdexec"} {
-		if slices.Contains(all[core], runs) {
-			t.Errorf("%s imports %s; what runs a program is behind internal/place", core, runs)
+	for _, pkg := range []string{core, api} {
+		for _, runs := range []string{"os/exec", "latere.ai/x/pkg/cmdexec"} {
+			if slices.Contains(all[pkg], runs) {
+				t.Errorf("%s imports %s; what runs a program is behind internal/place", pkg, runs)
+			}
 		}
 	}
 }

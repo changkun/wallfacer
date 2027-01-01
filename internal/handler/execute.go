@@ -4,7 +4,6 @@
 package handler
 
 import (
-	"context"
 	"errors"
 	"net/http"
 
@@ -12,8 +11,6 @@ import (
 
 	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/failure"
-	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
-	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/pkg/optional"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
@@ -56,20 +53,6 @@ func hasStopped(t *store.Task) bool {
 var failTaskGitUnfinished = failure.New(failure.Conflict, "task_git_operation_in_progress",
 	"A rebase, merge, cherry-pick or revert is unfinished in the working copy of this task. Finish or abort it first.")
 
-// unfinishedInWorktrees reports whether a git operation waits in one of the
-// task's worktrees to be continued. A sync would abort it.
-func unfinishedInWorktrees(ctx context.Context, task *store.Task) (bool, error) {
-	for _, worktree := range task.WorktreePaths {
-		if !gitfolder.IsIn(worktree) {
-			continue
-		}
-		if unfinished, err := gitbranch.Unfinished(ctx, worktree); err != nil || unfinished != "" {
-			return true, err
-		}
-	}
-	return false, nil
-}
-
 // SyncTask rebases the worktrees of a task onto its base branches.
 func (b *Board) SyncTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	task, err := b.Store.GetTask(r.Context(), id)
@@ -89,13 +72,12 @@ func (b *Board) SyncTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 		answerSync(w, r, b.Work.Accept(r.Context(), task, store.Acceptance{By: store.TriggerUser}))
 		return
 	}
-	unfinished, err := unfinishedInWorktrees(r.Context(), task)
-	// What git says of a task that has changed since is of no use, not even that it failed.
-	if err != nil && !b.HasChanged(r.Context(), task) {
+	unfinished, err := b.WaitsInGit(r.Context(), task)
+	switch {
+	case err != nil:
 		fail(w, r, failure.Internal, err)
 		return
-	}
-	if unfinished && !b.HasChanged(r.Context(), task) {
+	case unfinished:
 		fail(w, r, failTaskGitUnfinished, nil)
 		return
 	}

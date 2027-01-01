@@ -164,7 +164,7 @@ func TestSyncBranch_OntoAnotherBranch(t *testing.T) {
 	if _, err := b.syncs(repo); !errors.Is(err, runner.ErrFollowsNone) {
 		t.Errorf("a branch that follows none is answered with %v", err)
 	}
-	done, err := b.syncs(repo, func(s *runner.BranchSync) { s.Onto, s.Push = gitbranch.Remote("main"), false })
+	done, err := b.syncs(repo, func(s *runner.BranchSync) { s.OnMain, s.Push = true, false })
 	if err != nil || done.Got != 1 {
 		t.Errorf("synced %+v, %v", done, err)
 	}

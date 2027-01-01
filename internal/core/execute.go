@@ -172,8 +172,19 @@ func (b *Board) UpdateWorktrees(ctx context.Context, t *store.Task, by store.Tri
 	return b.Work.Sync(ctx, t, by, func() { b.forgetChanges(t) })
 }
 
-// HasChanged reports whether a task is not as it was read.
-func (b *Board) HasChanged(ctx context.Context, read *store.Task) bool {
+// WaitsInGit reports whether git stopped in the middle in a working copy of a task, such as in a
+// rebase. Bringing the copy up to date would abort it. What git says of a task that has changed since
+// it was read is of no use, not even that it failed.
+func (b *Board) WaitsInGit(ctx context.Context, read *store.Task) (bool, error) {
+	unfinished, err := b.place.Work(read).Unfinished(ctx)
+	if (unfinished || err != nil) && b.hasChanged(ctx, read) {
+		return false, nil
+	}
+	return unfinished, err
+}
+
+// hasChanged reports whether a task is not as it was read.
+func (b *Board) hasChanged(ctx context.Context, read *store.Task) bool {
 	now, err := b.Store.GetTask(ctx, read.ID)
 	return err != nil || work.HasChanged(read, now)
 }

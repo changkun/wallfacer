@@ -9,7 +9,6 @@ import (
 
 	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/failure"
-	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/shipping"
 )
@@ -26,7 +25,7 @@ func (b *Board) ListTouchedFiles(w http.ResponseWriter, r *http.Request) {
 	work := core.WorkOfTasks(b.Store.ListTasks(r.Context(), true))
 	files := []shipping.TouchedFile{}
 	for _, folder := range b.Folders() {
-		if !gitref.HasCommit(folder) {
+		if !b.HasCommit(folder) {
 			continue
 		}
 		touched, err := shipping.Touched(r.Context(), folder, work)
