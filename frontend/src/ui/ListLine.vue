@@ -84,10 +84,15 @@ defineEmits<{ open: [] }>();
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* As wide whatever it says, so that the name before it stays as it is. */
+/* It has the room that the name leaves, whatever it says, so that the name stays as it is. */
+.line__name:has(+ .line__doing) {
+  flex-grow: 0;
+}
 .line__doing {
   --words: var(--ink-3);
-  flex: 0 0 55%;
+  flex: 1 1 0;
+  min-width: 42%;
+  max-width: none;
   display: flex;
   justify-content: flex-end;
 }
