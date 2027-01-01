@@ -33,6 +33,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -62,13 +63,17 @@ var AgentCLIs = map[harness.ID]string{
 	harness.Pi:       "pi",
 }
 
+// hidden returns the names of the executables that no test may find: the agents, and the command
+// that lets sessions at latere.ai use the computer of whoever runs the tests.
+func hidden() []string { return append(slices.Collect(maps.Values(AgentCLIs)), "latere") }
+
 // AgentCLIsOnPath returns, sorted, the path exec.LookPath resolves for each
-// name in AgentCLIs. Inside a test process set up by RunIsolated it returns
+// name in AgentCLIs, and for the command of Latere. Inside a test process set up by RunIsolated it returns
 // none; guard tests assert that, so a change that lets a test reach a real
 // agent CLI fails instead of launching it.
 func AgentCLIsOnPath() []string {
 	var found []string
-	for _, name := range AgentCLIs {
+	for _, name := range hidden() {
 		if path, err := exec.LookPath(name); err == nil {
 			found = append(found, path)
 		}
@@ -250,7 +255,7 @@ func hideAgentCLIs(stderr io.Writer) error {
 	return nil
 }
 
-// holdsAgentCLI reports whether dir contains an executable named in AgentCLIs.
+// holdsAgentCLI reports whether dir contains one of the hidden executables.
 // The probe path is joined by hand: given a path with a separator,
 // exec.LookPath checks that one file, adding the PATHEXT extensions on
 // Windows, instead of searching PATH, and filepath.Join would reduce
@@ -259,7 +264,7 @@ func holdsAgentCLI(dir string) bool {
 	if dir == "" {
 		dir = "." // an empty PATH entry names the current directory
 	}
-	for _, name := range AgentCLIs {
+	for _, name := range hidden() {
 		if _, err := exec.LookPath(dir + string(filepath.Separator) + name); err == nil {
 			return true
 		}

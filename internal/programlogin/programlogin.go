@@ -93,7 +93,7 @@ func (d *Desk) Start(ctx context.Context, id harness.ID, bin string, login harne
 	d.Cancel(id)
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), patience)
 	cmd := command(ctx, bin, login, login.Start)
-	said := &tail{}
+	said := &Tail{}
 	cmd.Stdout, cmd.Stderr = said, said
 	if _, err := procgroup.Start(cmd); err != nil {
 		cancel()

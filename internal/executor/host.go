@@ -211,7 +211,7 @@ func (b *HostBackend) start(ctx context.Context, spec Spec, bin string, command 
 	if h.group, err = procgroup.Start(h.cmd); err != nil {
 		return nil, fmt.Errorf("start host agent: %w", err)
 	}
-	if h.record, err = remember(b.running, h.name, h.cmd.Process.Pid); err != nil {
+	if h.record, err = Remember(b.running, h.name, h.cmd.Process.Pid); err != nil {
 		_ = h.group.Kill() // Wait returns after it, whatever became of it
 		_ = h.cmd.Wait()   // the reason is err
 		return nil, fmt.Errorf("start host agent: %w", err)
@@ -315,7 +315,7 @@ type hostHandle struct {
 	name   string
 	cmd    *exec.Cmd
 	group  *procgroup.Group
-	record *record // nil where processes have no marks
+	record *Record // nil where processes have no marks
 	stdout *stream
 	stderr *stream
 	taskID string
@@ -381,7 +381,7 @@ func (h *hostHandle) endRest() {
 		_ = h.group.Kill() // fails when nothing is left
 		return
 	}
-	if err := h.record.end(); err != nil {
+	if err := h.record.End(); err != nil {
 		logger.Runner.Warn("something that an agent has started may still run", "agent", h.name, "error", err)
 	}
 }

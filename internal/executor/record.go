@@ -19,9 +19,9 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
-// record says which processes an agent has, in a file for as long as something of them
+// Record says which processes an agent has, in a file for as long as something of them
 // runs. An agent is in a group of its own, so it does not end with a server that dies.
-type record struct {
+type Record struct {
 	Name   string         `json:"name"` // of the agent, for a person who looks at the file
 	Agent  procgroup.Mark `json:"agent"`
 	Server procgroup.Mark `json:"server"` // that has started it
@@ -29,9 +29,9 @@ type record struct {
 	file string // empty when it is in none
 }
 
-// remember writes the record of an agent that was just started. It is nil where processes
-// have no marks.
-func remember(dir, name string, pid int) (*record, error) {
+// Remember writes the record of an agent that was just started, or of another program that is not
+// to outlive its server. It is nil where processes have no marks.
+func Remember(dir, name string, pid int) (*Record, error) {
 	agent, err := procgroup.MarkOf(pid)
 	if errors.Is(err, errors.ErrUnsupported) {
 		return nil, nil
@@ -40,7 +40,7 @@ func remember(dir, name string, pid int) (*record, error) {
 	if err := errors.Join(err, ofServer); err != nil {
 		return nil, err
 	}
-	r := &record{Name: name, Agent: agent, Server: server}
+	r := &Record{Name: name, Agent: agent, Server: server}
 	if dir == "" {
 		return r, nil
 	}
@@ -55,9 +55,12 @@ func remember(dir, name string, pid int) (*record, error) {
 	return r, nil
 }
 
-// end ends what still runs of the agent. The record stays when something does not end, for
+// End ends what still runs of the agent. The record stays when something does not end, for
 // the next server.
-func (r *record) end() error {
+func (r *Record) End() error {
+	if r == nil {
+		return nil
+	}
 	if err := r.Agent.EndGroup(farewell); err != nil {
 		return err
 	}
@@ -95,12 +98,12 @@ func endLeftover(file string) error {
 	if err != nil {
 		return err
 	}
-	r := record{file: file}
+	r := Record{file: file}
 	if err := json.Unmarshal(raw, &r, jsonopt.Read); err != nil {
 		return errors.Join(err, os.Remove(file)) // it will not say more the next time
 	}
 	if r.Server.Runs() {
 		return nil
 	}
-	return r.end()
+	return r.End()
 }

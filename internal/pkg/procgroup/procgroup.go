@@ -42,6 +42,16 @@ func Run(cmd *exec.Cmd) error {
 // removes its locks. The end of the context asks the group, and ends it when it is still
 // there after grace. On Windows, where nothing can be asked, it ends the group at once.
 func RunAsked(cmd *exec.Cmd, grace time.Duration) error {
+	wait, err := StartAsked(cmd, grace)
+	if err != nil {
+		return err
+	}
+	return wait()
+}
+
+// StartAsked is RunAsked for whoever has something to do while the command runs. They have to
+// call wait, which returns how it has ended.
+func StartAsked(cmd *exec.Cmd, grace time.Duration) (wait func() error, err error) {
 	g := &Group{cmd: cmd}
 	var end *time.Timer
 	cmd.Cancel = func() error {
@@ -53,13 +63,15 @@ func RunAsked(cmd *exec.Cmd, grace time.Duration) error {
 	}
 	cmd.WaitDelay = 2 * grace // for what has left the group and keeps the output open
 	if err := g.kind.start(cmd); err != nil {
+		return nil, err
+	}
+	return func() error {
+		err := cmd.Wait()
+		if end != nil {
+			end.Stop()
+		}
 		return err
-	}
-	err := cmd.Wait()
-	if end != nil {
-		end.Stop()
-	}
-	return err
+	}, nil
 }
 
 // Signal sends sig to the group. It fails on Windows, which knows no signal that asks a

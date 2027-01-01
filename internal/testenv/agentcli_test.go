@@ -132,7 +132,7 @@ func TestRunIsolatedRemovesAgentCLIDirectoriesAndKeepsTheRest(t *testing.T) {
 	// One directory per CLI name, so each name on its own must trigger the
 	// removal; the kept directory sits between them to check the order.
 	var agentDirs []string
-	for _, name := range AgentCLIs {
+	for _, name := range hidden() {
 		dir := t.TempDir()
 		writeExecutable(t, dir, name, "#!/bin/sh\nexit 0\n")
 		agentDirs = append(agentDirs, dir)
