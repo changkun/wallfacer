@@ -189,8 +189,13 @@ func (t *Task) put(m Message) {
 		t.FailureCategory = "" // that it goes on is up to its lead
 	}
 	t.Inbox = append(t.Inbox, m)
-	t.Told = append(t.Told, m.News...)
+	t.Told = append(t.Told, slices.DeleteFunc(slices.Clone(m.News), func(name string) bool { return slices.Contains(t.Told, name) })...)
 	t.Comments = append(t.Comments, comments.Numbers(m.Comments)...)
+}
+
+// isNewsAgain lets the task be told once more of what was in a message that it does not read.
+func (t *Task) isNewsAgain(m Message) {
+	t.Told = slices.DeleteFunc(t.Told, func(name string) bool { return slices.Contains(m.News, name) })
 }
 
 func (t *Task) dropWaiting(about MessageTopic) {
@@ -436,7 +441,7 @@ func (s *Store) TakeBack(_ context.Context, id, message uuid.UUID) (taken Messag
 		}
 		taken = t.Inbox[i]
 		t.Inbox = slices.Delete(t.Inbox, i, i+1)
-		t.Told = slices.DeleteFunc(t.Told, func(name string) bool { return slices.Contains(taken.News, name) })
+		t.isNewsAgain(taken)
 		return nil
 	})
 	if err != nil {

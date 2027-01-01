@@ -64,6 +64,9 @@ func (t *Task) enter(status TaskStatus) {
 	if status == TaskStatusDone {
 		t.keepMerge(time.Now())
 	}
+	if status.IsFinished() {
+		t.endTellingOfFiles()
+	}
 	if status == TaskStatusInProgress && t.StartedAt == nil {
 		now := time.Now()
 		t.StartedAt = &now

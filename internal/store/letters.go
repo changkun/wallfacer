@@ -216,14 +216,15 @@ func (s *Store) TellOfFiles(_ context.Context, id uuid.UUID, other *Task, files 
 			return errAsleep
 		}
 		text := fmt.Sprintf("%q (%s) also changes %s.", other.Label(), other.ID.String()[:8], someOf(slices.Sorted(maps.Values(news)), 10))
+		all := slices.Sorted(maps.Keys(news))
 		for _, m := range t.WaitingMessages() {
 			if m.About == AboutFiles {
-				text = m.Text + "\n\n" + text
+				text, all = m.Text+"\n\n"+text, append(m.News, all...)
 			}
 		}
 		t.put(Message{
 			ID: uuid.New(), From: Sender{Kind: FromWallfacer}, About: AboutFiles, Aside: true, Sent: time.Now(),
-			Text: text, News: slices.Sorted(maps.Keys(news)),
+			Text: text, News: all,
 		})
 		return nil
 	})
@@ -231,6 +232,17 @@ func (s *Store) TellOfFiles(_ context.Context, id uuid.UUID, other *Task, files 
 		return nil
 	}
 	return err
+}
+
+// endTellingOfFiles drops what a task has not read about its files and those of others, once it
+// changes none any more. When it goes on later, that is news again.
+func (t *Task) endTellingOfFiles() {
+	for _, m := range t.WaitingMessages() {
+		if m.About == AboutFiles {
+			t.isNewsAgain(m)
+		}
+	}
+	t.dropWaiting(AboutFiles)
 }
 
 // someOf names the first of the files, and how many more there are.

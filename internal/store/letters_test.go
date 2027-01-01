@@ -268,6 +268,24 @@ func TestTellOfFiles(t *testing.T) {
 	}
 }
 
+// Nobody has to read which files two tasks change once one of them has landed. When it goes on,
+// it is told again.
+func TestTellOfFiles_EndsWithTheWork(t *testing.T) {
+	n := newNeighbours(t, store.TaskStatusInProgress, store.TaskStatusInProgress)
+	tell := func() {
+		t.Helper()
+		must(t, n.TellOfFiles(t.Context(), n.id, n.at(n.other), []string{"a.go"}), n.TellOfFiles(t.Context(), n.id, n.at(n.other), []string{"a.go", "b.go"}))
+	}
+	tell()
+	must(t, n.ForceUpdateTaskStatus(t.Context(), n.id, store.TaskStatusDone))
+	n.wantWaiting()
+	must(t, n.ForceUpdateTaskStatus(t.Context(), n.id, store.TaskStatusInProgress))
+	tell()
+	if got := n.task().WaitingMessages(); len(got) != 1 || !strings.Contains(got[0].Text, "a.go") || !strings.Contains(got[0].Text, "b.go") {
+		t.Errorf("messages = %+v, want one that names both files again", got)
+	}
+}
+
 // A finished task goes on when its person writes. What it brought before stays on
 // record, also when it brings nothing more.
 func TestPost_ToATaskThatIsDone(t *testing.T) {
