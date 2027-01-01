@@ -77,14 +77,10 @@ Agent 以当前用户账号的全部权限运行。请只在信任的电脑上�
 
 1. 在 macOS 或 Linux 上安装 [`latere` 命令](https://github.com/latere-ai/latere-cli#install)。
 2. 在 **Latere** 一行中点击**登录**，并确认验证码。如果已经[登录](getting-started.md#signing-in)，就没有这个按钮。这个 agent 只能用于个人账号，也只能用于属于个人、不属于组织的工作区。
-3. 连接这台电脑，并共享存放任务工作副本的文件夹。这一行会显示适合这台电脑的命令：
+3. 在同一行中打开 **Agent** 开关。它会列出将要允许的内容，点击**连接**确认。之后，Wallfacer 在运行期间保持这台电脑与 latere.ai 的连接，并共享存放任务工作副本的文件夹。
+4. 选择模型。列表中会出现**快速**、**深入**和**持久**，投入的精力依次增加。只有没有连接其他账号时，**自动**才会使用**深入**。
 
-   ```bash
-   latere devices connect --folder ~/.latere/worktrees
-   ```
-
-   首次运行时，它会列出将要允许的内容，需要确认。只有这个命令在运行时，agent 才能工作。其他用法见[它的文档](https://github.com/latere-ai/latere-cli/blob/main/docs/devices.md)。也可以用 Latere Studio 连接这台电脑。
-4. 点击**检查**。模型列表中会出现**快速**、**深入**和**持久**，投入的精力依次增加。只有没有连接其他账号时，**自动**才会使用**深入**。
+这个开关默认关闭。再次关闭它会断开连接，即使 agent 正在工作。也可以由其他程序连接这台电脑，例如 Latere Studio 或 `latere devices connect`，见[这个命令的文档](https://github.com/latere-ai/latere-cli/blob/main/docs/devices.md)。
 
 使用之前请注意：
 
@@ -95,7 +91,7 @@ Agent 以当前用户账号的全部权限运行。请只在信任的电脑上�
 - **命令只能访问允许的主机**，见[网络](https://github.com/latere-ai/latere-cli/blob/main/docs/devices.md#the-network)。在任务中，命令不能使用 git；把仓库的 `.git` 文件夹加入同一文件的 `read_paths` 后，可以用 git 读取，但不能写入。提交由 Wallfacer 完成。
 - **标题、总结和提交说明需要另一个账号或 API 密钥**。没有时，任务以它的前几个词为名称，合并时需要自己写提交说明。
 - latere.ai 上的会话在 7 天后结束。之后继续的任务或对话会在那里开始新的会话，并把之前的经过告诉 agent。
-- 如果 Wallfacer 被强制结束，agent 可能还会继续运行一段时间。可以在 latere.ai 上停止它，或运行 `latere devices pause`。
+- 如果 Wallfacer 被强制结束，在它再次启动之前，agent 可能会继续运行，电脑也可能保持连接。可以在 latere.ai 上停止 agent，用 `latere devices pause` 暂停连接。
 
 #### 其他服务商
 
@@ -574,6 +570,7 @@ Agent 会得到文件和环境中的变量，但不包括 `WALLFACER_SERVER_API_
 | `WALLFACER_HOST_CLAUDE_BINARY` | 在 `PATH` 中查找 | 程序 `claude` 的位置；其他程序的变量名，中间一段相应地是 `_CODEX_`、`_GROK_`、`_OPENCODE_` 或 `_PI_` |
 | `WALLFACER_TERMINAL_ENABLED` | `true` | 控制台中的终端面板；设为 `false` 时关闭 |
 | `WALLFACER_KEEP_AWAKE` | `true` | Wallfacer 运行时防止电脑睡眠；设为 `false` 时允许睡眠 |
+| `WALLFACER_CONNECT_LATERE` | `false` | Wallfacer 运行期间保持这台电脑与 latere.ai 的连接，供[它的 agent](#the-agent-at-latereai) 使用。由**设置 › 模型**中的开关设置，打开之前会请你确认 |
 | `WALLFACER_LOOK_FOR_UPDATES` | `true` | 每天向 GitHub 查询一次是否有新版本；设为 `false` 时从不查询 |
 | `WALLFACER_NOTIFY_WAITING` | `false` | 有工作等待处理时通知；[设置 › 通知](#notifications)会设置这个变量和下面三个 |
 | `WALLFACER_NOTIFY_FAILING` | `false` | 分支的检查开始失败时通知 |

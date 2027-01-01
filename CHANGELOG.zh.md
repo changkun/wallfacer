@@ -99,7 +99,7 @@ v0.8.0 的界面只有英文，所以左栏是当时的英文名称，括号中�
 
 - **可以使用 Latere 账号**。请在 [platform.latere.ai](https://platform.latere.ai/console/keys) 创建密钥，并保存到**设置 › 模型**。之后，模型列表中会有多个厂商的模型，也就是这个密钥可以使用的那些。它们不需要其他程序，Wallfacer 自带运行它们的 agent。
 
-- **不需要密钥，也可以让 latere.ai 的 agent 完成任务、在对话中回答**。请在 **Latere** 一行中点击**登录**，用 `latere` 命令连接这台电脑，再选择模型**快速**、**深入**或**持久**。Agent 读取的内容会发送到 latere.ai，并保存在那里。设置方法和注意事项见指南“配置”中的“latere.ai 的 agent”。
+- **不需要密钥，也可以让 latere.ai 的 agent 完成任务、在对话中回答**。请安装 `latere` 命令，在 **Latere** 一行中点击**登录**，打开 **Agent** 开关连接这台电脑，再选择模型**快速**、**深入**或**持久**。Agent 读取的内容会发送到 latere.ai，并保存在那里。设置方法和注意事项见指南“配置”中的“latere.ai 的 agent”。
 
 - **Grok Build 取代了 Cursor**，因为 Cursor 的终端程序已经成为 Grok Build 的一部分。请安装 [Grok Build](https://docs.grok.com/build/overview)，或者运行 `cursor-agent update --channel grok`，然后用 `grok login` 登录。以前设为 Cursor 的地方，现在使用 Grok Build。密钥可以保存在**设置 › 模型**中，或设为 `XAI_API_KEY`；不再读取 `CURSOR_API_KEY`。
 

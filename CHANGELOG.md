@@ -156,11 +156,11 @@ before you merge it.
   Models**. The list then has the models of several makers that this key may use. They need no
   other program: Wallfacer has an agent of its own for them.
 
-- **The agent at latere.ai works on tasks and in chats without a key.** Press **Sign in** in the
-  row **Latere**, connect this computer with the `latere` command, and choose **Quick**,
-  **Thorough** or **Sustained** as the model. What the agent reads is sent to latere.ai and saved
-  there. The guide says how to set it up and what to know first, in Configuration under "The
-  agent at latere.ai".
+- **The agent at latere.ai works on tasks and in chats without a key.** Install the `latere`
+  command, press **Sign in** in the row **Latere**, and switch on **Agent** to connect this
+  computer. Then choose **Quick**, **Thorough** or **Sustained** as the model. What the agent
+  reads is sent to latere.ai and saved there. The guide says how to set it up and what to know
+  first, in Configuration under "The agent at latere.ai".
 
 - **Grok Build takes the place of Cursor**, whose program for the terminal has become a part of
   it. Install [Grok Build](https://docs.grok.com/build/overview), or run `cursor-agent update

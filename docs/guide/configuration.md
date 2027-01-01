@@ -77,14 +77,10 @@ With an account at latere.ai, its agent can work on your tasks and answer in cha
 
 1. Install the [`latere` command](https://github.com/latere-ai/latere-cli#install), on macOS or Linux.
 2. Press **Sign in** in the row **Latere** and confirm the code. If you are [signed in](getting-started.md#signing-in) already, there is no button. The agent works for a personal account only, and only in workspaces that belong to you and not to an organization.
-3. Connect this computer, and share the folder with the working copies of the tasks. The row shows the command for yours:
+3. Switch on **Agent** in the same row. It lists what you allow, and **Connect** confirms it. Wallfacer then keeps this computer connected to latere.ai while it runs, and shares the folder with the working copies of the tasks.
+4. Choose a model. **Quick**, **Thorough** and **Sustained** are now in the list, with the least effort first. **Auto** uses **Thorough**, but only while no other account is connected.
 
-   ```bash
-   latere devices connect --folder ~/.latere/worktrees
-   ```
-
-   The first time it lists what you allow, and you confirm it. The agent works as long as this command runs. [Its documentation](https://github.com/latere-ai/latere-cli/blob/main/docs/devices.md) describes the rest. Latere Studio can connect the computer too.
-4. Press **Check**. The models **Quick**, **Thorough** and **Sustained** are now in the list, with the least effort first. **Auto** uses **Thorough**, but only while no other account is connected.
+The switch is off at first. Switch it off again to end the connection, also while an agent works. Another program can connect the computer instead, such as Latere Studio or `latere devices connect`; [the documentation of the command](https://github.com/latere-ai/latere-cli/blob/main/docs/devices.md) describes it.
 
 Before you use it:
 
@@ -95,7 +91,7 @@ Before you use it:
 - **Commands reach only the hosts that you allow**; see [The network](https://github.com/latere-ai/latere-cli/blob/main/docs/devices.md#the-network). In a task they cannot use git, unless you add the `.git` folder of the repository to `read_paths` in the same file, and then only to read. Wallfacer commits the work.
 - **Titles, summaries and commit messages need another account or an API key.** Without one, a task has the first words of its text as its name, and you write the commit message when you merge.
 - A conversation at latere.ai ends after 7 days. A task or chat that goes on later begins a new one there, and the agent is told what happened before.
-- If Wallfacer is killed, the agent may go on for a while. You can stop it at latere.ai, or with `latere devices pause`.
+- If Wallfacer is killed, the agent may go on and the computer may stay connected, until Wallfacer starts again. You can stop the agent at latere.ai, and the connection with `latere devices pause`.
 
 #### Other providers
 
@@ -574,6 +570,7 @@ Which model `claude` or `openai` stands for when no certain one is chosen:
 | `WALLFACER_HOST_CLAUDE_BINARY` | found on `PATH` | Where the program `claude` is; likewise with `_CODEX_`, `_GROK_`, `_OPENCODE_` and `_PI_` |
 | `WALLFACER_TERMINAL_ENABLED` | `true` | Integrated host terminal panel; set `false` to disable |
 | `WALLFACER_KEEP_AWAKE` | `true` | Keeps the computer awake while Wallfacer runs; set `false` to let it sleep |
+| `WALLFACER_CONNECT_LATERE` | `false` | Keeps this computer connected to latere.ai while Wallfacer runs, for [its agent](#the-agent-at-latereai). The switch in **Settings › Models** sets it, and asks you first |
 | `WALLFACER_LOOK_FOR_UPDATES` | `true` | Asks GitHub once a day whether there is a newer version; set `false` to never ask |
 | `WALLFACER_NOTIFY_WAITING` | `false` | Tells you when work waits for you; [Settings › Notifications](#notifications) sets this and the next three |
 | `WALLFACER_NOTIFY_FAILING` | `false` | Tells you when a branch begins to fail |

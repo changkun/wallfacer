@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import type { AccountSignIn, AccountTestResponse, DeviceStatus, EnvConfig, ModelAccount } from '../api/types.gen';
+import type { AccountSignIn, AccountTestResponse, DeviceStatus, EnvConfig, HostedAgent, LatereConnection, ModelAccount } from '../api/types.gen';
 import { useConfigStore } from '../stores/config';
 import { useDialogStore } from '../ui/dialog';
 import { allReady, MODELS, settingsWith } from '../../tests/models';
@@ -117,6 +117,71 @@ it('has an agent for whoever signs in at latere.ai, and says what is still missi
   expect(control('Test Latere')).toBeTruthy();
   expect(() => control('Check the agent')).toThrow();
   expect(text(card('Latere'))).toContain('What it reads is sent to latere.ai and saved there.');
+});
+
+const TERMS = { consent: 'sha256:1', facts: [
+  { text: 'Sessions you start in Latere will run commands and read and edit files on this computer, in these folders only:', items: ['~/.latere/worktrees (read-write)'] },
+  { text: 'Network: commands may reach these hosts only:', items: ['github.com'], note: 'A host that accepts writes, such as a git host, can carry data out.' },
+] };
+/** The row of an account at latere.ai whose agent is so, on a server that connects the computer. */
+async function agentAt(agent: HostedAgent, connect: (body: { on: boolean; consent: string }) => LatereConnection | Refusal = () => ({})) {
+  const withAgent = (is: HostedAgent) => settingsWith({ auth_enabled: true, models: MODELS!.map((m) => (m.account === 'latere' ? { ...m, ready: is.ready, agent: is } : m)) });
+  let config = withAgent(agent);
+  const page = await open({ 'GET /api/config': () => config, 'PUT /api/latere/connection': connect }, {}, config);
+  await unfold('Latere');
+  return { ...page, sent: () => page.server.sent('PUT /api/latere/connection'), becomes: (is: HostedAgent) => { config = withAgent(is); } };
+}
+const agentSwitch = () => control('Agent', card('Latere'));
+const isOn = () => agentSwitch().getAttribute('aria-checked') === 'true';
+const question = () => document.querySelector<HTMLElement>('[role="dialog"]');
+
+it('connects the computer with a switch, once the person has agreed to what that allows', async () => {
+  const off: HostedAgent = { ready: false, connection: 'off', missing: 'The agent of latere.ai cannot use this computer yet. Connect it in Settings › Models.' };
+  const { sent, becomes } = await agentAt(off, ({ on, consent }) => {
+    if (on && consent !== TERMS.consent) return { terms: TERMS };
+    becomes(on ? { ready: true, connection: 'kept' } : off);
+    return {};
+  });
+  expect(isOn()).toBe(false);
+  expect(text(card('Latere')), 'the switch says it').not.toContain('cannot use this computer yet');
+  await press('Agent', card('Latere'));
+  expect(text(question()!)).toContain('in these folders only: ~/.latere/worktrees (read-write)');
+  expect(text(question()!)).toContain('these hosts only: github.comA host that accepts writes');
+  await press('Cancel', question()!);
+  expect([question(), isOn(), state('Latere')]).toEqual([null, false, '']);
+  await press('Agent', card('Latere'));
+  await press('Connect', question()!);
+  expect([question(), isOn(), state('Latere')]).toEqual([null, true, 'Connected']);
+  await press('Agent', card('Latere'));
+  expect(isOn()).toBe(false);
+  expect(sent()).toEqual([{ on: true, consent: '' }, { on: true, consent: '' }, { on: true, consent: 'sha256:1' }, { on: false, consent: '' }]);
+});
+
+it('says why the computer is not connected, where the person has pressed', async () => {
+  let refuses = true;
+  await agentAt({ ready: false, connection: 'off' }, ({ consent }) => {
+    if (refuses) return new Refusal(422, 'The latere command is not installed.', 'latere_command_missing');
+    if (consent) return new Refusal(422, 'This account has no room for another computer. Remove one at latere.ai, then try again.', 'latere_too_many_computers');
+    return { terms: TERMS };
+  });
+  await press('Agent', card('Latere'));
+  expect([isOn(), question(), alerts()]).toEqual([false, null, ['The connection was not changed. The latere command is not installed.']]);
+  refuses = false;
+  await press('Agent', card('Latere'));
+  await press('Connect', question()!);
+  expect(text(question()!)).toContain('This account has no room for another computer.');
+  expect(alerts()).toHaveLength(1);
+});
+
+it('has no switch for a server that cannot connect the computer, and says who does', async () => {
+  const { becomes } = await agentAt({ ready: false, missing: 'Install the latere command to connect this computer.', page: 'https://github.com/latere-ai/latere-cli#install' });
+  expect(() => agentSwitch()).toThrow();
+  expect(control('Install latere').getAttribute('href')).toBe('https://github.com/latere-ai/latere-cli#install');
+  becomes({ ready: true, connection: 'another' });
+  await press('Check the agent');
+  expect(isOn()).toBe(false);
+  expect(text(card('Latere'))).toContain('Connected by another program.');
+  expect(() => control('Check the agent')).toThrow();
 });
 
 it('has one model for all work, which is saved at once', async () => {
