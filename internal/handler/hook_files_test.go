@@ -213,7 +213,7 @@ func TestHookFiles_NothingStartsByItself(t *testing.T) {
 		a.wantStarts(t, 0)
 		about := "Hooks to allow in " + filepath.Base(file.Folder)
 		path := "/settings?tab=hooks&repository=" + url.QueryEscape(file.Folder)
-		wantTold(t, told(), notice.Notice{Title: about, Text: "No task starts until you allow them · parser", Path: path, Workspace: a.ws})
+		wantTold(t, told(), notice.Notice{Title: about, Text: "No task starts until you allow them · parser", Path: path, Workspace: a.ws, Waits: true})
 		if items := a.inbox(t).Items; len(items) != 1 || items[0].Title != about || items[0].At.IsZero() {
 			t.Errorf("what waits for the person is %+v", items)
 		}

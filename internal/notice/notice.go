@@ -27,9 +27,12 @@ type Notice struct {
 	Path  string `json:"path,omitempty"` // the page of the console that it is about
 	// Workspace is the ID of the one in which the page is, when it is one of a
 	// workspace.
-	Workspace string    `json:"workspace,omitempty"`
-	Call      string    `json:"call,omitempty"` // the address of a call that begins
-	At        time.Time `json:"at"`
+	Workspace string `json:"workspace,omitempty"`
+	Call      string `json:"call,omitempty"` // the address of a call that begins
+	// Waits says that the Inbox lists it for as long as it waits. The console has the number of
+	// those in its navigation, so a page that somebody looks at shows no pop-up for it.
+	Waits bool      `json:"waits,omitempty"`
+	At    time.Time `json:"at"`
 }
 
 // Address is the path with the workspace in it, for a link that has nobody beside it who

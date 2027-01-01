@@ -277,13 +277,13 @@ func TestProduction_TellsOfNewErrors(t *testing.T) {
 		wantTold(t, told())
 		says(t, folder, "no memory left")
 		time.Sleep(6 * time.Minute)
-		one := notice.Notice{Title: "New error in production", Text: "no memory left · tally", Path: "/shipping", Workspace: a.ws}
+		one := notice.Notice{Title: "New error in production", Text: "no memory left · tally", Path: "/shipping", Workspace: a.ws, Waits: true}
 		wantTold(t, told(), one)
 		time.Sleep(time.Hour)
 		wantTold(t, told()) // it is known now
 		says(t, folder, "no memory left", "no disk left", "no time left")
 		time.Sleep(6 * time.Minute)
-		wantTold(t, told(), notice.Notice{Title: "2 new errors in production", Text: "no disk left, no time left · tally", Path: "/shipping", Workspace: a.ws})
+		wantTold(t, told(), notice.Notice{Title: "2 new errors in production", Text: "no disk left, no time left · tally", Path: "/shipping", Workspace: a.ws, Waits: true})
 	})
 }
 

@@ -343,7 +343,7 @@ func TestAutomation_LeavesWhatWasNotCheckedToThePerson(t *testing.T) {
 				what = "The changes were"
 			}
 			wantTold(t, told(), notice.Notice{
-				Title: "add a parser", Text: what + " not checked. Have the agent check them, or merge the work · parser", Path: "/board?task=" + id.String(), Workspace: a.ws,
+				Title: "add a parser", Text: what + " not checked. Have the agent check them, or merge the work · parser", Path: "/board?task=" + id.String(), Workspace: a.ws, Waits: true,
 			})
 			wantReply(t, a.post(id, "/done", ""), http.StatusOK, "ok")
 		}

@@ -46,6 +46,9 @@ type stop struct {
 	after time.Duration
 }
 
+// isListed reports whether the Inbox has it. Only [Board.waiting] gives it an ID.
+func (n *need) isListed() bool { return n.ID != "" }
+
 // said is the stop in a line that says what happened and what to do.
 func (s stop) said() string {
 	if s.do == "" {
@@ -163,6 +166,7 @@ func (b *Board) noticeOf(news []*need) notice.Notice {
 	if len(news) == 1 {
 		about = b.noticeAbout(news[0].Title, news[0].said(), news[0].Path)
 	}
+	about.Waits = !slices.ContainsFunc(news, func(n *need) bool { return !n.isListed() })
 	return about
 }
 
@@ -273,8 +277,9 @@ func (b *Board) tellOfFailure(ctx context.Context, folder string, broken brokenB
 	if !known || news == "" || news == before {
 		return
 	}
-	about := fmt.Sprintf("%s fails in %s", broken.source.Branch, broken.source.Name)
-	b.crier(ctx, b.noticeAbout(about, "Since “"+broken.note.Subject+"”", pathOfShipping))
+	about := b.noticeAbout(fmt.Sprintf("%s fails in %s", broken.source.Branch, broken.source.Name), "Since “"+broken.note.Subject+"”", pathOfShipping)
+	about.Waits = true
+	b.crier(ctx, about)
 }
 
 // hasJustLanded reports whether the checks of the work of a task may still run on

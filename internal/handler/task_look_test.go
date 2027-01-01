@@ -100,7 +100,7 @@ func TestLook_AutomationLeavesTheWorkToThePerson(t *testing.T) {
 			t.Errorf("the task is %s", got)
 		}
 		wantTold(t, told(), notice.Notice{
-			Title: "add a parser", Text: "Some of its files need your review · parser", Path: "/board?task=" + looked.String(), Workspace: a.ws,
+			Title: "add a parser", Text: "Some of its files need your review · parser", Path: "/board?task=" + looked.String(), Workspace: a.ws, Waits: true,
 		})
 	})
 }

@@ -206,7 +206,7 @@ func TestNeeds_ATaskWithParts(t *testing.T) {
 					wantTold(t, told())
 					return
 				}
-				wantTold(t, told(), notice.Notice{Title: parser, Text: test.why + " · parser", Path: "/board?task=" + lead.String(), Workspace: a.ws})
+				wantTold(t, told(), notice.Notice{Title: parser, Text: test.why + " · parser", Path: "/board?task=" + lead.String(), Workspace: a.ws, Waits: true})
 			})
 		})
 	}

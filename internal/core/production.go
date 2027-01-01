@@ -186,15 +186,17 @@ func (b *Board) mayHaveBroken(ctx context.Context) bool {
 const pathOfShipping = "/shipping"
 
 func (b *Board) noticeOfProduction(news []production.News) notice.Notice {
-	if len(news) == 1 {
-		title, text := sayProduction(news[0])
-		return b.noticeAbout(title, text, pathOfShipping)
+	title, text := sayProduction(news[0])
+	if len(news) > 1 {
+		titles := make([]string, 0, len(news))
+		for _, n := range news {
+			titles = append(titles, sanitize.Truncate(n.Title, longestSaid/4))
+		}
+		title, text = fmt.Sprintf("%d new errors in production", len(news)), sanitize.Truncate(strings.Join(titles, ", "), longestSaid)
 	}
-	titles := make([]string, 0, len(news))
-	for _, n := range news {
-		titles = append(titles, sanitize.Truncate(n.Title, longestSaid/4))
-	}
-	return b.noticeAbout(fmt.Sprintf("%d new errors in production", len(news)), sanitize.Truncate(strings.Join(titles, ", "), longestSaid), pathOfShipping)
+	about := b.noticeAbout(title, text, pathOfShipping)
+	about.Waits = true
+	return about
 }
 
 // sayProduction says what is wrong as the title of a message and the text below it.

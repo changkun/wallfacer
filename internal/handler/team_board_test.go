@@ -760,14 +760,15 @@ func TestTeamBoard_Stream(t *testing.T) {
 	page.hearsOfTeam(t, "null")
 }
 
-// The person hears of what others do with the tasks that they have written.
+// The person hears of what others do with the tasks that they have written. The Inbox lists only
+// what asks something of them.
 func TestTeamBoard_Notices(t *testing.T) {
 	o := newOffice(t)
 	id := o.shareWithBob()
 	ada, bob := o.hers, o.his
 	told := ada.listens(t, `{"notify_waiting":true}`)
 	ada.automate(t)
-	hears := func(title, text string) {
+	hears := func(title, text string, waits bool) {
 		t.Helper()
 		ada.news <- struct{}{}
 		testwait.For(t, func() bool {
@@ -776,6 +777,9 @@ func TestTeamBoard_Notices(t *testing.T) {
 					t.Errorf("Ada is told what she has done: %+v", n)
 				}
 				if n.Title == title && strings.HasPrefix(n.Text, text) {
+					if n.Waits != waits {
+						t.Errorf("the notice says %t to whether it is in the Inbox: %+v", n.Waits, n)
+					}
 					return true
 				}
 			}
@@ -786,16 +790,16 @@ func TestTeamBoard_Notices(t *testing.T) {
 	bob.news <- struct{}{}
 	bob.owns(k.ID, `{"do":"take"}`, http.StatusOK, "")
 	wantReply(t, bob.do(http.MethodPost, "/team/tasks/"+k.ID+"/messages", `{"text":"Which one?"}`), http.StatusNoContent, "")
-	hears("add a parser", "Bob commented on it")
+	hears("add a parser", "Bob commented on it", false)
 	must(t, bob.s.ForceUpdateTaskStatus(t.Context(), bob.has("add a parser", anyTask).ID, store.TaskStatusDone))
 	bob.card(id, "add a parser", func(k teamboard.Task) bool { return k.Status == teamboard.Done })
-	hears("add a parser", "Bob completed it")
+	hears("add a parser", "Bob completed it", false)
 	own := ada.writes("add a linter", "")
 	ada.owns(own.ID, `{"do":"take"}`, http.StatusOK, "")
 	must(t, ada.s.ForceUpdateTaskStatus(t.Context(), ada.has("add a linter", anyTask).ID, store.TaskStatusDone))
 	ada.card(id, "add a linter", func(k teamboard.Task) bool { return k.Status == teamboard.Done })
 	bob.writes("add a formatter", ada.ID)
-	hears("add a formatter", "Bob asked you to take it")
+	hears("add a formatter", "Bob asked you to take it", true)
 	wantReply(t, ada.do(http.MethodGet, "/api/inbox", ""), http.StatusOK, "Bob asked you to take it")
 }
 

@@ -138,7 +138,7 @@ func TestNeeds_WhyATaskWaits(t *testing.T) {
 					wantTold(t, told())
 					return
 				}
-				wantTold(t, told(), notice.Notice{Title: "add a parser", Text: test.why + " · parser", Path: "/board?task=" + id.String(), Workspace: a.ws})
+				wantTold(t, told(), notice.Notice{Title: "add a parser", Text: test.why + " · parser", Path: "/board?task=" + id.String(), Workspace: a.ws, Waits: true})
 				time.Sleep(time.Hour)
 				wantTold(t, told())
 			})
@@ -166,7 +166,7 @@ func TestNeeds_SeveralAreOneNotice(t *testing.T) {
 		a.seed(t, store.TaskStatusWaiting, "")
 		a.seed(t, store.TaskStatusFailed, "")
 		time.Sleep(aMoment)
-		wantTold(t, told(), notice.Notice{Title: "2 things wait for you", Text: "add a parser, add a parser · parser", Path: "/inbox", Workspace: a.ws})
+		wantTold(t, told(), notice.Notice{Title: "2 things wait for you", Text: "add a parser, add a parser · parser", Path: "/inbox", Workspace: a.ws, Waits: true})
 	})
 }
 
@@ -242,7 +242,7 @@ func TestNeeds_NothingLands(t *testing.T) {
 					time.Sleep(3 * constants.NeedsInterval)
 				}
 				time.Sleep(aMoment)
-				wantTold(t, told(), notice.Notice{Title: "Merging is paused in lib", Text: test.why + " · parser", Path: "/board", Workspace: a.ws})
+				wantTold(t, told(), notice.Notice{Title: "Merging is paused in lib", Text: test.why + " · parser", Path: "/board", Workspace: a.ws, Waits: true})
 			})
 		})
 	}
@@ -265,7 +265,7 @@ func TestNeeds_ABranchBeginsToFail(t *testing.T) {
 	wantTold(t, looks())
 	bad := f.commit(t, "c.txt")
 	f.checks[bad] = "FAILURE"
-	want := notice.Notice{Title: "main fails in " + f.only(t).Name, Text: "Since “write c.txt” · " + f.only(t).Name, Path: "/shipping", Workspace: f.ws}
+	want := notice.Notice{Title: "main fails in " + f.only(t).Name, Text: "Since “write c.txt” · " + f.only(t).Name, Path: "/shipping", Workspace: f.ws, Waits: true}
 	wantTold(t, looks(), want)
 	wantTold(t, looks())
 	f.checks[f.commit(t, "d.txt")] = "FAILURE" // which c.txt broke

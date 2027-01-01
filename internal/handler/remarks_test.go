@@ -44,7 +44,7 @@ func TestRemarks_ReachThePerson(t *testing.T) {
 			t.Errorf("others see %+v, before %+v", got, before)
 		}
 		path := "/board?task=" + id.String() + "&tab=overview"
-		wantTold(t, told(), notice.Notice{Title: "add a parser", Text: "Ada: Does it read **tabs**? · parser", Path: path, Workspace: a.ws})
+		wantTold(t, told(), notice.Notice{Title: "add a parser", Text: "Ada: Does it read **tabs**? · parser", Path: path, Workspace: a.ws, Waits: true})
 		if items := a.inbox(t).Items; len(items) != 2 {
 			t.Errorf("the Inbox has %+v", items)
 		}
@@ -55,7 +55,7 @@ func TestRemarks_ReachThePerson(t *testing.T) {
 		// The next one is news again, though the first is not read yet.
 		a.says(t, id, "And spaces?")
 		time.Sleep(aMoment)
-		wantTold(t, told(), notice.Notice{Title: "add a parser", Text: "Ada: And spaces? · parser", Path: path, Workspace: a.ws})
+		wantTold(t, told(), notice.Notice{Title: "add a parser", Text: "Ada: And spaces? · parser", Path: path, Workspace: a.ws, Waits: true})
 
 		wantReply(t, a.post(id, "/remarks/read", ""), http.StatusNoContent, "")
 		if items := a.inbox(t).Items; len(items) != 1 {
