@@ -758,6 +758,9 @@ See [Signing in](https://github.com/changkun/wallfacer/blob/main/docs/guide/gett
 - **A conflict is merged only when it is resolved.** Before, files in which an agent had left the
   markers of git, such as `<<<<<<<`, were merged. Now the agent goes on until they are gone.
 
+- **The list of branches has only branches.** With a commit checked out instead of a branch, it
+  had the words "HEAD detached at" as four more entries.
+
 - **Titles and commit messages of chats count in the costs.** They were in no total before.
 
 - **Enter begins a new line in an empty message.** It did nothing before.

@@ -54,8 +54,10 @@ func (r repository) Branch(ctx context.Context) (string, error) {
 	return gitref.Branch(ctx, string(r))
 }
 
+// Branches does not ask `git branch`, which lists a commit that is checked out as well. A branch with
+// the name of a tag keeps its own name.
 func (r repository) Branches(ctx context.Context) ([]string, error) {
-	out, err := cmdexec.Git(string(r), "branch", "--list", "--format=%(refname:short)").WithContext(ctx).Output()
+	out, err := cmdexec.Git(string(r), "for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads").WithContext(ctx).Output()
 	return strings.Fields(out), err // the name of a branch has no spaces
 }
 

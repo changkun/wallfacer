@@ -159,6 +159,13 @@ func TestRepository_Branches(t *testing.T) {
 		t.Errorf("the branches are %q (%v)", names, err)
 	}
 	commit(t, folder, "a.txt", "theirs\n")
+	// A commit that is checked out is no branch, and a tag does not change the name of one.
+	git(t, folder, "tag", "main")
+	git(t, folder, "checkout", "-q", "--detach")
+	if names, err := repo.Branches(ctx); err != nil || !slices.Equal(names, []string{"feature/x", "main"}) {
+		t.Errorf("without a branch they are %q (%v)", names, err)
+	}
+	git(t, folder, "tag", "-d", "main")
 	must(t, repo.Switch(ctx, "main", false))
 	if branch, _ := repo.Branch(ctx); branch != "main" {
 		t.Errorf("on the branch %q", branch)
