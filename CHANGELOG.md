@@ -761,6 +761,9 @@ See [Signing in](https://github.com/changkun/wallfacer/blob/main/docs/guide/gett
 - **The list of branches has only branches.** With a commit checked out instead of a branch, it
   had the words "HEAD detached at" as four more entries.
 
+- **Switching to a branch that is gone changes no file.** When a file or a folder had the name of
+  that branch, its changes without a commit were lost.
+
 - **Titles and commit messages of chats count in the costs.** They were in no total before.
 
 - **Enter begins a new line in an empty message.** It did nothing before.

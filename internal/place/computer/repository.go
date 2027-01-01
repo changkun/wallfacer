@@ -61,10 +61,12 @@ func (r repository) Branches(ctx context.Context) ([]string, error) {
 	return strings.Fields(out), err // the name of a branch has no spaces
 }
 
+// Switch does not use `git checkout`, which takes the name of a file as well and puts back what is
+// committed of it.
 func (r repository) Switch(ctx context.Context, branch string, create bool) error {
-	args := []string{"checkout"}
+	args := []string{"switch"}
 	if create {
-		args = append(args, "-b")
+		args = append(args, "--create")
 	}
 	out, said, err := gitrun.Run(ctx, string(r), append(args, branch)...)
 	if err != nil {

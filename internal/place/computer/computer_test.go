@@ -173,9 +173,18 @@ func TestRepository_Branches(t *testing.T) {
 
 	for name, create := range map[string]bool{"nowhere": false, "main": true} {
 		err := repo.Switch(ctx, name, create)
-		if refused, ok := errors.AsType[*place.Refused](err); !ok || !strings.Contains(refused.Output, "'"+name+"'") || refused.Unwrap() == nil || err.Error() == "" {
+		if refused, ok := errors.AsType[*place.Refused](err); !ok || !strings.Contains(refused.Output, name) || refused.Unwrap() == nil || err.Error() == "" {
 			t.Errorf("%s: git said %+v", name, err)
 		}
+	}
+
+	// The branch in an old list is gone, and a file has its name.
+	must(t, os.WriteFile(filepath.Join(folder, "a.txt"), []byte("not saved\n"), 0o600))
+	if err := repo.Switch(ctx, "a.txt", false); err == nil {
+		t.Error("a file is checked out in place of a branch")
+	}
+	if text, _ := os.ReadFile(filepath.Join(folder, "a.txt")); string(text) != "not saved\n" {
+		t.Errorf("the changes of the person are gone: %q", text)
 	}
 
 	commit(t, folder, "a.txt", "mine\n")
