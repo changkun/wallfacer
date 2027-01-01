@@ -88,7 +88,7 @@ func whereIdeasAre(places []spec.Place) string {
 func whereSpecsAre(places []spec.Place) string {
 	var where strings.Builder
 	for _, place := range places {
-		if place == spec.In(place.Folder, spec.Usual) {
+		if within, _ := place.Within(); within == spec.Usual {
 			continue
 		}
 		fmt.Fprintf(&where, "The specs of %s are in %s.\n", place.Folder, place.Dir)

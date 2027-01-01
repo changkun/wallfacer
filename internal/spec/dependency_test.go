@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/spec/spectest"
 )
@@ -19,7 +20,7 @@ func TestPlanDispatch_ByAddressOrFile(t *testing.T) {
 	t.Parallel()
 	home := t.TempDir()
 	api, web := filepath.Join(home, "api"), filepath.Join(home, "web")
-	inDocs, inApp := spec.In(api, "docs/specs"), spec.Place{Folder: web, Dir: filepath.Join(home, "app", "specs")}
+	inDocs, inApp := spectest.At(api, "docs/specs"), spec.Place{Code: computer.New(), Folder: web, Dir: filepath.Join(home, "app", "specs")}
 	needing := func(on ...string) string {
 		return strings.Replace(spectest.Validated, "depends_on: []", "depends_on:\n  - "+strings.Join(on, "\n  - "), 1)
 	}

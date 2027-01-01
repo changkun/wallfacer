@@ -9,6 +9,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"latere.ai/x/wallfacer/internal/place/computer"
 )
 
 func newTestSpec(path string) *Spec {
@@ -77,7 +79,7 @@ func TestValidateSpec(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			s := newTestSpec("local/test.md")
 			tc.change(s)
-			if got := findings(validateSpec(s, In(repo, Usual), !tc.parent, nil)); !slices.Equal(got, tc.want) {
+			if got := findings(validateSpec(s, In(computer.New(), repo, Usual), !tc.parent, nil)); !slices.Equal(got, tc.want) {
 				t.Errorf("found %q, want %q", got, tc.want)
 			}
 		})

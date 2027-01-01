@@ -12,6 +12,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/backup"
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/specplace"
@@ -21,7 +22,7 @@ import (
 // write has a keeper of its own put a spec into the app.
 func write(t *testing.T, configDir, folder, path, text string) spec.Place {
 	t.Helper()
-	keeper := specplace.New(configDir)
+	keeper := specplace.New(computer.New(), configDir)
 	place := keeper.InApp(folder)
 	if err := keeper.Ready(t.Context(), place); err != nil {
 		t.Fatal(err)
@@ -56,7 +57,7 @@ func TestKeeper_Of(t *testing.T) {
 			if tc.inApp {
 				write(t, configDir, folder, "specs/local/b.md", "# B\n")
 			}
-			got := specplace.New(configDir).Of(folder, tc.choices)
+			got := specplace.New(computer.New(), configDir).Of(folder, tc.choices)
 			if within, _ := got.Within(); got.Folder != folder || within != tc.want || got.Outside() != (tc.want == app) {
 				t.Errorf("the specs are in %+v, want %q", got, tc.want)
 			}
@@ -67,7 +68,7 @@ func TestKeeper_Of(t *testing.T) {
 // TestKeeper_LooksOnly holds that nobody finds something in the app who has only looked.
 func TestKeeper_LooksOnly(t *testing.T) {
 	configDir := t.TempDir()
-	keeper := specplace.New(configDir)
+	keeper := specplace.New(computer.New(), configDir)
 	place := keeper.Of(spectest.Repo(t), specplace.Choices{})
 	if _, err := place.Tree(); err != nil {
 		t.Fatal(err)
@@ -105,7 +106,7 @@ func TestKeeper_Versions(t *testing.T) {
 }
 
 func TestKeeper_ReadyWithFewStartsOfGit(t *testing.T) {
-	folder, keeper := spectest.Repo(t), specplace.New(t.TempDir())
+	folder, keeper := spectest.Repo(t), specplace.New(computer.New(), t.TempDir())
 	place := keeper.InApp(folder)
 	ready := func(t *testing.T) {
 		if err := keeper.Ready(t.Context(), place); err != nil {
@@ -167,7 +168,7 @@ func TestKeeper_RepositoryMoves(t *testing.T) {
 				}
 			}
 			for range 2 { // the second time it is written down
-				place := specplace.New(configDir).Of(now, specplace.Choices{})
+				place := specplace.New(computer.New(), configDir).Of(now, specplace.Choices{})
 				if got := place.HasFiles(); got != tc.found {
 					t.Errorf("specs found: %v, want %v", got, tc.found)
 				}
@@ -185,7 +186,7 @@ func TestKeeper_AnotherAtTheOldPlace(t *testing.T) {
 	if err := os.Rename(first, moved); err != nil {
 		t.Fatal(err)
 	}
-	if !specplace.New(configDir).Of(moved, specplace.Choices{}).HasFiles() {
+	if !specplace.New(computer.New(), configDir).Of(moved, specplace.Choices{}).HasFiles() {
 		t.Fatal("the specs did not follow the repository")
 	}
 	if err := os.MkdirAll(first, 0o755); err != nil {
@@ -194,7 +195,7 @@ func TestKeeper_AnotherAtTheOldPlace(t *testing.T) {
 	spectest.Git(t, first, "init", "--quiet") // which has no commit yet
 	write(t, configDir, first, "specs/local/second.md", "# Second\n")
 
-	keeper := specplace.New(configDir)
+	keeper := specplace.New(computer.New(), configDir)
 	for folder, want := range map[string]string{moved: "first.md", first: "second.md"} {
 		files, err := os.ReadDir(filepath.Dir(keeper.InApp(folder).File("specs/local/" + want)))
 		if err != nil || len(files) != 1 || files[0].Name() != want {
@@ -212,7 +213,7 @@ func TestKeeper_UnreadableRecord(t *testing.T) {
 	if err := os.WriteFile(record, []byte("{"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	keeper := specplace.New(configDir)
+	keeper := specplace.New(computer.New(), configDir)
 	for _, of := range []string{folder, broken} { // which is still where its name says
 		if !keeper.InApp(of).HasFiles() {
 			t.Errorf("the specs of %s are not found", of)
@@ -229,7 +230,7 @@ func TestKeeper_NotReady(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			keeper := specplace.New(t.TempDir())
+			keeper := specplace.New(computer.New(), t.TempDir())
 			place := keeper.InApp(spectest.Repo(t))
 			if err := block(filepath.Dir(place.Dir)); err != nil {
 				t.Fatal(err)
@@ -265,7 +266,7 @@ func TestKeeper_Restored(t *testing.T) {
 	if err := os.Rename(folder, clone); err != nil {
 		t.Fatal(err)
 	}
-	restored := specplace.New(there).Of(clone, specplace.Choices{})
+	restored := specplace.New(computer.New(), there).Of(clone, specplace.Choices{})
 	at, err := gitref.Tip(t.Context(), restored.Versioned(), "HEAD")
 	if err != nil {
 		t.Fatal(err)
@@ -282,7 +283,7 @@ func TestKeeper_Forget(t *testing.T) {
 	folder, other, configDir := spectest.Repo(t), spectest.Repo(t), t.TempDir()
 	write(t, configDir, folder, "specs/local/a.md", "# A\n")
 	write(t, configDir, other, "specs/local/b.md", "# B\n")
-	keeper := specplace.New(configDir)
+	keeper := specplace.New(computer.New(), configDir)
 	if err := keeper.Forget(folder); err != nil {
 		t.Fatal(err)
 	}

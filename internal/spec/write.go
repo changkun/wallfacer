@@ -35,7 +35,7 @@ func withHeader(text, path string, opts ScaffoldOptions) (string, error) {
 	}
 	author := opts.Author
 	if author == "" {
-		author = authorIn(opts.Place.Folder)
+		author = opts.Place.author()
 	}
 	now := opts.Now
 	if now.IsZero() {

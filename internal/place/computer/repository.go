@@ -5,22 +5,17 @@ package computer
 
 import (
 	"context"
-	"errors"
-	"os/exec"
 	"strings"
 
 	"latere.ai/x/pkg/cmdexec"
 
-	"latere.ai/x/wallfacer/internal/pkg/gitblame"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
-	"latere.ai/x/wallfacer/internal/pkg/gitcommit"
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/pkg/gitorigin"
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/pkg/gitrun"
 	"latere.ai/x/wallfacer/internal/place"
-	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 // repository is a folder on this computer, by its path.
@@ -82,43 +77,6 @@ func (r repository) Unfinished(ctx context.Context) (bool, error) {
 
 func (r repository) IsMain(ctx context.Context, branch string) bool {
 	return gitbranch.IsMain(ctx, string(r), branch)
-}
-
-func (r repository) HasCommit() bool { return gitref.HasCommit(string(r)) }
-
-func (r repository) Commit(ctx context.Context, name string) (string, error) {
-	return gitref.Tip(ctx, string(r), name)
-}
-
-func (r repository) Uncommitted(ctx context.Context) (int, error) {
-	return gitcommit.Changed(ctx, string(r))
-}
-
-func (r repository) Save(ctx context.Context, message string, files ...string) error {
-	_, err := gitcommit.Files(ctx, string(r), message, files, "--no-verify")
-	return err
-}
-
-// History compares the address of each author with that of the person, and gives none of them away.
-func (r repository) History(ctx context.Context, file string) (place.History, error) {
-	blame, err := gitblame.Of(ctx, string(r), file)
-	if _, ended := errors.AsType[*exec.ExitError](err); ended && ctx.Err() == nil {
-		return place.History{}, nil // git ends with an error for each file that it does not track
-	}
-	if err != nil {
-		return place.History{}, err
-	}
-	var history place.History
-	you := workcopy.PersonOf(ctx, string(r)).Email
-	for _, c := range blame.Commits {
-		history.Commits = append(history.Commits, place.Commit{
-			Hash: c.Hash, Author: c.Author, IsYou: you != "" && strings.EqualFold(c.Email, you), At: c.At, Subject: c.Subject,
-		})
-	}
-	for _, l := range blame.Lines {
-		history.Lines = append(history.Lines, place.Lines(l))
-	}
-	return history, nil
 }
 
 func (r repository) HasRemote(ctx context.Context) bool { return gitorigin.IsSet(ctx, string(r)) }

@@ -14,7 +14,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/pkg/cmdexec"
+	"latere.ai/x/wallfacer/internal/place"
 )
 
 // A DriftTester judges how far what was built differs from its spec.
@@ -48,14 +48,14 @@ func (f File) Assess(ctx context.Context, tester DriftTester, task uuid.UUID, ba
 	if err != nil {
 		return err
 	}
-	changed := strings.FieldsFunc(f.diff(ctx, base, tip, "--name-only", "-z"), func(r rune) bool { return r == 0 })
+	built := f.built(ctx, base, tip)
 	verdict, err := tester.AssessDrift(ctx, DriftTestInput{
 		Task:         task,
 		Folder:       f.Folder,
 		SpecBody:     s.Body,
 		Affects:      s.Affects,
-		Diff:         f.diff(ctx, base, tip),
-		ChangedFiles: changed,
+		Diff:         built.Patch,
+		ChangedFiles: built.Files,
 	})
 	defer changing.Lock(f.Folder)()
 	if err != nil {
@@ -64,7 +64,7 @@ func (f File) Assess(ctx context.Context, tester DriftTester, task uuid.UUID, ba
 		}))
 		return errors.Join(fmt.Errorf("assess drift: %w", err), held)
 	}
-	return f.applyVerdict(ctx, verdict, changed)
+	return f.applyVerdict(ctx, verdict, built.Files)
 }
 
 // enterTesting puts a validated spec in testing and returns the spec as it was.
@@ -105,19 +105,20 @@ func (f File) applyVerdict(ctx context.Context, verdict DriftVerdict, changed []
 	return nil
 }
 
-// diff compares two commits of the folder's repository. It is empty when there is
-// nothing to compare.
-func (f File) diff(ctx context.Context, base, tip string, flags ...string) string {
+// built compares two commits of the workspace folder. Nothing is different when there is nothing to
+// compare.
+func (f File) built(ctx context.Context, base, tip string) place.Comparison {
 	if base == "" || tip == "" {
-		return ""
+		return place.Comparison{}
 	}
-	out, err := cmdexec.Git(f.Folder, slices.Concat([]string{"diff"}, flags, []string{base + ".." + tip})...).
-		WithContext(ctx).Output()
+	built, err := f.Code.Repository(f.Folder).Compare(ctx, base, tip)
 	if err != nil {
 		slog.Warn("spec: read the changes of the task", "path", f.Path, "err", err)
-		return ""
 	}
-	return out
+	if built.Cut {
+		built.Patch += "\n\nThe change is longer than this. Read the other files in the folder.\n"
+	}
+	return built
 }
 
 // formatOutcome renders the drift verdict as the spec body's Outcome section.

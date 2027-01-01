@@ -16,7 +16,7 @@ affects:
   - internal/edge/
 effort: xlarge
 created: 2027-01-01
-updated: 2027-01-01
+updated: 2027-01-02
 author: changkun
 dispatched_task_id: null
 ---
@@ -117,9 +117,16 @@ type Place interface {
 	Work(task *store.Task) Work
 }
 
-// A Repository is a folder of a person, with the branch that they have checked out in it. It is
-// asked for its branch, its commits and its remote, and it fetches, pushes and saves files.
-type Repository interface{ … }
+// A Repository is a folder as git knows it. It is asked for its branch and its remote, and it
+// switches, fetches and pushes.
+type Repository interface {
+	Versions
+	…
+}
+
+// Versions are the commits of a folder, and the files in them: the log, a text as it was, what is
+// not committed. It saves files in a commit and undoes one.
+type Versions interface{ … }
 
 // Work is what was done for one task, and what is done next.
 type Work interface {
@@ -312,13 +319,13 @@ Step 1 moves code and changes no behavior. Each row can land alone:
 |---|---|
 | What git knows, for the core | Every question of `internal/core` to git: branches, remotes, the changes of a task, conflicts, and where its work begins. This is the first row, and [it is built](../../docs/internals/architecture.md#the-border-to-the-code) |
 | The same for the API | The questions of `internal/handler` to git, such as who wrote a line, and its buttons for branches. It is built, too: a handler reads the request and the core asks the place |
-| Chats | The copy in which a chat works, and what it has changed (`internal/agentsession`) |
+| Chats and specs | The commits of specs: what a chat has written (`internal/agentsession`), its undo, the archive, and the repository for specs that are kept in the app (`internal/spec`, `internal/specplace`). It is built: a `spec.Place` has the place of its folder, and asks it |
 | Agents | `Ask`: what `runOn` in `internal/runner` does with a process, with the choice of the model and the retries left in the core |
 | Checks | `Check`: the commands of [hooks](task-hooks.md), which are read from the repository |
 | Landing | `Push` and `Land`: the steps of a landing. Whose turn it is and what follows is decided in the core |
 | Working copies | What makes, puts away, repairs and removes them: `Close`, and the work of `worktree_gc.go` |
 | The files of a folder | What the explorer, comments and the list of specs read. `internal/core` and `internal/handler` open these files themselves |
-| Releases and specs | The commands of a release, and the folders in which specs are |
+| Releases | The commands of a release, and its history |
 
 `TestParts` in `internal/cli` lists every package that reaches git or starts an agent beside the
 border. A package leaves the list when its subject has moved, and none is added.

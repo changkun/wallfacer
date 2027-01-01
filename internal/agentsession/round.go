@@ -12,11 +12,9 @@ import (
 	"slices"
 	"strings"
 
-	"latere.ai/x/pkg/cmdexec"
-
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/spec"
-	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 // A CommitMessageGenerator writes the message of a commit in the workspace of a snapshot.
@@ -99,7 +97,7 @@ func SpecsWritten(ctx context.Context, before spec.Snapshot) (WrittenSpecs, erro
 type WrittenSpecs struct {
 	Place spec.Place
 	files []string
-	by    workcopy.Person
+	by    place.Person
 }
 
 // A Round is a message of the user and the reply to it.
@@ -150,38 +148,24 @@ func (w WrittenSpecs) Commit(ctx context.Context, round Round, generate CommitMe
 // generateMessage has the agent write the message of the commit. It is empty
 // when the agent fails.
 func (w WrittenSpecs) generateMessage(ctx context.Context, round Round, files []string, generate CommitMessageGenerator) string {
-	recentLog, err := cmdexec.Git(w.Place.Versioned(), "log", "-n", "10", "--format=%s").WithContext(ctx).Output()
+	recent, err := w.Place.Log(ctx, place.Which{Most: 10})
 	if err != nil {
-		recentLog = "" // a repository without commits
+		slog.Warn("the message of a commit is written without the latest ones", "workspace", w.Place.Folder, "err", err)
+	}
+	subjects := make([]string, len(recent))
+	for i, commit := range recent {
+		subjects[i] = commit.Subject
 	}
 	message, err := generate(ctx, prompts.CommitData{
 		Prompt:    planCommitScopeInstruction + strings.TrimSpace(round.Message),
-		DiffStat:  planDiffStat(ctx, w.Place, files),
-		RecentLog: recentLog,
+		DiffStat:  w.Place.Outline(ctx, files),
+		RecentLog: strings.Join(subjects, "\n"),
 	})
 	if err != nil {
 		slog.Warn("planning commit agent failed; using deterministic fallback", "workspace", w.Place.Folder, "err", err)
 		return ""
 	}
 	return strings.TrimSpace(message)
-}
-
-// planDiffStat summarizes the changes to files for the commit-message agent.
-// It is empty in a repository without commits.
-func planDiffStat(ctx context.Context, place spec.Place, files []string) string {
-	const readable = "core.quotePath=false" // git writes other letters than those of ASCII as numbers
-	ws, inGit := place.Versioned(), make([]string, len(files))
-	for i, file := range files {
-		inGit[i] = place.InGit(file)
-	}
-	stat, _ := cmdexec.Git(ws, append([]string{"-c", readable, "--literal-pathspecs", "diff", "--stat", "HEAD", "--"}, inGit...)...).
-		WithContext(ctx).Output()
-	created, _ := cmdexec.Git(ws, append([]string{"-c", readable, "--literal-pathspecs", "ls-files", "--others", "--"}, inGit...)...).
-		WithContext(ctx).Output()
-	if created == "" {
-		return stat
-	}
-	return strings.TrimSpace(stat + "\nNew files:\n" + created)
 }
 
 // spreadStale marks the dependents of the specs in files as stale. A spec that asks for the
@@ -234,11 +218,11 @@ func planModifiedSpecs(files []string) []string {
 // date is new, or it is complete now, which is what its dependents wait for. A new file
 // (absent at HEAD) and one that cannot be read are changes.
 func staysTheSame(ctx context.Context, place spec.Place, relPath string) bool {
-	pre, err := cmdexec.Git(place.Versioned(), "show", "HEAD:./"+place.InGit(relPath)).WithContext(ctx).Output()
+	pre, err := place.TextIn(ctx, "HEAD", relPath)
 	if err != nil {
 		return false
 	}
-	preSpec, err := spec.ParseBytes([]byte(pre), relPath)
+	preSpec, err := spec.ParseBytes(pre, relPath)
 	if err != nil {
 		return false
 	}
@@ -271,8 +255,6 @@ func specSemanticEqual(a, b *spec.Spec) bool {
 	if a.DispatchedTaskID != nil && *a.DispatchedTaskID != *b.DispatchedTaskID {
 		return false
 	}
-	// Compare bodies trimmed: the pre-image comes from `git show`, whose output
-	// is trailing-newline-trimmed, while the post-image is read from disk.
-	// Trailing whitespace is not a semantic change.
+	// Whitespace around the body is not a semantic change.
 	return strings.TrimSpace(a.Body) == strings.TrimSpace(b.Body)
 }

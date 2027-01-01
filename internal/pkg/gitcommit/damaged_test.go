@@ -14,7 +14,7 @@ import (
 // failsWithoutATrace calls everything that reads or changes a repository, and holds that it returns an
 // error and leaves the files and the last commit alone. A caller that got none would tell the person
 // that nothing had changed, or that a commit was made.
-func failsWithoutATrace(t *testing.T, dir string, before Snapshot, calls ...string) {
+func failsWithoutATrace(t *testing.T, dir string, calls ...string) {
 	t.Helper()
 	head := read(t, dir, ".git/refs/heads/main")
 	edit := Edit{Paths: []string{"specs/a.md"}, Texts: func(map[string]string) map[string]string {
@@ -22,8 +22,7 @@ func failsWithoutATrace(t *testing.T, dir string, before Snapshot, calls ...stri
 	}}
 	all := map[string]func() error{
 		"changed": func() error { _, err := Changed(t.Context(), dir); return err },
-		"take":    func() error { _, err := Take(t.Context(), dir, "specs"); return err },
-		"written": func() error { _, err := before.Written(t.Context(), dir); return err },
+		"some":    func() error { _, err := Uncommitted(t.Context(), dir, []string{"specs"}); return err },
 		"files":   func() error { _, err := Files(t.Context(), dir, "no", []string{"edited.txt"}); return err },
 		"edit": func() error {
 			_, err := FilesAndEdit(t.Context(), dir, workcopy.PersonOf(t.Context(), dir), "no", nil, edit)
@@ -46,36 +45,26 @@ func failsWithoutATrace(t *testing.T, dir string, before Snapshot, calls ...stri
 
 func TestARepositoryThatCannotBeRead(t *testing.T) {
 	t.Parallel()
-	taken := func(t *testing.T, dir string) Snapshot {
-		s, err := Take(t.Context(), dir, "specs")
-		if err != nil {
-			t.Fatal(err)
-		}
-		return s
-	}
 	t.Run("the index is damaged", func(t *testing.T) {
 		t.Parallel()
 		dir := newRepo(t)
-		before := taken(t, dir)
 		write(t, dir, ".git/index", "this is no index of git, and long enough to be read as one")
-		failsWithoutATrace(t, dir, before, "changed", "take", "written", "files", "edit", "revert")
+		failsWithoutATrace(t, dir, "changed", "some", "files", "edit", "revert")
 	})
 	t.Run("another git holds the index", func(t *testing.T) {
 		t.Parallel()
 		dir := newRepo(t)
-		before := taken(t, dir)
 		write(t, dir, ".git/index.lock", "")
-		failsWithoutATrace(t, dir, before, "files", "edit", "revert")
+		failsWithoutATrace(t, dir, "files", "edit", "revert")
 	})
 	t.Run("the text of a file is lost", func(t *testing.T) {
 		t.Parallel()
 		dir := newRepo(t)
-		before := taken(t, dir)
 		hash := git(t, dir, "rev-parse", "HEAD:specs/a.md")
 		if err := os.Remove(filepath.Join(dir, ".git", "objects", hash[:2], hash[2:])); err != nil {
 			t.Fatal(err)
 		}
-		failsWithoutATrace(t, dir, before, "edit")
+		failsWithoutATrace(t, dir, "edit")
 	})
 }
 

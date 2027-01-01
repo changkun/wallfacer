@@ -101,7 +101,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 			temporary.Remove()
 		}
 	}()
-	wsMgr := workspace.NewManager(workspace.Config{ConfigDir: configDir, DataDir: cfg.DataDir, OpenStore: store.NewFileStore})
+	wsMgr := workspace.NewManager(workspace.Config{Code: computer.New(), ConfigDir: configDir, DataDir: cfg.DataDir, OpenStore: store.NewFileStore})
 	settings, err := readSettings(configDir, cfg.EnvFile)
 	if err != nil {
 		return nil, err
@@ -142,7 +142,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	loop(r.StartWorktreeHealthWatcher)
 	loop(r.DescribeTasks)
 
-	app := core.New(wsMgr, computer.New(), r, configDir, reg)
+	app := core.New(wsMgr, r, configDir, reg)
 	defer func() {
 		if err != nil {
 			app.Close()

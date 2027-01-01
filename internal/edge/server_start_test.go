@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/edge/edgetest"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
@@ -101,7 +102,7 @@ func TestStart_WithoutItsSettings(t *testing.T) {
 func TestInitServer_AutoPushBecomesAChoice(t *testing.T) {
 	dir := t.TempDir()
 	env, data := filepath.Join(dir, ".env"), filepath.Join(dir, "data")
-	m := workspace.NewManager(workspace.Config{ConfigDir: dir, DataDir: data, OpenStore: store.NewFileStore})
+	m := workspace.NewManager(workspace.Config{Code: computer.New(), ConfigDir: dir, DataDir: data, OpenStore: store.NewFileStore})
 	var folders []string
 	for _, name := range []string{"chosen", "open"} {
 		folder := filepath.Join(dir, name)
@@ -127,7 +128,7 @@ func TestInitServer_AutoPushBecomesAChoice(t *testing.T) {
 
 	sc := startServer(t, dir, ServerConfig{LogFormat: "text", Addr: "127.0.0.1:0", DataDir: data, EnvFile: env}, testFS(t), testFS(t))
 	t.Cleanup(sc.Shutdown)
-	groups, err := workspace.NewManager(workspace.Config{ConfigDir: dir, DataDir: data, OpenStore: store.NewFileStore}).ListWorkspaces()
+	groups, err := workspace.NewManager(workspace.Config{Code: computer.New(), ConfigDir: dir, DataDir: data, OpenStore: store.NewFileStore}).ListWorkspaces()
 	if err != nil {
 		t.Fatal(err)
 	}

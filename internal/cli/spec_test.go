@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/specplace"
@@ -100,7 +101,7 @@ func TestRunSpecNew_EndToEnd_CreatesFileAndValidates(t *testing.T) {
 	}
 
 	// Spec must validate cleanly — zero errors.
-	_, results, err := spec.In(".", spec.Usual).Check()
+	_, results, err := spectest.At(".", spec.Usual).Check()
 	if err != nil {
 		t.Fatalf("Check: %v", err)
 	}
@@ -117,7 +118,7 @@ func TestRunSpecNew_EndToEnd_CreatesFileAndValidates(t *testing.T) {
 // of it, and checks it there.
 func TestRunSpecNew_InTheApp(t *testing.T) {
 	repo, configDir := spectest.Repo(t), t.TempDir()
-	if _, err := workspace.NewManager(workspace.Config{ConfigDir: configDir}).Create("App", []string{repo}, ""); err != nil {
+	if _, err := workspace.NewManager(workspace.Config{Code: computer.New(), ConfigDir: configDir}).Create("App", []string{repo}, ""); err != nil {
 		t.Fatal(err)
 	}
 	below := filepath.Join(repo, "cmd")
@@ -128,7 +129,7 @@ func TestRunSpecNew_InTheApp(t *testing.T) {
 	runSpecNew(configDir, []string{"-title", "Login", "specs/default/login.md"})
 	runSpecValidate(configDir, []string{"specs/default/login.md"})
 
-	place := specplace.New(configDir).InApp(repo)
+	place := specplace.New(computer.New(), configDir).InApp(repo)
 	if made, err := spec.ParseFile(place.File("specs/default/login.md")); err != nil || made.Title != "Login" {
 		t.Errorf("the spec in the app is %+v, %v", made, err)
 	}

@@ -137,7 +137,9 @@ func TestRepository_Commits(t *testing.T) {
 	must(t, os.WriteFile(filepath.Join(folder, "other.txt"), []byte("b\n"), 0o600))
 	must(t, os.MkdirAll(filepath.Join(folder, ".git", "hooks"), 0o755))
 	must(t, os.WriteFile(filepath.Join(folder, ".git", "hooks", "pre-commit"), []byte("#!/bin/sh\nexit 1\n"), 0o755))
-	must(t, repo.Save(ctx, "save a", "a.txt"))
+	if files, err := repo.Save(ctx, place.Saving{Message: "save a", Files: []string{"a.txt"}, NoHooks: true}); err != nil || !slices.Equal(files, []string{"a.txt"}) {
+		t.Errorf("%q are committed (%v)", files, err)
+	}
 	if n, err := repo.Uncommitted(ctx); n != 1 || err != nil {
 		t.Errorf("%d files are not committed (%v), want the other one", n, err)
 	}

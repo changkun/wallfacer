@@ -56,7 +56,7 @@ func (m *Manager) SpecsSeenFrom(dir string) (spec.Place, error) {
 	if err != nil {
 		return spec.Place{}, fmt.Errorf("read the workspaces: %w", err)
 	}
-	here := spec.In(dir, spec.Usual)
+	here := spec.In(m.Code, dir, spec.Usual)
 	for at := dir; ; at = filepath.Dir(at) {
 		for _, ws := range groups { // the one opened last is the first
 			if i := slices.IndexFunc(ws.Folders, func(folder string) bool { return sameFolder(folder, at) }); i >= 0 {

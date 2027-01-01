@@ -11,7 +11,6 @@ package place
 
 import (
 	"context"
-	"time"
 
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
@@ -19,20 +18,27 @@ import (
 
 // A Place is where the code of a workspace is, and the work of its tasks.
 type Place interface {
-	// Repository returns a folder of a workspace as git knows it. The folder can be in no
-	// repository.
+	// Repository returns a folder as git knows it. It is one of a workspace, or one of Wallfacer
+	// itself with versions, and can be in no repository.
 	Repository(folder string) Repository
 	// Work returns what was done for a task, in all folders of its workspace.
 	Work(task *store.Task) Work
 }
 
-// A Repository is a folder of a person, with the branch that they have checked out in it.
+// A Repository is a folder as git knows it: what is in its commits, which branch of it is checked
+// out, and what its remote has.
 type Repository interface {
+	Versions
+
 	// Exists reports whether the folder is in a repository at all, which git works with.
 	Exists() bool
 	// State says as much as can be read at once, without asking the remote. It reports false
 	// for a folder that is in no repository.
 	State(ctx context.Context) (State, bool)
+	// Unfinished reports whether a rebase, a merge or the like stopped in the middle and waits for
+	// the person.
+	Unfinished(ctx context.Context) (bool, error)
+
 	// Branch is the one that is checked out, and empty when none is.
 	Branch(ctx context.Context) (string, error)
 	// Branches are those that are here, by their names.
@@ -42,20 +48,6 @@ type Repository interface {
 	// Switch checks out a branch, and makes it first when create is set. When git does not do it,
 	// the error is a [Refused].
 	Switch(ctx context.Context, branch string, create bool) error
-	// Unfinished reports whether a rebase, a merge or the like stopped in the middle and waits for
-	// the person.
-	Unfinished(ctx context.Context) (bool, error)
-	// HasCommit reports whether there is anything to work on.
-	HasCommit() bool
-	// Commit returns the commit that a name or a hash stands for, and nothing when it is not here.
-	Commit(ctx context.Context, name string) (string, error)
-	// Uncommitted counts the files with changes that are in no commit.
-	Uncommitted(ctx context.Context) (int, error)
-	// Save commits files as they are, and runs no hook of the repository.
-	Save(ctx context.Context, message string, files ...string) error
-	// History says who changed the lines of a file in this folder last. It has none for a file that
-	// git does not track.
-	History(ctx context.Context, file string) (History, error)
 
 	// HasRemote reports whether there is a remote. Without one, Refresh and Push do nothing.
 	HasRemote(ctx context.Context) bool
@@ -93,27 +85,6 @@ type Refused struct {
 func (r *Refused) Error() string { return r.Err.Error() }
 
 func (r *Refused) Unwrap() error { return r.Err }
-
-// A History says who changed the lines of a file last, from the first line to the last one.
-type History struct {
-	Commits []Commit
-	Lines   []Lines
-}
-
-// A Commit is one that changed a line.
-type Commit struct {
-	Hash    string
-	Author  string
-	IsYou   bool // the author is the person who works in the folder
-	At      time.Time
-	Subject string
-}
-
-// Lines follow each other and were changed by one commit. The first line of a file is 1.
-type Lines struct {
-	From, To int
-	Commit   int // the place in [History.Commits], or -1 for lines that are not committed
-}
 
 // Work is what was done for one task. Its files can be away: then they are in git, and are
 // written again when an agent needs them.

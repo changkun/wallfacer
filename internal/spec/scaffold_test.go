@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"latere.ai/x/wallfacer/internal/place/computer"
 )
 
 // fixedNow is a deterministic timestamp used across scaffold tests so
@@ -39,6 +41,7 @@ func TestScaffold_HappyPath(t *testing.T) {
 	path := "specs/local/foo.md"
 
 	got, err := Scaffold(ScaffoldOptions{
+		Place:  In(computer.New(), ".", Usual),
 		Path:   path,
 		Title:  "Foo",
 		Status: StatusDrafted,
@@ -82,7 +85,7 @@ func TestScaffold_Defaults(t *testing.T) {
 	scaffoldChdir(t)
 	path := "specs/local/foo-bar.md"
 
-	if _, err := Scaffold(ScaffoldOptions{Path: path, Now: fixedNow}); err != nil {
+	if _, err := Scaffold(ScaffoldOptions{Place: In(computer.New(), ".", Usual), Path: path, Now: fixedNow}); err != nil {
 		t.Fatalf("Scaffold: %v", err)
 	}
 	data, _ := os.ReadFile(path)
@@ -105,7 +108,7 @@ func TestScaffold_AuthorOfTheFolder(t *testing.T) {
 			t.Fatalf("git %v: %v\n%s", args, err, out)
 		}
 	}
-	path, err := Scaffold(ScaffoldOptions{Place: In(folder, Usual), Path: "specs/local/foo.md"})
+	path, err := Scaffold(ScaffoldOptions{Place: In(computer.New(), folder, Usual), Path: "specs/local/foo.md"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +119,7 @@ func TestScaffold_AuthorOfTheFolder(t *testing.T) {
 	if err := os.WriteFile(plain, []byte("# Plain\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := (File{Place: In(folder, Usual), Path: "specs/local/plain.md", Abs: plain}).Adopt(t.Context()); err != nil {
+	if err := (File{Place: In(computer.New(), folder, Usual), Path: "specs/local/plain.md", Abs: plain}).Adopt(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	if s, err := ParseFile(plain); err != nil || s.Author != "Ada" {
@@ -129,7 +132,7 @@ func TestScaffold_WithText(t *testing.T) {
 	t.Parallel()
 	folder := t.TempDir()
 	for path, text := range map[string]string{"specs/a/plain.md": "\n## Problem\n\nIt is slow.\n", "specs/a/headed.md": "# Speed\n\n## Problem\n\nIt is slow."} {
-		abs, err := Scaffold(ScaffoldOptions{Place: In(folder, Usual), Path: path, Title: "Speed", Body: text, Now: fixedNow})
+		abs, err := Scaffold(ScaffoldOptions{Place: In(computer.New(), folder, Usual), Path: path, Title: "Speed", Body: text, Now: fixedNow})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -143,6 +146,7 @@ func TestScaffold_RejectsInvalidStatus(t *testing.T) {
 	scaffoldChdir(t)
 	path := "specs/local/bad.md"
 	_, err := Scaffold(ScaffoldOptions{
+		Place:  In(computer.New(), ".", Usual),
 		Path:   path,
 		Status: Status("frobnicated"),
 		Now:    fixedNow,
@@ -158,6 +162,7 @@ func TestScaffold_RejectsInvalidStatus(t *testing.T) {
 func TestScaffold_RejectsInvalidEffort(t *testing.T) {
 	scaffoldChdir(t)
 	_, err := Scaffold(ScaffoldOptions{
+		Place:  In(computer.New(), ".", Usual),
 		Path:   "specs/local/bad.md",
 		Effort: Effort("huge"),
 		Now:    fixedNow,
@@ -175,7 +180,7 @@ func TestScaffold_RejectsPathOutsideSpecs(t *testing.T) {
 		"/tmp/abs/specs/local/x.md", // absolute path — validator expects repo-relative
 	}
 	for _, p := range cases {
-		_, err := Scaffold(ScaffoldOptions{Path: p, Now: fixedNow})
+		_, err := Scaffold(ScaffoldOptions{Place: In(computer.New(), ".", Usual), Path: p, Now: fixedNow})
 		if err == nil {
 			t.Errorf("Scaffold(%q) expected error, got nil", p)
 		}
@@ -186,10 +191,10 @@ func TestScaffold_RejectsExistingFileWithoutForce(t *testing.T) {
 	scaffoldChdir(t)
 	path := "specs/local/exists.md"
 
-	if _, err := Scaffold(ScaffoldOptions{Path: path, Now: fixedNow}); err != nil {
+	if _, err := Scaffold(ScaffoldOptions{Place: In(computer.New(), ".", Usual), Path: path, Now: fixedNow}); err != nil {
 		t.Fatalf("first Scaffold: %v", err)
 	}
-	_, err := Scaffold(ScaffoldOptions{Path: path, Now: fixedNow})
+	_, err := Scaffold(ScaffoldOptions{Place: In(computer.New(), ".", Usual), Path: path, Now: fixedNow})
 	if err == nil {
 		t.Error("second Scaffold should error without Force")
 	}
@@ -199,14 +204,14 @@ func TestScaffold_ForceOverwrites(t *testing.T) {
 	scaffoldChdir(t)
 	path := "specs/local/overwrite.md"
 
-	if _, err := Scaffold(ScaffoldOptions{Path: path, Title: "First", Now: fixedNow}); err != nil {
+	if _, err := Scaffold(ScaffoldOptions{Place: In(computer.New(), ".", Usual), Path: path, Title: "First", Now: fixedNow}); err != nil {
 		t.Fatalf("first Scaffold: %v", err)
 	}
 	writeReadme(t, ".", "# Specs\n")
-	if err := AddToRoadmap(In(".", Usual), Meta{Path: path, Status: StatusVague}); err != nil {
+	if err := AddToRoadmap(In(computer.New(), ".", Usual), Meta{Path: path, Status: StatusVague}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Scaffold(ScaffoldOptions{Path: path, Title: "Second", Status: StatusDrafted, Force: true, Now: fixedNow}); err != nil {
+	if _, err := Scaffold(ScaffoldOptions{Place: In(computer.New(), ".", Usual), Path: path, Title: "Second", Status: StatusDrafted, Force: true, Now: fixedNow}); err != nil {
 		t.Fatalf("force Scaffold: %v", err)
 	}
 	data, _ := os.ReadFile(path)
@@ -223,6 +228,7 @@ func TestScaffold_DependsOnList(t *testing.T) {
 	path := "specs/local/deps.md"
 
 	_, err := Scaffold(ScaffoldOptions{
+		Place:     In(computer.New(), ".", Usual),
 		Path:      path,
 		DependsOn: []string{"specs/foundations/a.md", "specs/foundations/b.md"},
 		Now:       fixedNow,
@@ -249,6 +255,7 @@ func TestScaffold_ValidatesViaSpecValidate(t *testing.T) {
 	path := "specs/local/roundtrip.md"
 
 	if _, err := Scaffold(ScaffoldOptions{
+		Place:  In(computer.New(), ".", Usual),
 		Path:   path,
 		Title:  "Round Trip",
 		Status: StatusDrafted,
@@ -263,7 +270,7 @@ func TestScaffold_ValidatesViaSpecValidate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ParseFile: %v", err)
 	}
-	results := validateSpec(s, In(dir, Usual), true, nil)
+	results := validateSpec(s, In(computer.New(), dir, Usual), true, nil)
 	for _, r := range results {
 		if r.Severity == SeverityError {
 			t.Errorf("validation error %q: %s", r.Rule, r.Message)

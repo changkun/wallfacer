@@ -65,7 +65,7 @@ func TestInstructions_AreToldOnce(t *testing.T) {
 func TestAboutSpecs_NamesTheIdeasThatAreThere(t *testing.T) {
 	ws, other := t.TempDir(), t.TempDir()
 	spectest.Write(t, ws, "specs/local/live.md", spectest.Validated)
-	places := []spec.Place{spec.In(ws, spec.Usual), spec.In(other, "design/plans")}
+	places := []spec.Place{spectest.At(ws, spec.Usual), spectest.At(other, "design/plans")}
 	before := AboutSpecs(prompts.Default, places)
 	if begins := before.Before("hello"); strings.Contains(begins, "ideas.md") {
 		t.Errorf("without any ideas an agent is told %q", begins)

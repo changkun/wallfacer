@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"latere.ai/x/wallfacer/internal/place/computer"
 )
 
 // headings returns the headings of the sections of a text.
@@ -50,7 +52,7 @@ func TestAddToRoadmap_FindsTheSectionByItsSpecs(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, track := range tracks {
-		if err := AddToRoadmap(In(ws, Usual), Meta{Path: "specs/" + track + "/new.md", Status: StatusVague, Summary: "New"}); err != nil {
+		if err := AddToRoadmap(In(computer.New(), ws, Usual), Meta{Path: "specs/" + track + "/new.md", Status: StatusVague, Summary: "New"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -77,7 +79,7 @@ func TestAddToRoadmap_LooksAtTheSpecsOfTheTableOnly(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(ws, "specs", "README.md"), []byte(before), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := AddToRoadmap(In(ws, Usual), Meta{Path: "specs/web/cart.md", Status: StatusVague, Summary: "The cart"}); err != nil {
+	if err := AddToRoadmap(In(computer.New(), ws, Usual), Meta{Path: "specs/web/cart.md", Status: StatusVague, Summary: "The cart"}); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := readReadme(t, ws), before+"| [cart.md](web/cart.md) | Vague | The cart |\n"; got != want {

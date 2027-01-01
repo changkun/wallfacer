@@ -5,6 +5,8 @@ package agentsession
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -59,7 +61,7 @@ func TestRoundCommit_Summary(t *testing.T) {
 		"specs(plan):":               "",
 		"internal/runner: unrelated": "",
 	} {
-		if got := (roundCommit{subject: subject}).summary(); got != want {
+		if got := (roundCommit{Subject: subject}).summary(); got != want {
 			t.Errorf("summary of %q = %q, want %q", subject, got, want)
 		}
 	}
@@ -110,5 +112,20 @@ func TestUndoRound_NewestOfTwoFolders(t *testing.T) {
 	}
 	if _, err := UndoRound(t.Context(), spectest.In(first, second), "chat"); !errors.Is(err, ErrNothingToUndo) {
 		t.Errorf("error = %v, want ErrNothingToUndo", err)
+	}
+}
+
+// A repository that cannot be read does not say that there is nothing to undo.
+func TestUndoRound_WhenGitCannotRead(t *testing.T) {
+	ws := spectest.Repo(t)
+	if _, err := UndoRound(t.Context(), spectest.In(ws), "thread"); !errors.Is(err, ErrNothingToUndo) {
+		t.Errorf("without a round: %v", err)
+	}
+	head := spectest.Git(t, ws, "rev-parse", "HEAD")
+	if err := os.Remove(filepath.Join(ws, ".git", "objects", head[:2], head[2:])); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := UndoRound(t.Context(), spectest.In(ws), "thread"); err == nil || errors.Is(err, ErrNothingToUndo) {
+		t.Errorf("with a commit that is lost: %v", err)
 	}
 }

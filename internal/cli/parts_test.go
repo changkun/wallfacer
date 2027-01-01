@@ -159,11 +159,11 @@ func theCoreSignsNobodyIn(t *testing.T, all map[string][]string) {
 // start an agent, without asking a place. Each says how. What moves behind internal/place leaves the
 // list, and nothing is added to it, see specs/shared/places.md.
 var besidePlaces = map[string][]string{
-	"agentsession": {"executor", "workcopy"},
+	"agentsession": {"executor"},
 	"boardkey":     {"pkg/gitremote"},
 	"codebase":     {"pkg/gitrun"},
 	"coordinator":  {"pkg/gitorigin"},
-	"handler":      {"executor", "pkg/gitbranch", "pkg/gitcommit", "pkg/gitremote"},
+	"handler":      {"executor", "pkg/gitbranch", "pkg/gitremote"},
 	"hookfile":     {"pkg/gitref"},
 	"look":         {"pkg/gitchanges", "pkg/gitrun"},
 	"release":      {"pkg/gitorigin", "pkg/gitpast", "pkg/gitref", "pkg/gitremote"},
@@ -171,9 +171,7 @@ var besidePlaces = map[string][]string{
 		"executor", "pkg/gitbranch", "pkg/gitchanges", "pkg/gitcommit", "pkg/gitfolder", "pkg/gitorigin", "pkg/gitpast",
 		"pkg/gitref", "pkg/gitremote", "pkg/gittree", "place/computer", "workcopy",
 	},
-	"shipping":  {"pkg/gitblame", "pkg/gitbranch", "pkg/gitorigin", "pkg/gitref", "pkg/gitremote"},
-	"spec":      {"pkg/gitcommit", "workcopy"},
-	"specplace": {"pkg/gitfolder", "pkg/gitref"},
+	"shipping": {"pkg/gitblame", "pkg/gitbranch", "pkg/gitorigin", "pkg/gitref", "pkg/gitremote"},
 }
 
 // The core decides, and a place has the code. So neither the core nor what answers a request runs
@@ -187,7 +185,7 @@ func theCodeIsReachedThroughAPlace(t *testing.T, all map[string][]string) {
 	}
 	// Below the border are this computer and what it is made of. The others put a computer
 	// together, or are there for tests.
-	below := []string{"place/computer", "pkg", "workcopy", "executor", "edge", "cli", "migrate", "testenv", "runner/runnertest"}
+	below := []string{"place/computer", "pkg", "workcopy", "executor", "edge", "cli", "migrate", "testenv", "runner/runnertest", "spec/spectest", "workspace/workspacetest"}
 	for pkg, imports := range all {
 		name, ours := strings.CutPrefix(pkg, inside)
 		if !ours || slices.ContainsFunc(below, func(part string) bool { return inPart(name, part) }) {
@@ -209,7 +207,7 @@ func theCodeIsReachedThroughAPlace(t *testing.T, all map[string][]string) {
 			t.Errorf("there is no package %s any more; take it out of the list", name)
 		}
 	}
-	for _, pkg := range []string{core, api} {
+	for _, pkg := range []string{core, api, inside + "agentsession", inside + "spec", inside + "specplace"} {
 		for _, runs := range []string{"os/exec", "latere.ai/x/pkg/cmdexec"} {
 			if slices.Contains(all[pkg], runs) {
 				t.Errorf("%s imports %s; what runs a program is behind internal/place", pkg, runs)

@@ -13,7 +13,7 @@ import (
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/failure"
-	"latere.ai/x/wallfacer/internal/pkg/gitcommit"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -65,7 +65,7 @@ func (b *Board) UndoPlanningRound(w http.ResponseWriter, r *http.Request) {
 	places := b.SpecPlaces()
 	defer b.SharesSpecs(r.Context(), places)()
 	undone, err := agentsession.UndoRound(r.Context(), places, threadID)
-	stashed := errors.Is(err, gitcommit.ErrEditsStashed)
+	stashed := errors.Is(err, place.ErrEditsStashed)
 	if err == nil || stashed {
 		b.CancelTasksOfRound(r.Context(), s, undone.Tasks)
 	}
@@ -75,7 +75,7 @@ func (b *Board) UndoPlanningRound(w http.ResponseWriter, r *http.Request) {
 		failWith(w, r, failChatUndoStashed, err, details)
 	case errors.Is(err, agentsession.ErrNothingToUndo):
 		fail(w, r, failChatNothingToUndo, nil)
-	case errors.Is(err, gitcommit.ErrConflict):
+	case errors.Is(err, place.ErrChangedSince):
 		failWith(w, r, failChatUndoConflict, err, details)
 	case err != nil:
 		failWith(w, r, failChatNotUndone, err, details)

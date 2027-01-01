@@ -7,13 +7,15 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"latere.ai/x/wallfacer/internal/place/computer"
 )
 
 // inFolders are the places of folders that have their specs where most do.
 func inFolders(folders ...string) []Place {
 	places := make([]Place, len(folders))
 	for i, folder := range folders {
-		places[i] = In(folder, Usual)
+		places[i] = In(computer.New(), folder, Usual)
 	}
 	return places
 }
@@ -39,9 +41,9 @@ func TestFind(t *testing.T) {
 		}
 	}
 	for path, want := range map[string]File{
-		"specs/local/both.md":   {Place: In(first, Usual), Path: "specs/local/both.md", Abs: filepath.Join(first, "specs/local/both.md")},
-		"specs/local/other.md":  {Place: In(second, Usual), Path: "specs/local/other.md", Abs: filepath.Join(second, "specs/local/other.md")},
-		"specs/local/old.md":    {Place: In(first, Usual), Path: "specs/local/old.md", Abs: filepath.Join(first, "specs/.archive/local/old.md")},
+		"specs/local/both.md":   {Place: In(computer.New(), first, Usual), Path: "specs/local/both.md", Abs: filepath.Join(first, "specs/local/both.md")},
+		"specs/local/other.md":  {Place: In(computer.New(), second, Usual), Path: "specs/local/other.md", Abs: filepath.Join(second, "specs/local/other.md")},
+		"specs/local/old.md":    {Place: In(computer.New(), first, Usual), Path: "specs/local/old.md", Abs: filepath.Join(first, "specs/.archive/local/old.md")},
 		"specs/local/folder.md": {},
 		"specs/local/none.md":   {},
 		"../secret.md":          {},

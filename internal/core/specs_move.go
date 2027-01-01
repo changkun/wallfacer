@@ -38,7 +38,7 @@ func (a *App) specsOf(ws workspace.Workspace) map[string]SpecsPlace {
 		}
 		all[folder] = SpecsPlace{
 			Folder: within, Dir: place.Dir, Kept: kept,
-			Found: place.Outside() && choices.Own == nil && spec.In(folder, spec.Usual).HasFiles(),
+			Found: place.Outside() && choices.Own == nil && spec.In(a.place, folder, spec.Usual).HasFiles(),
 		}
 	}
 	return all
@@ -74,7 +74,7 @@ func (a *App) RelocateSpecs(ctx context.Context, id, repository string, to specp
 		return err
 	}
 	defer resume()
-	place := spec.In(repository, to.Folder)
+	place := spec.In(a.place, repository, to.Folder)
 	defer b.SharesSpecs(ctx, []spec.Place{place})()
 	_, err = spec.Move(context.WithoutCancel(ctx), a.Workspaces.Specs().InApp(repository), place, func() error {
 		return a.Workspaces.KeepSpecsIn(repository, to)

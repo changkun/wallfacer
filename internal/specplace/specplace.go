@@ -27,12 +27,9 @@ import (
 	"strings"
 	"sync"
 
-	"latere.ai/x/pkg/cmdexec"
-
-	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
-	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/spec"
 )
 
@@ -46,16 +43,18 @@ const (
 // A Keeper knows where the specs of every folder are, and has those that are in the app. All
 // methods can be called at the same time.
 type Keeper struct {
-	dir string
+	code place.Place
+	dir  string
 
 	mu sync.Mutex // held while the records are read, because reading can correct one
 	// first has the first commit of folders, for which git reads the whole history.
 	first map[string]string
 }
 
-// New returns the keeper of the specs in the folder of the app.
-func New(configDir string) *Keeper {
-	return &Keeper{dir: filepath.Join(configDir, dirName), first: map[string]string{}}
+// New returns the keeper of the specs in the folder of the app. code is where the folders are that
+// the specs are about.
+func New(code place.Place, configDir string) *Keeper {
+	return &Keeper{code: code, dir: filepath.Join(configDir, dirName), first: map[string]string{}}
 }
 
 // Of returns where the specs of a folder are. It makes nothing.
@@ -64,16 +63,16 @@ func New(configDir string) *Keeper {
 // choice for all repositories: those come after the specs in the app.
 func (k *Keeper) Of(folder string, c Choices) spec.Place {
 	if c.Own != nil && c.Own.Folder != "" {
-		return spec.In(folder, c.Own.Folder)
+		return spec.In(k.code, folder, c.Own.Folder)
 	}
 	app := k.InApp(folder)
-	switch usual := spec.In(folder, spec.Usual); {
+	switch usual := spec.In(k.code, folder, spec.Usual); {
 	case c.Own != nil, app.HasFiles():
 		return app
 	case isFolder(usual.Dir):
 		return usual
 	case c.Workspace.Folder != "":
-		return spec.In(folder, c.Workspace.Folder)
+		return spec.In(k.code, folder, c.Workspace.Folder)
 	default:
 		return app
 	}
@@ -83,11 +82,7 @@ func (k *Keeper) Of(folder string, c Choices) spec.Place {
 func (k *Keeper) InApp(folder string) spec.Place {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	return placeIn(folder, k.rootOf(folder))
-}
-
-func placeIn(folder, root string) spec.Place {
-	return spec.Place{Folder: folder, Dir: filepath.Join(root, spec.Usual)}
+	return spec.Place{Code: k.code, Folder: folder, Dir: filepath.Join(k.rootOf(folder), spec.Usual)}
 }
 
 func isFolder(path string) bool {
@@ -119,7 +114,7 @@ func (k *Keeper) Ready(ctx context.Context, p spec.Place) error {
 			return fmt.Errorf("write down whose specs are in %s: %w", root, err)
 		}
 	}
-	return keepVersions(ctx, root)
+	return k.keepVersions(ctx, root)
 }
 
 // Forget deletes what the app has of a folder, with all versions.
@@ -212,68 +207,30 @@ func (k *Keeper) hasMoved(r repository, folder string) bool {
 }
 
 // firstCommit returns the commit with which the history of a folder begins, or "" when it has
-// none. The caller holds mu.
+// none. The caller holds mu. It takes no context: git is asked once for each folder, and who
+// asks where specs are has none.
+//
+//nolint:contextcheck // see above
 func (k *Keeper) firstCommit(folder string) string {
 	if first := k.first[folder]; first != "" {
 		return first
 	}
-	if gitfolder.InNone(folder) {
-		return ""
-	}
-	out, err := cmdexec.Git(folder, "rev-list", "--max-parents=0", "HEAD").Output()
+	first, err := k.code.Repository(folder).First(context.Background())
 	if err != nil {
-		return "" // there is no commit yet
+		slog.Warn("specs: the first commit of a repository is not known", "folder", folder, "error", err)
 	}
-	roots := strings.Fields(out) // several when histories were joined, the oldest last
-	if len(roots) == 0 {
-		return ""
+	if first != "" {
+		k.first[folder] = first
 	}
-	k.first[folder] = roots[len(roots)-1]
-	return k.first[folder]
+	return first
 }
 
 // --- Versions ---
 
-// settings keep what a person has set for their own repositories away from this one: a hook or a
-// key that asks for a password would end every change of a spec. The name is for a person who has
-// none. A backup has no empty directories, and git needs those that packing leaves empty.
-const settings = `[user]
-	name = Specs
-	email = specs@localhost
-[core]
-	hooksPath = none
-	autocrlf = false
-	excludesFile =
-[commit]
-	gpgSign = false
-[gc]
-	auto = 0
-[maintenance]
-	auto = false
-`
-
 // keepVersions makes a directory a repository, unless it is one.
-func keepVersions(ctx context.Context, root string) error {
-	if gitref.HasCommit(root) && gitfolder.IsTop(ctx, root) {
-		return nil
-	}
-	if out, err := cmdexec.Git(root, "init", "--quiet", "--template=").WithContext(ctx).Combined(); err != nil {
-		return fmt.Errorf("keep versions of the specs in %s: git init: %w: %s", root, err, out)
-	}
-	if err := set(filepath.Join(root, ".git", "config")); err != nil {
+func (k *Keeper) keepVersions(ctx context.Context, root string) error {
+	if err := k.code.Repository(root).Keep(ctx, "specs: none yet"); err != nil {
 		return fmt.Errorf("keep versions of the specs in %s: %w", root, err)
 	}
-	if out, err := cmdexec.Git(root, "commit", "--quiet", "--allow-empty", "--message", "specs: none yet").WithContext(ctx).Combined(); err != nil {
-		return fmt.Errorf("keep versions of the specs in %s: git commit: %w: %s", root, err, out)
-	}
 	return nil
-}
-
-// set writes all settings at once, because a start of git for each takes longer than the rest.
-func set(config string) error {
-	made, err := os.ReadFile(config)
-	if err != nil {
-		return err
-	}
-	return wholefile.Write(config, append(made, settings...), 0o644)
 }

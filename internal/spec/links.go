@@ -12,9 +12,8 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
-
-	"latere.ai/x/pkg/cmdexec"
 
 	"latere.ai/x/wallfacer/internal/pkg/mdlink"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
@@ -32,7 +31,7 @@ type links struct {
 func (p Place) moving(ctx context.Context, turns []turn, moved map[string]string) Change {
 	c := Change{place: p, turns: turns, moved: moved}
 	if len(moved) > 0 && !p.Outside() {
-		c.beside = links{dir: p.Folder, moved: c.movedInGit()}.beside(ctx, p.InGit(Usual))
+		c.beside = p.beside(ctx, links{dir: p.Folder, moved: c.movedInGit()})
 	}
 	return c
 }
@@ -40,20 +39,14 @@ func (p Place) moving(ctx context.Context, turns []turn, moved map[string]string
 // beside lists the Markdown files that are not among the specs and have a link to a moved file. What
 // git ignores is left out: a folder of packages can have thousands of texts, and none is the
 // person's. Without git nothing says what is, and only the specs follow.
-func (l links) beside(ctx context.Context, specs string) []string {
-	out, err := cmdexec.Git(l.dir, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ":(icase)*.md").
-		WithContext(ctx).OutputBytes()
+func (p Place) beside(ctx context.Context, l links) []string {
+	files, err := p.Code.Repository(p.Folder).Files(ctx, ".md")
 	if err != nil {
-		slog.DebugContext(ctx, "spec: the texts beside the specs are not known", "folder", l.dir, "err", err)
+		slog.DebugContext(ctx, "spec: the texts beside the specs are not known", "folder", p.Folder, "err", err)
 		return nil
 	}
-	var files []string
-	for file := range strings.SplitSeq(string(out), "\x00") {
-		if file != "" && !strings.HasPrefix(file, specs+"/") && l.isIn(ctx, file) {
-			files = append(files, file)
-		}
-	}
-	return files
+	specs := p.InGit(Usual) + "/"
+	return slices.DeleteFunc(files, func(file string) bool { return strings.HasPrefix(file, specs) || !l.isIn(ctx, file) })
 }
 
 // isIn reports whether a file has a link to a moved one. A symbolic link has none: written, it would

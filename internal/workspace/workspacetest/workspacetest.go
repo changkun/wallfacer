@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/workspace"
@@ -29,6 +30,7 @@ const Address = "/api/o/local/w/" + ID
 func Manager(t testing.TB, configDir string) *workspace.Manager {
 	t.Helper()
 	return workspace.NewManager(workspace.Config{
+		Code:      computer.New(),
 		ConfigDir: configDir,
 		DataDir:   filepath.Join(configDir, "data"),
 		OpenStore: func(dir string) (*store.Store, error) { return storetest.NewFileStore(t, dir) },
@@ -40,6 +42,7 @@ func Manager(t testing.TB, configDir string) *workspace.Manager {
 func One(t testing.TB, configDir string, s *store.Store, folders ...string) *workspace.Manager {
 	t.Helper()
 	m := workspace.NewManager(workspace.Config{
+		Code:      computer.New(),
 		ConfigDir: configDir,
 		DataDir:   filepath.Join(configDir, "data"),
 		OpenStore: func(string) (*store.Store, error) { return s, nil },

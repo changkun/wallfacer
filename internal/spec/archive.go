@@ -10,10 +10,9 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 
-	"latere.ai/x/pkg/cmdexec"
+	"latere.ai/x/wallfacer/internal/place"
 )
 
 // Archived specs live under a parallel specs/.archive/ tree that mirrors the
@@ -154,18 +153,13 @@ func (f File) archivedTogether(ctx context.Context) (turns []turn, files []File)
 	if sha == "" {
 		return nil, nil
 	}
-	out, err := cmdexec.Git(f.Versioned(), "diff-tree", "-r", "-z", "--no-commit-id", "--name-only", "--no-renames",
-		"--relative", "--diff-filter=A", sha, "--", f.InGit(archivePrefix)).WithContext(ctx).OutputBytes()
+	added, err := f.commits().Added(ctx, sha, f.InGit(archivePrefix))
 	if err != nil {
 		slog.Warn("spec: list what was archived; restoring this spec alone", "path", f.Path, "sha", sha, "err", err)
 		return nil, nil
 	}
 	known := false
-	for file := range strings.SplitSeq(string(out), "\x00") {
-		if file == "" {
-			continue // each name ends in a zero
-		}
-		file = f.addressInGit(file)
+	for _, file := range f.addressesInGit(added) {
 		archived := File{Place: f.Place, Path: LogicalPath(file), Abs: f.File(file)}
 		if _, err := os.Lstat(archived.Abs); err != nil {
 			continue // condensed, or brought back alone
@@ -188,7 +182,7 @@ func (f File) before(ctx context.Context, sha string) (turn, bool) {
 	if now, err := f.Read(); err != nil || now.Status != StatusArchived {
 		return turn{}, false
 	}
-	text, err := cmdexec.Git(f.Versioned(), "show", sha+"^:./"+f.InGit(f.Path)).WithContext(ctx).OutputBytes()
+	text, err := f.TextIn(ctx, sha+"^", f.Path)
 	if err != nil {
 		return turn{}, false
 	}
@@ -205,10 +199,12 @@ func (f File) before(ctx context.Context, sha string) (turn, bool) {
 
 // archiveCommit returns the last commit that archived the spec, or "".
 func (f File) archiveCommit(ctx context.Context) string {
-	out, err := cmdexec.Git(f.Versioned(), "log", "--format=%H", "-1",
-		"--grep", "^"+regexp.QuoteMeta(archiveSubject(f.Path)), "--", f.InGit(f.Path)).WithContext(ctx).Output()
+	commits, err := f.Log(ctx, place.Which{Line: archiveSubject(f.Path), Path: f.InGit(f.Path), Most: 1})
 	if err != nil {
-		return "" // the folder is not in a repository
+		slog.Warn("spec: look for when it was archived", "path", f.Path, "err", err)
 	}
-	return strings.TrimSpace(out)
+	if len(commits) == 0 {
+		return ""
+	}
+	return commits[0].Hash
 }

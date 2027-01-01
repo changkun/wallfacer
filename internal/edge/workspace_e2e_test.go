@@ -16,6 +16,7 @@ import (
 	"latere.ai/x/pkg/metrics"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
@@ -32,7 +33,7 @@ func newWorkspaceTestServer(t *testing.T, configDir string) *httptest.Server {
 	if err := os.WriteFile(envPath, []byte("ANTHROPIC_API_KEY=test\n"), 0o600); err != nil {
 		t.Fatalf("write env file: %v", err)
 	}
-	mgr := workspace.NewManager(workspace.Config{ConfigDir: configDir, DataDir: filepath.Join(configDir, "data"), OpenStore: store.NewFileStore})
+	mgr := workspace.NewManager(workspace.Config{Code: computer.New(), ConfigDir: configDir, DataDir: filepath.Join(configDir, "data"), OpenStore: store.NewFileStore})
 	mock := &runnertest.MockRunner{EnvFilePath: envPath}
 	h := newApp(t, mgr, mock, configDir)
 	mux := New(h, emptyBook(t)).Routes(metrics.NewRegistry(), IndexViewData{}, testFS(t), nil)

@@ -67,7 +67,8 @@ func (a *App) HistoryOf(ctx context.Context, file string) place.History {
 // save's critical path.
 func commitExplorerEdit(ctx context.Context, repo place.Repository, relPath string) error {
 	relPath = filepath.ToSlash(relPath)
-	return repo.Save(ctx, buildExplorerCommitMessage(relPath), relPath)
+	_, err := repo.Save(ctx, place.Saving{Message: buildExplorerCommitMessage(relPath), Files: []string{relPath}, NoHooks: true})
+	return err
 }
 
 // buildExplorerCommitMessage assembles the deterministic commit message for an

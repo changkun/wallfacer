@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
@@ -35,11 +36,14 @@ dispatched_task_id: null
 Implement something useful.
 `
 
+// At returns the place of specs that are in a folder of a workspace folder on this computer.
+func At(folder, dir string) spec.Place { return spec.In(computer.New(), folder, dir) }
+
 // In returns the places of folders that have their specs where most do.
 func In(folders ...string) []spec.Place {
 	places := make([]spec.Place, len(folders))
 	for i, folder := range folders {
-		places[i] = spec.In(folder, spec.Usual)
+		places[i] = At(folder, spec.Usual)
 	}
 	return places
 }

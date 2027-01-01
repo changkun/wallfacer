@@ -7,14 +7,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"regexp"
 	"strconv"
 	"strings"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/cmdexec"
 
-	"latere.ai/x/wallfacer/internal/pkg/gitpatch"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/spec"
 )
 
@@ -59,89 +59,85 @@ type UndoneRound struct {
 // the trailers of the thread, so rounds of other threads stay in place and
 // numbers keep rising.
 //
-// The error is ErrNothingToUndo, or wraps gitcommit.ErrConflict, after which
-// nothing has changed, or gitcommit.ErrEditsStashed, after which the round is
+// The error is ErrNothingToUndo, or wraps place.ErrChangedSince, after which
+// nothing has changed, or place.ErrEditsStashed, after which the round is
 // undone and the user's own edits are in the git stash. The workspace is set
 // with either.
 func UndoRound(ctx context.Context, places []spec.Place, thread string) (UndoneRound, error) {
 	var newest roundCommit
-	var place spec.Place
+	var in spec.Place
 	for _, p := range places {
 		// Each place counts its rounds from 1, so only the time tells which of
 		// two is newer.
-		if commit, found := findRound(ctx, p, thread); found && commit.time > newest.time {
-			newest, place = commit, p
+		commit, err := findRound(ctx, p, thread)
+		if err != nil {
+			return UndoneRound{}, fmt.Errorf("read the rounds in %s: %w", p.Folder, err) // the newest may be there
+		}
+		if commit.At.After(newest.At) {
+			newest, in = commit, p
 		}
 	}
-	if newest.hash == "" {
+	if newest.Hash == "" {
 		return UndoneRound{}, ErrNothingToUndo
 	}
-	undone := UndoneRound{Round: newest.round, Summary: newest.summary(), Workspace: place.Folder}
-	diff, err := cmdexec.Git(place.Versioned(), gitpatch.Args("show", newest.hash, "--", place.InGit(spec.Usual)+"/")...).WithContext(ctx).Output()
+	undone := UndoneRound{Round: newest.round, Summary: newest.summary(), Workspace: in.Folder}
+	diff, cut, err := in.PatchOf(ctx, newest.Logged)
 	if err != nil {
 		return undone, fmt.Errorf("read round %d: %w", newest.round, err)
 	}
+	if cut {
+		slog.Warn("undo a round: its tasks are looked for in the first part of its changes", "workspace", in.Folder, "round", newest.round)
+	}
 	undone.Tasks = extractDispatchedTaskIDs(diff)
 	message := buildRevertSubject(undone.Summary, undone.Round) +
-		"\n\n" + planRoundTrailerPrefix + strconv.Itoa(nextPlanRound(ctx, place)) +
+		"\n\n" + planRoundTrailerPrefix + strconv.Itoa(nextPlanRound(ctx, in)) +
 		"\n" + planThreadTrailerPrefix + thread
-	undone.Files, err = place.Revert(ctx, newest.hash, message)
+	undone.Files, err = in.Revert(ctx, newest.Hash, message)
 	return undone, err
 }
 
 // roundCommit is a commit with the trailer of a round.
 type roundCommit struct {
-	hash, subject string
-	round         int
-	time          int64 // of the commit, in seconds
+	place.Logged
+	round int
 }
 
 // summary returns the subject without its path, or the empty string when the
 // subject has another form.
 func (c roundCommit) summary() string {
-	if m := planCommitSubject.FindStringSubmatch(strings.TrimSpace(c.subject)); m != nil {
+	if m := planCommitSubject.FindStringSubmatch(strings.TrimSpace(c.Subject)); m != nil {
 		return strings.TrimSpace(m[2])
 	}
 	return ""
 }
 
 // findRound returns the newest round of the thread in the place that no later commit
-// reverted. A revert has the number of a round of its own, so the subject tells
-// the two apart.
-func findRound(ctx context.Context, place spec.Place, thread string) (roundCommit, bool) {
+// reverted, if there is one. A revert has the number of a round of its own, so the
+// subject tells the two apart.
+func findRound(ctx context.Context, in spec.Place, thread string) (roundCommit, error) {
+	commits, err := roundCommits(ctx, in, thread)
 	var newest roundCommit
 	reverted := map[int]bool{}
-	for _, c := range roundCommits(ctx, place, thread) { // newest first
-		if round, isRevert := revertedRoundFromSubject(c.subject); isRevert {
+	for _, c := range commits { // newest first
+		if round, isRevert := revertedRoundFromSubject(c.Subject); isRevert {
 			reverted[round] = true
 		} else if !reverted[c.round] && c.round > newest.round {
 			newest = c
 		}
 	}
-	return newest, newest.hash != ""
+	return newest, err
 }
 
 // roundCommits returns the rounds and reverts of the thread in the place, newest first.
 // An empty thread stands for all of them.
-func roundCommits(ctx context.Context, place spec.Place, thread string) []roundCommit {
-	// %x00 separates fields; %x1E terminates records.
-	out, err := cmdexec.Git(place.Versioned(), "log",
-		"--grep=^"+planRoundTrailerPrefix,
-		"--format=%H%x00%ct%x00%s%x00%B%x1E").WithContext(ctx).Output()
-	if err != nil {
-		return nil // no repository, or one without commits
-	}
+func roundCommits(ctx context.Context, in spec.Place, thread string) ([]roundCommit, error) {
+	logged, err := in.Log(ctx, place.Which{Line: planRoundTrailerPrefix})
 	var commits []roundCommit
-	for record := range strings.SplitSeq(out, "\x1E") {
-		fields := strings.SplitN(strings.TrimLeft(record, "\n"), "\x00", 4)
-		if len(fields) < 4 {
+	for _, c := range logged {
+		if by := planThreadTrailer.FindStringSubmatch(c.Message); thread != "" && (by == nil || by[1] != thread) {
 			continue
 		}
-		subject, body := fields[2], fields[3]
-		if by := planThreadTrailer.FindStringSubmatch(body); thread != "" && (by == nil || by[1] != thread) {
-			continue
-		}
-		number := planRoundTrailer.FindStringSubmatch(body)
+		number := planRoundTrailer.FindStringSubmatch(c.Message)
 		if number == nil {
 			continue
 		}
@@ -149,25 +145,19 @@ func roundCommits(ctx context.Context, place spec.Place, thread string) []roundC
 		if err != nil {
 			continue // more digits than a round can have
 		}
-		when, err := strconv.ParseInt(fields[1], 10, 64)
-		if err != nil {
-			continue // git always writes a number
-		}
-		commits = append(commits, roundCommit{hash: fields[0], subject: subject, round: round, time: when})
+		commits = append(commits, roundCommit{Logged: c, round: round})
 	}
-	return commits
+	return commits, err
 }
 
-// nextPlanRound returns the next round number to use for a planning
-// commit in the place. Counts the number of `Plan-Round:` trailers reachable
-// from HEAD and adds one.
-func nextPlanRound(ctx context.Context, place spec.Place) int {
-	out, err := cmdexec.Git(place.Versioned(), "log", "--format=%H",
-		"--grep=^"+planRoundTrailerPrefix).WithContext(ctx).Output()
-	if err != nil || out == "" {
-		return 1
+// nextPlanRound returns the next round number to use for a planning commit in the place: one more
+// than there are commits with such a number.
+func nextPlanRound(ctx context.Context, in spec.Place) int {
+	commits, err := in.Log(ctx, place.Which{Line: planRoundTrailerPrefix})
+	if err != nil {
+		slog.Warn("the rounds of a chat are not known, and are counted from the first again", "workspace", in.Folder, "err", err)
 	}
-	return len(strings.Split(strings.TrimSpace(out), "\n")) + 1
+	return len(commits) + 1
 }
 
 // revertSubjectPrefix prefixes the subject line of a revert commit so

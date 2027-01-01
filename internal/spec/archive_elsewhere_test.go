@@ -28,7 +28,7 @@ func TestArchive_WhereTheSpecsAreElsewhere(t *testing.T) {
 	spectest.Git(t, repo, "add", "-A")
 	spectest.Git(t, repo, "commit", "-qm", "seed")
 
-	f, found := spec.Find([]spec.Place{spec.In(repo, "docs/plans")}, "specs/local/a.md")
+	f, found := spec.Find([]spec.Place{spectest.At(repo, "docs/plans")}, "specs/local/a.md")
 	if !found {
 		t.Fatal("the spec is not found")
 	}
@@ -49,7 +49,7 @@ func TestArchive_WhereTheSpecsAreElsewhere(t *testing.T) {
 		t.Errorf("not committed: %s", got)
 	}
 
-	f, _ = spec.Find([]spec.Place{spec.In(repo, "docs/plans")}, "specs/local/a.md")
+	f, _ = spec.Find([]spec.Place{spectest.At(repo, "docs/plans")}, "specs/local/a.md")
 	if err := f.Unarchive(t.Context()); err != nil {
 		t.Fatal(err)
 	}

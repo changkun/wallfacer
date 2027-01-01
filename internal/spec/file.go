@@ -177,7 +177,7 @@ func (f File) Finish() (Change, error) {
 // Adopt gives a plain document the header of a drafted spec.
 func (f File) Adopt(ctx context.Context) error {
 	defer changing.Lock(f.Folder)()
-	header := ScaffoldOptions{Place: f.Place, Now: time.Now()} //nolint:contextcheck // see authorIn
+	header := ScaffoldOptions{Place: f.Place, Now: time.Now()} //nolint:contextcheck // see author
 	return f.change(ctx, "adopt spec frontmatter", turn{f, func(text string) (string, error) {
 		return withHeader(text, f.Path, header)
 	}})

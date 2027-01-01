@@ -122,7 +122,7 @@ Two steps are outside this table and move a spec from `validated` to `complete` 
 
 What a method does is a `Change` (`change.go`): functions of the text of specs, and new paths for files that move. No other code writes the status of a spec that is there. The change compares the status before and after, and puts the new one into the row of the spec in `specs/README.md` (`restateRows`), which the check of the specs compares. A cell that says more than the name of a status stays, and a roadmap without a table with a column Status is not written.
 
-A change is made three times: to the files in the folder, to the last commit and to what is staged. The commit is the second of these. So it holds what the action did, and what the user has edited in the same files stays edited or staged (`gitcommit.Edit`). A spec that is in no commit yet, or has no header there, is changed in the folder alone. During a merge or a cherry-pick there is no commit.
+A change is made three times: to the files in the folder, to the last commit and to what is staged. The commit is the second of these. So it holds what the action did, and what the user has edited in the same files stays edited or staged (`place.Edit`). A spec that is in no commit yet, or has no header there, is changed in the folder alone. During a merge or a cherry-pick there is no commit.
 
 ## Dispatch
 

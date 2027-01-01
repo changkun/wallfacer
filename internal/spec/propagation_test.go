@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+
+	"latere.ai/x/wallfacer/internal/place/computer"
 )
 
 func TestNormalizeAffect(t *testing.T) {
@@ -147,7 +149,7 @@ func TestSpreadStale(t *testing.T) {
 		writeStatusSpec(t, dir, name, before)
 		impacted = append(impacted, "specs/local/"+name)
 	}
-	written := SpreadStale(In(folder, Usual), func(*Tree) []string { return impacted }).Specs()
+	written := SpreadStale(In(computer.New(), folder, Usual), func(*Tree) []string { return impacted }).Specs()
 	if !slices.Equal(written, []string{"specs/local/complete.md", "specs/local/validated.md"}) {
 		t.Errorf("wrote %v, want the complete and the validated spec", written)
 	}
@@ -160,7 +162,7 @@ func TestSpreadStale(t *testing.T) {
 			t.Errorf("%s is %q, want %q", name, s.Status, status)
 		}
 	}
-	if got := SpreadStale(In(t.TempDir(), Usual), func(*Tree) []string { return impacted }).Specs(); len(got) != 0 {
+	if got := SpreadStale(In(computer.New(), t.TempDir(), Usual), func(*Tree) []string { return impacted }).Specs(); len(got) != 0 {
 		t.Errorf("wrote %v in a folder without specs", got)
 	}
 }

@@ -86,7 +86,7 @@ An arrow means that one part uses another. Six directions are worth knowing:
 - `work` changes tasks for whoever wants it: it makes them, starts them, tells their agents something, and has the work reviewed, brought up to date, accepted or given up. It knows no HTTP and no sentence for a person, and never asks git.
 - `runner` works on tasks that `work` has started, and changes them when an agent ends. When a task is started is decided in `core`, for a person or by a watcher of the [automation](automation.md).
 - `core` has everything that works without a request. An `App` is what all workspaces share, a `Board` is one open workspace. It imports neither `handler` nor a program, and no server side of HTTP. `handler` reads a request, asks the core and writes the answer, which can also be the [refusal](api-and-transport.md#refusals) of the core. `TestParts` in `internal/cli` checks both.
-- Neither `core` nor `handler` runs git or a program. `core` asks a [place](#the-border-to-the-code).
+- Neither `core` nor `handler` runs git or a program, and neither do chats (`agentsession`) and specs (`spec`, `specplace`) for what they commit and read. They ask a [place](#the-border-to-the-code).
 - `edge` puts the parts together. `Start` in `internal/edge/startup.go` shows how they are connected, in the order of the start.
 
 Every package says at its top what it is for: `go doc ./internal/runner` prints it. What other projects of latere.ai use as well, such as git commands, sign-in and the hub that passes changes on, is in the module `latere.ai/x/pkg`. Small helpers of this project alone are in `internal/pkg`.
@@ -95,14 +95,15 @@ Beside this server, the same program contains one for several people, who sign i
 
 ### The Border to the Code
 
-`internal/place` is the border between what Wallfacer decides and where the code is. A `place.Place` answers for a folder (`Repository`) and for the work of a task (`Work`). `internal/place/computer` is this computer, and the only place so far. `edge` hands it to `core.New`. Later [the same core works on a server](../../specs/shared/places.md), where the code is on another machine.
+`internal/place` is the border between what Wallfacer decides and where the code is. A `place.Place` answers for a folder (`Repository`) and for the work of a task (`Work`). `internal/place/computer` is this computer, and the only place so far. `edge` gives it to the list of workspaces (`workspace.Config`), where `core` and the specs find it. Later [the same core works on a server](../../specs/shared/places.md), where the code is on another machine.
 
 | Asked through the border | Still beside it |
 |---|---|
-| The branches, the commits and the remote of a folder, and who changed a line last | Bringing a branch and that of the remote together, in `runner` |
+| The branches and the remote of a folder, and who changed a line last | Bringing a branch and that of the remote together, in `runner` |
 | What a task has changed, whether its files are there, are put away or have landed | Starting an agent and following its output, in `runner` and `agentsession` |
 | Which working copies are lost or in conflict, and how far they are behind | Making, repairing, landing and removing working copies, in `runner` |
-| Switching a branch, committing a file that was saved in the explorer, and pushing a branch | What commits and reads specs, makes releases and runs hooks |
+| Switching a branch, committing a file that was saved in the explorer, and pushing a branch | What makes releases and runs hooks |
+| The versions of specs: what a chat has written, its commit and its undo, the archive, and the log of a folder (`Versions`) | |
 | | Reading the files of a folder, for the explorer, comments and specs, in `core` and `handler` |
 
 Where the work of a task begins is answered in one file, `internal/place/computer/begins.go`, which `runner` uses as well. `TestParts` has the list of what is beside the border, by package. Take out of it what has moved, and add nothing.

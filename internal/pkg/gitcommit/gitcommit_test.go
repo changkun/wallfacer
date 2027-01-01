@@ -290,40 +290,6 @@ func TestFilesBesideAConflict(t *testing.T) {
 	}
 }
 
-func TestSnapshotTellsWhatWasWrittenAfterIt(t *testing.T) {
-	t.Parallel()
-	dir := newRepo(t)
-	write(t, dir, "specs/a.md", "edited before\n")
-	write(t, dir, "specs/b.md", "created before\n")
-	write(t, dir, "specs/c.md", "created before\n")
-	snap, err := Take(t.Context(), dir, "specs")
-	if err != nil {
-		t.Fatal(err)
-	}
-	write(t, dir, "specs/c.md", "and written again\n")
-	write(t, dir, "specs/d.md", "created after\n")
-	write(t, dir, "other.md", "outside\n")
-	written, err := snap.Written(t.Context(), dir)
-	if err != nil || !slices.Equal(written, []string{"specs/c.md", "specs/d.md"}) {
-		t.Errorf("written = %q, err = %v", written, err)
-	}
-	if err := os.Remove(filepath.Join(dir, "specs/a.md")); err != nil {
-		t.Fatal(err)
-	}
-	if written, _ := snap.Written(t.Context(), dir); !slices.Contains(written, "specs/a.md") {
-		t.Errorf("written = %q, want the deleted file in it", written)
-	}
-
-	outside := t.TempDir()
-	none, err := Take(t.Context(), outside, "specs")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if written, err := none.Written(t.Context(), outside); err != nil || written != nil {
-		t.Errorf("outside a repository: written = %q, err = %v", written, err)
-	}
-}
-
 // long makes a file that git recognizes when it is moved and edited.
 var long = strings.Repeat("a line that stays\n", 40)
 

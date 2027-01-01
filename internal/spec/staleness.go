@@ -7,14 +7,10 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	"path/filepath"
 	"slices"
-	"strings"
 	"time"
 
-	"latere.ai/x/pkg/cmdexec"
-
-	"latere.ai/x/wallfacer/internal/pkg/gitpatch"
+	"latere.ai/x/wallfacer/internal/place"
 )
 
 // StaleCandidate flags a complete spec whose affects files changed since the
@@ -59,18 +55,12 @@ func ScanStaleCandidates(tree *Tree, changedSince ChangedSinceFunc) []StaleCandi
 
 // changedInGit answers from the history of the workspace. A path that git cannot
 // answer for counts as unchanged.
-func changedInGit(ctx context.Context, ws string) ChangedSinceFunc {
+func changedInGit(ctx context.Context, folder place.Repository) ChangedSinceFunc {
 	return func(updated time.Time, paths []string) ([]string, error) {
 		threshold := dayAfter(updated, time.Local)
 		var changed []string
 		for _, p := range paths {
-			out, err := cmdexec.Git(ws, "log",
-				"--since="+threshold.Format(time.RFC3339), "-n", "1", "--format=%H",
-				"--", filepath.FromSlash(p)).WithContext(ctx).Output()
-			if err != nil {
-				continue
-			}
-			if strings.TrimSpace(out) != "" {
+			if commits, err := folder.Log(ctx, place.Which{After: threshold, Path: p, Most: 1}); err == nil && len(commits) > 0 {
 				changed = append(changed, p)
 			}
 		}
@@ -97,48 +87,43 @@ func (f File) ChangesSince(ctx context.Context) (patch string, cut bool, err err
 	if len(s.Affects) == 0 {
 		return "", false, nil // without a path, git compares all files
 	}
-	threshold := dayAfter(s.Updated.Time, time.Local).Format(time.RFC3339)
-	before, err := cmdexec.Git(f.Folder, "log", "--before="+threshold, "-n", "1", "--format=%H").WithContext(ctx).Output()
+	folder, threshold := f.Code.Repository(f.Folder), dayAfter(s.Updated.Time, time.Local)
+	last, err := folder.Log(ctx, place.Which{Before: threshold, Most: 1})
 	if err != nil {
 		return "", false, fmt.Errorf("find the last commit before %s: %w", threshold, err)
 	}
-	from := strings.TrimSpace(before)
-	if from == "" {
-		if from, err = gitpatch.EmptyTree(ctx, f.Folder); err != nil {
-			return "", false, err
-		}
+	from := ""
+	if len(last) > 0 {
+		from = last[0].Hash
 	}
-	args := []string{from, "HEAD", "--"}
-	for _, p := range s.Affects {
-		args = append(args, filepath.FromSlash(p))
-	}
-	if patch, cut, err = gitpatch.Read(ctx, f.Folder, "diff", args...); err != nil {
+	changed, err := folder.Compare(ctx, from, "HEAD", s.Affects...)
+	if err != nil {
 		return "", false, fmt.Errorf("read what has changed since %s: %w", threshold, err)
 	}
-	return patch, cut, nil
+	return changed.Patch, changed.Cut, nil
 }
 
 // StaleCandidates returns the candidates of a place, by the history of the workspace folder
 // that the specs are about.
-func StaleCandidates(ctx context.Context, place Place) []StaleCandidate {
-	tree, err := place.Tree()
+func StaleCandidates(ctx context.Context, in Place) []StaleCandidate {
+	tree, err := in.Tree()
 	if err != nil {
 		return nil // there are no specs
 	}
-	return ScanStaleCandidates(tree, changedInGit(ctx, place.Folder))
+	return ScanStaleCandidates(tree, changedInGit(ctx, in.Code.Repository(in.Folder)))
 }
 
 // DismissStaleCandidates records for every candidate of the place that it still
 // holds, in one commit. It returns how many there were.
-func DismissStaleCandidates(ctx context.Context, place Place) int {
-	candidates := StaleCandidates(ctx, place)
+func DismissStaleCandidates(ctx context.Context, in Place) int {
+	candidates := StaleCandidates(ctx, in)
 	turns := make([]turn, 0, len(candidates))
 	for _, c := range candidates {
-		f := File{Place: place, Path: c.Path, Abs: place.File(c.Path)}
+		f := File{Place: in, Path: c.Path, Abs: in.File(c.Path)}
 		turns = append(turns, f.with(nil))
 	}
-	defer changing.Lock(place.Folder)()
-	dismissed := each(place, turns)
+	defer changing.Lock(in.Folder)()
+	dismissed := each(in, turns)
 	dismissed.commit(ctx, fmt.Sprintf("specs: dismiss %d stale candidate(s)", len(dismissed.turns)))
 	return len(dismissed.turns)
 }

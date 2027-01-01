@@ -23,11 +23,11 @@ import (
 // a snapshot of a clean workspace.
 func commitRound(ctx context.Context, t *testing.T, ws, message, reply string, generate CommitMessageGenerator) (int, error) {
 	t.Helper()
-	clean, err := spec.In(t.TempDir(), spec.Usual).Snapshot(ctx)
+	clean, err := spectest.At(t.TempDir(), spec.Usual).Snapshot(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	clean.Place = spec.In(ws, spec.Usual)
+	clean.Place = spectest.At(ws, spec.Usual)
 	return commitSince(ctx, clean, Round{Message: message, Reply: reply}, generate)
 }
 

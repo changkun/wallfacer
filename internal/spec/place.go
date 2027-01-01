@@ -10,12 +10,12 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"latere.ai/x/pkg/relpath"
 
-	"latere.ai/x/wallfacer/internal/pkg/gitcommit"
-	"latere.ai/x/wallfacer/internal/workcopy"
+	"latere.ai/x/wallfacer/internal/place"
 )
 
 // Usual is the folder of a repository that has its specs, unless a person chose another one.
@@ -29,13 +29,14 @@ const Usual = "specs"
 // comments on it and for the specs that depend on it. Every path of a spec in this package, and
 // every one that it returns, is of this kind.
 type Place struct {
-	Folder string // the workspace folder that the specs are about
-	Dir    string // the directory with the files, which need not exist
+	Code   place.Place // where the folder is, and the versions of the specs
+	Folder string      // the workspace folder that the specs are about
+	Dir    string      // the directory with the files, which need not exist
 }
 
 // In returns the place of specs that are in a folder of the workspace folder, such as [Usual].
-func In(folder, dir string) Place {
-	return Place{Folder: folder, Dir: filepath.Join(folder, filepath.FromSlash(dir))}
+func In(code place.Place, folder, dir string) Place {
+	return Place{Code: code, Folder: folder, Dir: filepath.Join(folder, filepath.FromSlash(dir))}
 }
 
 // Within returns the path of the directory in the workspace folder, with slashes. It is false
@@ -220,39 +221,73 @@ func (p Place) addressesInGit(files []string) []string {
 	return addresses
 }
 
+// commits returns the repository that has the versions.
+func (p Place) commits() place.Repository { return p.Code.Repository(p.Versioned()) }
+
 // A Snapshot is the state of the specs of a place that are not committed, at one moment.
 type Snapshot struct {
 	Place
-	By    workcopy.Person // whose work it was, before an agent could set another person
-	files gitcommit.Snapshot
+	By     place.Person // whose work it was, before an agent could set another person
+	edited []place.Edited
 }
 
 // Snapshot records which specs of the place are not committed.
 func (p Place) Snapshot(ctx context.Context) (Snapshot, error) {
-	dir, specs := p.versioned()
-	files, err := gitcommit.Take(ctx, dir, specs)
-	return Snapshot{Place: p, By: p.Person(ctx), files: files}, err
+	_, specs := p.versioned()
+	edited, err := p.commits().Edited(ctx, specs)
+	return Snapshot{Place: p, By: p.Person(ctx), edited: edited}, err
 }
 
 // Written returns the files that were written since, and are not committed.
 func (s Snapshot) Written(ctx context.Context) ([]string, error) {
-	files, err := s.files.Written(ctx, s.Versioned())
-	return s.addressesInGit(files), err
+	_, specs := s.versioned()
+	edited, err := s.commits().Edited(ctx, specs)
+	var written []string
+	for _, file := range edited {
+		if !slices.Contains(s.edited, file) {
+			written = append(written, s.addressInGit(file.File))
+		}
+	}
+	return written, err
 }
 
 // Person returns who works on the specs: the person of the workspace folder, also for those that
 // are kept outside of it.
-func (p Place) Person(ctx context.Context) workcopy.Person { return workcopy.PersonOf(ctx, p.Folder) }
+func (p Place) Person(ctx context.Context) place.Person {
+	return p.Code.Repository(p.Folder).Person(ctx)
+}
 
 // Commit commits files as they are, and a change to the specs without what the person has
 // edited beside it. It returns the files that had changed, and none without a repository.
-func (p Place) Commit(ctx context.Context, by workcopy.Person, message string, files []string, c Change, flags ...string) ([]string, error) {
-	committed, err := gitcommit.FilesAndEdit(ctx, p.Versioned(), by, message, p.inGit(files), c.edit(), flags...)
+func (p Place) Commit(ctx context.Context, by place.Person, message string, files []string, c Change) ([]string, error) {
+	committed, err := p.commits().Save(ctx, place.Saving{By: by, Message: message, Files: p.inGit(files), Edit: c.edit()})
 	return p.addressesInGit(committed), err
 }
 
-// Revert undoes a commit in a new one, as [gitcommit.Revert] does.
-func (p Place) Revert(ctx context.Context, sha, message string) ([]string, error) {
-	files, err := gitcommit.Revert(ctx, p.Versioned(), sha, message)
+// Revert undoes a commit in a new one, as [place.Versions] does.
+func (p Place) Revert(ctx context.Context, commit, message string) ([]string, error) {
+	files, err := p.commits().Revert(ctx, commit, message)
 	return p.addressesInGit(files), err
+}
+
+// Log returns commits of the repository that has the versions, as [place.Versions] does.
+func (p Place) Log(ctx context.Context, which place.Which) ([]place.Logged, error) {
+	return p.commits().Log(ctx, which)
+}
+
+// TextIn returns the text that a commit has at an address.
+func (p Place) TextIn(ctx context.Context, commit, address string) ([]byte, error) {
+	return p.commits().Text(ctx, commit, p.InGit(address))
+}
+
+// PatchOf returns what a commit has changed in the specs. cut is true when that is longer than
+// anybody reads.
+func (p Place) PatchOf(ctx context.Context, commit place.Logged) (patch string, cut bool, err error) {
+	changed, err := p.commits().Compare(ctx, commit.Before, commit.Hash, p.InGit(Usual))
+	return changed.Patch, changed.Cut, err
+}
+
+// Outline says in a few lines what is not committed in files, by address.
+func (p Place) Outline(ctx context.Context, files []string) string {
+	return p.commits().Outline(ctx, p.inGit(files)...)
 }

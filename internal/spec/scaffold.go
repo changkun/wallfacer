@@ -17,16 +17,13 @@ import (
 	"unicode"
 
 	"gopkg.in/yaml.v3"
-
-	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 // ScaffoldOptions controls the frontmatter fields of a new spec. Zero
-// values are replaced with sensible defaults (see Scaffold). Path is the
-// only required field.
+// values are replaced with sensible defaults (see Scaffold). Place and Path are
+// required.
 type ScaffoldOptions struct {
-	// Place is where the specs are that the new one belongs to. Empty means the current
-	// directory.
+	// Place is where the specs are that the new one belongs to.
 	Place Place
 
 	// Path is the address of the new spec, e.g. "specs/local/auth-refactor.md".
@@ -107,7 +104,6 @@ func Scaffold(opts ScaffoldOptions) (string, error) {
 
 // complete checks the options and fills in the defaults.
 func (o *ScaffoldOptions) complete() error {
-	o.Place = cmp.Or(o.Place, In(".", Usual))
 	if err := ValidateSpecPath(o.Path); err != nil {
 		return err
 	}
@@ -121,7 +117,7 @@ func (o *ScaffoldOptions) complete() error {
 	}
 	o.Title = cmp.Or(o.Title, TitleFromFilename(o.Path))
 	if o.Author == "" {
-		o.Author = authorIn(o.Place.Folder)
+		o.Author = o.Place.author()
 	}
 	if o.Now.IsZero() {
 		o.Now = time.Now()
@@ -186,20 +182,19 @@ func TitleFromFilename(path string) string {
 	return strings.Join(parts, " ")
 }
 
-// authorTimeout bounds the git call in authorIn. Reading a configuration takes
-// milliseconds; the bound is for a git that does not return, such as one waiting on a
-// stalled home directory.
+// authorTimeout bounds the question for the author. To read a configuration takes milliseconds; the
+// bound is for a git that does not return, such as one waiting on a stalled home directory.
 const authorTimeout = 5 * time.Second
 
-// authorIn returns the name that git has for the person in a folder, or "unknown" when it
-// has none or does not answer. It takes no context: the callers build the header of a spec
-// and carry none, and the call bounds itself.
+// author returns the name that git has for the person in the folder, or "unknown" when it has none
+// or does not answer. It takes no context: the callers build the header of a spec and carry none,
+// and the question bounds itself.
 //
 //nolint:contextcheck // a local configuration read that bounds itself
-func authorIn(folder string) string {
+func (p Place) author() string {
 	ctx, cancel := context.WithTimeout(context.Background(), authorTimeout)
 	defer cancel()
-	return cmp.Or(workcopy.PersonOf(ctx, cmp.Or(folder, ".")).Name, "unknown")
+	return cmp.Or(p.Person(ctx).Name, "unknown")
 }
 
 // RenderSkeleton produces the full file content — frontmatter plus a

@@ -15,7 +15,6 @@ import (
 	"slices"
 	"strings"
 
-	"latere.ai/x/pkg/cmdexec"
 	"latere.ai/x/pkg/relpath"
 
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
@@ -84,8 +83,7 @@ func (p Place) takesFiles(ctx context.Context) error {
 	if inside, err := relpath.Contains(p.Folder, p.Dir); err != nil || !inside {
 		return errors.Join(ErrLeadsOut, err)
 	}
-	// It fails when the folder is in no repository, and when git takes the file.
-	if cmdexec.Git(p.Folder, "check-ignore", "--quiet", "--", p.InGit(roadmap)).WithContext(ctx).Run() == nil {
+	if p.Code.Repository(p.Folder).Ignores(ctx, p.InGit(roadmap)) {
 		return ErrIgnored
 	}
 	return nil

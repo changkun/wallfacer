@@ -18,6 +18,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/pkg/ansi"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/specplace"
 	"latere.ai/x/wallfacer/internal/workspace"
@@ -117,13 +118,13 @@ func specsOfFolder(configDir, specsDir string) (spec.Place, error) {
 		if err != nil {
 			return spec.Place{}, fmt.Errorf("resolve %s: %w", specsDir, err)
 		}
-		return spec.Place{Folder: filepath.Dir(root), Dir: root}, nil
+		return spec.Place{Code: computer.New(), Folder: filepath.Dir(root), Dir: root}, nil
 	}
 	here, err := os.Getwd()
 	if err != nil {
 		return spec.Place{}, fmt.Errorf("find the current folder: %w", err)
 	}
-	return workspace.NewManager(workspace.Config{ConfigDir: configDir}).SpecsSeenFrom(here)
+	return workspace.NewManager(workspace.Config{Code: computer.New(), ConfigDir: configDir}).SpecsSeenFrom(here)
 }
 
 // validateSpecs checks the specs of a place and returns the findings, narrowed
@@ -327,7 +328,7 @@ func newSpec(configDir string, o spec.ScaffoldOptions) (string, error) {
 	}
 	ctx := context.Background()
 	if place.Outside() {
-		if err := specplace.New(configDir).Ready(ctx, place); err != nil {
+		if err := specplace.New(place.Code, configDir).Ready(ctx, place); err != nil {
 			return "", err
 		}
 	}

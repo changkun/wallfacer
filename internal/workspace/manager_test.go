@@ -14,6 +14,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 )
@@ -23,7 +24,7 @@ import (
 func newCountingManager(t *testing.T) (m *Manager, configDir string, opens *atomic.Int32) {
 	t.Helper()
 	configDir, opens = t.TempDir(), &atomic.Int32{}
-	return NewManager(Config{ConfigDir: configDir, DataDir: t.TempDir(), OpenStore: func(dir string) (*store.Store, error) {
+	return NewManager(Config{Code: computer.New(), ConfigDir: configDir, DataDir: t.TempDir(), OpenStore: func(dir string) (*store.Store, error) {
 		opens.Add(1)
 		return storetest.NewFileStore(t, dir)
 	}}), configDir, opens

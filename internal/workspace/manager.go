@@ -13,6 +13,7 @@ import (
 	"sync"
 
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/specplace"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -44,8 +45,9 @@ type openWorkspace struct {
 
 // Config says where a Manager keeps what it has.
 type Config struct {
-	ConfigDir string // the list of workspaces and the chats
-	DataDir   string // one folder of tasks for each workspace, named by its DataKey
+	Code      place.Place // where the folders of the workspaces are
+	ConfigDir string      // the list of workspaces and the chats
+	DataDir   string      // one folder of tasks for each workspace, named by its DataKey
 	// OpenStore opens the tasks of a workspace, which are in the folder dir.
 	OpenStore func(dir string) (*store.Store, error)
 }
@@ -76,7 +78,7 @@ type Manager struct {
 
 // NewManager returns a manager with no workspace open.
 func NewManager(cfg Config) *Manager {
-	return &Manager{Config: cfg, specs: specplace.New(cfg.ConfigDir), open: map[string]*openWorkspace{}, subs: map[int]chan struct{}{}}
+	return &Manager{Config: cfg, specs: specplace.New(cfg.Code, cfg.ConfigDir), open: map[string]*openWorkspace{}, subs: map[int]chan struct{}{}}
 }
 
 // Open opens the tasks of a workspace, or joins those who have it open already,

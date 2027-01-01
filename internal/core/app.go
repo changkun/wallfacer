@@ -109,13 +109,13 @@ func (a *App) SignIns() *programlogin.Desk { return a.signIns }
 
 // New returns the app with the workspaces that the manager has, whose code is in this place. It
 // opens none of them.
-func New(workspaces *workspace.Manager, in place.Place, r runner.Interface, configDir string, reg *metrics.Registry) *App {
+func New(workspaces *workspace.Manager, r runner.Interface, configDir string, reg *metrics.Registry) *App {
 	a := &App{
 		commandRegistry: agentsession.NewCommandRegistry(),
 		Workspaces:      workspaces,
 		boards:          newBoards(),
 		Runner:          r,
-		place:           in,
+		place:           workspaces.Code,
 		teams:           noTeams{},
 		teamSaid:        new(bell.Bell),
 		host:            noHost{},
@@ -124,7 +124,7 @@ func New(workspaces *workspace.Manager, in place.Place, r runner.Interface, conf
 		envFile:         r.EnvFile(),
 		diffCache:       newDiffCache(),
 		sizeCache:       &sizeCache{},
-		upstreams:       newUpstreams(in),
+		upstreams:       newUpstreams(workspaces.Code),
 		shipped:         shipping.NewStates(nil),
 		hearing:         make(chan struct{}, 1),
 		signIns:         programlogin.NewDesk(),

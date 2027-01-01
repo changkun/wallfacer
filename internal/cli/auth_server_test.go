@@ -70,9 +70,9 @@ func contains(t *testing.T, what, text string, wanted ...string) {
 	}
 }
 
-type computer struct{ ID, Name, Organization string }
+type signedIn struct{ ID, Name, Organization string }
 
-func (v *visitor) computers(t *testing.T) (list []computer) {
+func (v *visitor) computers(t *testing.T) (list []signedIn) {
 	t.Helper()
 	v.ask(t, http.MethodGet, "/api/me/computers", "", &list)
 	return list

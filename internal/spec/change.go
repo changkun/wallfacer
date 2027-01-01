@@ -16,9 +16,9 @@ import (
 	"slices"
 	"time"
 
-	"latere.ai/x/wallfacer/internal/pkg/gitcommit"
 	"latere.ai/x/wallfacer/internal/pkg/keylock"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
+	"latere.ai/x/wallfacer/internal/place"
 )
 
 // changing keeps two changes to the specs of one workspace folder apart. All of them write the roadmap,
@@ -29,8 +29,9 @@ var changing keylock.Locks[string]
 // the status of a spec is one, because the rest follows from it: a row of the roadmap says the
 // status of its spec, and a link between specs leads to where the file is.
 //
-// It works on the texts of any version of the specs. First it is made to the files, and then its commit makes it to the last commit. What the user has edited and not committed is
-// in the first and not in the second.
+// It works on the texts of any version of the specs. First it is made to the files, and then its
+// commit makes it to the last commit. What the user has edited and not committed is in the first
+// and not in the second.
 type Change struct {
 	place  Place
 	turns  []turn
@@ -125,15 +126,15 @@ func (c Change) commit(ctx context.Context, subject string) {
 
 // edit returns the change for a commit. A spec that is not in the last commit, or has no header
 // there, is not changed in the next one.
-func (c Change) edit() gitcommit.Edit {
+func (c Change) edit() place.Edit {
 	if len(c.turns) == 0 {
-		return gitcommit.Edit{}
+		return place.Edit{}
 	}
 	paths := append(c.place.inGit([]string{Usual}), c.beside...) // for the links in all of them
 	if len(c.moved) == 0 {
 		paths = c.place.inGit(append(c.Specs(), roadmap))
 	}
-	return gitcommit.Edit{Paths: paths, Moved: c.movedInGit(), Texts: func(texts map[string]string) map[string]string {
+	return place.Edit{Paths: paths, Moved: c.movedInGit(), Texts: func(texts map[string]string) map[string]string {
 		after, err := c.in(texts)
 		if err != nil {
 			slog.Debug("spec: not every spec of the change is committed", "workspace", c.place.Folder, "err", err)

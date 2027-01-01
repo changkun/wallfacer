@@ -19,6 +19,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/executor"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
@@ -410,7 +411,7 @@ func TestSpecsPlaces_OlderData(t *testing.T) {
 	write(t, filepath.Join(config, "workspaces.json"), `[{"id":"one","name":"Old","folders":["`+filepath.ToSlash(repo)+`"],"data_key":"tasks","shipping":{}}]`)
 	list, err := workspace.LoadGroups(config)
 	must(t, err)
-	m := workspace.NewManager(workspace.Config{ConfigDir: config})
+	m := workspace.NewManager(workspace.Config{Code: computer.New(), ConfigDir: config})
 	if places := m.SpecPlaces(list[0].DataKey); len(places) != 1 || places[0].Dir != filepath.Join(repo, "specs") {
 		t.Errorf("the specs are at %+v", places)
 	}

@@ -144,7 +144,7 @@ func TestScaffoldDirective_CreatesFileWithFrontmatter(t *testing.T) {
 		Body:  "## Problem\n\nHand-written body content.",
 	}
 	now := time.Date(2026, 4, 13, 0, 0, 0, 0, time.UTC)
-	err := scaffoldDirective(spec.In(ws, spec.Usual), d, now)
+	err := scaffoldDirective(spectest.At(ws, spec.Usual), d, now)
 	if err != nil {
 		t.Fatalf("scaffoldDirective: %v", err)
 	}

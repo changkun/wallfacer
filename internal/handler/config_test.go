@@ -14,7 +14,6 @@ import (
 
 	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
-	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store/storetest"
@@ -327,7 +326,7 @@ func newTestHandlerWithRealWorkspaceManager(t *testing.T) (*Board, *workspace.Ma
 		WorktreesDir:     t.TempDir(),
 		WorkspaceManager: wsMgr,
 	})
-	return openTestBoard(t, NewHandler(core.New(wsMgr, computer.New(), r, configDir, nil)), ws.ID), wsMgr, folder
+	return openTestBoard(t, NewHandler(core.New(wsMgr, r, configDir, nil)), ws.ID), wsMgr, folder
 }
 
 func TestGetConfig_IncludesTerminalEnabled(t *testing.T) {

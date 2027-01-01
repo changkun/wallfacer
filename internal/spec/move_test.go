@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/specplace"
@@ -20,7 +21,7 @@ import (
 func kept(t *testing.T) (repo string, app spec.Place) {
 	t.Helper()
 	repo = spectest.Repo(t)
-	keeper := specplace.New(t.TempDir())
+	keeper := specplace.New(computer.New(), t.TempDir())
 	app = keeper.Of(repo, specplace.Choices{})
 	if err := keeper.Ready(t.Context(), app); err != nil {
 		t.Fatal(err)
@@ -63,7 +64,7 @@ func filesBelow(t *testing.T, dir string) []string {
 func TestMove(t *testing.T) {
 	repo, app := kept(t)
 	spectest.Write(t, repo, "draft.txt", "of the person")
-	to := spec.In(repo, "docs/specs")
+	to := spectest.At(repo, "docs/specs")
 	settle := func() error {
 		if !app.HasFiles() || !to.HasFiles() {
 			t.Error("the choice is stored while the files are not in both places")
@@ -158,7 +159,7 @@ func TestMove_NothingOrAll(t *testing.T) {
 				tc.settle = settled
 			}
 			inRepo, inApp := filesBelow(t, repo), filesBelow(t, app.Dir)
-			if _, err := spec.Move(t.Context(), app, spec.In(repo, tc.dir), tc.settle); !tc.refused(err) {
+			if _, err := spec.Move(t.Context(), app, spectest.At(repo, tc.dir), tc.settle); !tc.refused(err) {
 				t.Errorf("the move ends with %v", err)
 			}
 			if got := filesBelow(t, repo); !slices.Equal(got, inRepo) {
@@ -178,7 +179,7 @@ func TestMove_NothingOrAll(t *testing.T) {
 // next one, and that the roadmap of the repository gets that of the app once.
 func TestMove_GoesOn(t *testing.T) {
 	repo, app := kept(t)
-	to := spec.In(repo, spec.Usual)
+	to := spectest.At(repo, spec.Usual)
 	spectest.Write(t, repo, "specs/README.md", "# Ours\n\n- two\n")
 	spectest.Write(t, repo, "specs/local/a.md", "# specs/local/a.md\n\n- one\n")
 	for range 2 {
@@ -197,10 +198,10 @@ func TestMove_GoesOn(t *testing.T) {
 
 // TestMove_WithoutGit holds that specs can be moved into a folder that is no repository.
 func TestMove_WithoutGit(t *testing.T) {
-	folder, keeper := t.TempDir(), specplace.New(t.TempDir())
+	folder, keeper := t.TempDir(), specplace.New(computer.New(), t.TempDir())
 	app := keeper.Of(folder, specplace.Choices{})
 	spectest.Write(t, filepath.Dir(app.Dir), "specs/local/a.md", "# A\n")
-	if _, err := spec.Move(t.Context(), app, spec.In(folder, "design"), settled); err != nil {
+	if _, err := spec.Move(t.Context(), app, spectest.At(folder, "design"), settled); err != nil {
 		t.Fatal(err)
 	}
 	if got := filesBelow(t, folder); !slices.Equal(got, []string{"design/local/a.md"}) {

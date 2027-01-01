@@ -15,7 +15,6 @@ package gitcommit
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"errors"
 	"fmt"
 	"os"
@@ -131,59 +130,6 @@ func pathsOf(changes []change) []string {
 		paths[i] = c.path
 	}
 	return paths
-}
-
-// Snapshot is the state of the uncommitted files below a path at one moment.
-type Snapshot struct {
-	under string
-	files map[string][sha256.Size]byte
-}
-
-// Take records which files below under differ from HEAD, and their contents.
-// Outside a repository the snapshot is empty.
-func Take(ctx context.Context, dir, under string) (Snapshot, error) {
-	s := Snapshot{under: under, files: map[string][sha256.Size]byte{}}
-	r, ok := open(ctx, dir)
-	if !ok {
-		return s, nil
-	}
-	changes, err := r.changes(ctx, []string{under})
-	if err != nil {
-		return s, err
-	}
-	for _, c := range changes {
-		s.files[c.path] = digest(dir, c.path)
-	}
-	return s, nil
-}
-
-// Written returns the files below the snapshot's path that differ from HEAD
-// and were written after the snapshot was taken.
-func (s Snapshot) Written(ctx context.Context, dir string) ([]string, error) {
-	r, ok := open(ctx, dir)
-	if !ok {
-		return nil, nil
-	}
-	changes, err := r.changes(ctx, []string{s.under})
-	if err != nil {
-		return nil, err
-	}
-	var written []string
-	for _, c := range changes {
-		if before, dirty := s.files[c.path]; !dirty || before != digest(dir, c.path) {
-			written = append(written, c.path)
-		}
-	}
-	return written, nil
-}
-
-// digest identifies the content of a file. A deleted file has the zero digest.
-func digest(dir, path string) [sha256.Size]byte {
-	data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(path)))
-	if err != nil {
-		return [sha256.Size]byte{}
-	}
-	return sha256.Sum256(data)
 }
 
 // Uncommitted returns the ones of the given files that [Files] would commit: those that have
