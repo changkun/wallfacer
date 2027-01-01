@@ -27,6 +27,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/pkg/sentence"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
@@ -334,17 +335,17 @@ func (l *landing) shares(task *store.Task) ([]*share, error) {
 		p.plain = isPlain(p.copy())
 		if !p.plain && !p.landed {
 			var err error
-			if p.target, err = Target(l.ctx, task, folder); err != nil {
+			if p.target, err = computer.Target(l.ctx, task, folder); err != nil {
 				return nil, forPerson(store.ProblemLost, err, "The branch of %s could not be found.", p.name())
 			}
-			at, err := readTips(l.ctx, folder, p.target)
+			at, err := computer.TipsOf(l.ctx, folder, p.target)
 			if err != nil {
 				return nil, err
 			}
-			if at == (tips{}) {
+			if at == (computer.Tips{}) {
 				return nil, p.hasNoTarget()
 			}
-			if p.landed, err = l.isThere(task, p, at.here); err != nil {
+			if p.landed, err = l.isThere(task, p, at.Here); err != nil {
 				return nil, err
 			}
 		}
@@ -520,11 +521,11 @@ func (l *landing) findBase(ctx context.Context, p *share) error {
 	if err := l.askHost(ctx, p, p.way); err != nil || p.published {
 		return err
 	}
-	at, err := tipsOf(ctx, p.folder, p.target, p.onto)
+	at, err := computer.TipsAt(ctx, p.folder, p.target, p.onto)
 	if err != nil {
 		return err
 	}
-	if p.syncs, p.base, err = l.r.toSync(ctx, l.task, p.folder, at.here); err != nil {
+	if p.syncs, p.base, err = l.r.toSync(ctx, l.task, p.folder, at.Here); err != nil {
 		return err
 	}
 	if p.syncs == nil {
@@ -557,25 +558,25 @@ func (l *landing) findBase(ctx context.Context, p *share) error {
 // baseOf returns the commit that work is put on, or "" when the branch does not
 // exist. Commits that only this computer has are pushed along with the work. When
 // the remote has others, a person decides.
-func baseOf(ctx context.Context, folder, branch string, at tips, way shipchoice.Land) (string, error) {
+func baseOf(ctx context.Context, folder, branch string, at computer.Tips, way shipchoice.Land) (string, error) {
 	switch {
 	case way.ByPull(): // the host merges into its own branch, whatever is here
-		return at.remote, nil
-	case way == shipchoice.LandHere || at.remote == "":
-		return at.here, nil
-	case at.here == "":
-		return at.remote, nil
+		return at.Remote, nil
+	case way == shipchoice.LandHere || at.Remote == "":
+		return at.Here, nil
+	case at.Here == "":
+		return at.Remote, nil
 	}
-	here, remote, err := gitbranch.Apart(ctx, folder, at.here, at.remote)
+	here, remote, err := gitbranch.Apart(ctx, folder, at.Here, at.Remote)
 	switch {
 	case err != nil:
 		return "", err
 	case here > 0 && remote > 0:
 		return "", &standstill{&Question{Folder: folder, Branch: branch, Here: here, Remote: remote, at: at}}
 	case here > 0:
-		return at.here, nil
+		return at.Here, nil
 	default:
-		return at.remote, nil
+		return at.Remote, nil
 	}
 }
 
@@ -633,7 +634,7 @@ func (r *Runner) rebase(ctx context.Context, p *share) error {
 	if p.syncs != nil { // all that this computer has is the work, wherever the copy was begun
 		start, onto = "", p.syncs.Remote()
 	}
-	from, err := beginningOf(ctx, p.worktree, start, []string{p.base})
+	from, err := computer.BeginningOf(ctx, p.worktree, start, []string{p.base})
 	if err != nil {
 		return err
 	}
@@ -952,11 +953,11 @@ func (l *landing) leavePull(p *share) {
 // followMerge is follow for a pull request, which somebody can have merged into
 // another branch.
 func (l *landing) followMerge(ctx context.Context, p *share) error {
-	at, err := tipsOf(ctx, p.folder, p.target, p.onto)
-	if err != nil || at.remote == "" {
+	at, err := computer.TipsAt(ctx, p.folder, p.target, p.onto)
+	if err != nil || at.Remote == "" {
 		return err
 	}
-	if has, err := gitbranch.Has(ctx, p.folder, at.remote, p.tip); err != nil || !has {
+	if has, err := gitbranch.Has(ctx, p.folder, at.Remote, p.tip); err != nil || !has {
 		return err
 	}
 	l.follow(ctx, p)

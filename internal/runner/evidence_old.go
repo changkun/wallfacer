@@ -19,6 +19,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -99,7 +100,7 @@ func onlyMerged(ctx context.Context, task *store.Task, folder, head, before, aft
 	if foldercopy.Is(worktree) || head == "" {
 		return false, nil
 	}
-	on, err := ForkPoint(ctx, task, folder)
+	on, err := computer.ForkPoint(ctx, task, folder)
 	if err != nil {
 		return false, err
 	}

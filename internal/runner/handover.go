@@ -19,6 +19,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/teamboard"
 	"latere.ai/x/wallfacer/internal/workcopy"
@@ -91,7 +92,7 @@ func (r *Runner) commitSoFar(ctx context.Context, task *store.Task, folder strin
 // commit in the answer either.
 func (r *Runner) pushWork(ctx context.Context, task *store.Task, folder string) (teamboard.Work, error) {
 	worktree := task.WorktreePaths[folder]
-	target, err := Target(ctx, task, folder)
+	target, err := computer.Target(ctx, task, folder)
 	if err != nil {
 		return teamboard.Work{}, err
 	}
@@ -115,7 +116,7 @@ func (r *Runner) pushWork(ctx context.Context, task *store.Task, folder string) 
 // hasWork reports whether a worktree has a commit that is not on its target, here or on the
 // remote.
 func hasWork(ctx context.Context, folder, worktree, target, upstream string) (bool, error) {
-	on, err := onTarget(ctx, folder, worktree, target, upstream)
+	on, err := computer.OnTarget(ctx, folder, worktree, target, upstream)
 	if err != nil {
 		return false, err
 	}

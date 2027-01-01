@@ -14,6 +14,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -58,7 +59,7 @@ func (r *Runner) takeBackIn(ctx context.Context, h home, task *store.Task, folde
 	if len(landings) == 0 || !gitfolder.IsIn(folder) {
 		return false, nil
 	}
-	target, err := Target(ctx, task, folder)
+	target, err := computer.Target(ctx, task, folder)
 	if err != nil {
 		return false, err
 	}
@@ -93,7 +94,7 @@ func (r *Runner) tipWith(ctx context.Context, h home, task *store.Task, folder, 
 	if commit == "" {
 		return "", nil
 	}
-	at, err := readTips(ctx, folder, branch)
+	at, err := computer.TipsOf(ctx, folder, branch)
 	if err != nil {
 		return "", err
 	}
@@ -101,7 +102,7 @@ func (r *Runner) tipWith(ctx context.Context, h home, task *store.Task, folder, 
 		return "", err // the history was written anew
 	}
 	// The remote first, where the work has to go. It can be behind this computer.
-	for _, tip := range slices.Backward(at.that(r.wayOf(ctx, h, task, folder))) {
+	for _, tip := range slices.Backward(at.On(r.wayOf(ctx, h, task, folder))) {
 		if has, err := gitbranch.Has(ctx, folder, tip, commit); err != nil || has {
 			return tip, err
 		}

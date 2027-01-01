@@ -13,6 +13,7 @@ import (
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workcopy"
 )
@@ -39,7 +40,7 @@ func (r *Runner) hookFileFor(ctx context.Context, h home, task *store.Task, fold
 		return r.hookFileToJudge(ctx, h, task, folder)
 	case isPlain(workcopy.Copy{Folder: folder, Dir: task.WorktreePaths[folder]}):
 	case at == hooks.Made:
-		commit, err = WorkBegins(ctx, task, folder)
+		commit, err = computer.WorkBegins(ctx, task, folder)
 	case at == hooks.Landed:
 		for _, on := range landedLast(task) {
 			if on.folder == folder {
@@ -69,22 +70,22 @@ func (r *Runner) hookFileToJudge(ctx context.Context, h home, task *store.Task, 
 // tipFor returns the commit that the work of a task in a folder would be put on if it landed
 // now, as far as this computer knows.
 func (r *Runner) tipFor(ctx context.Context, h home, task *store.Task, folder string) (string, error) {
-	target, err := Target(ctx, task, folder)
+	target, err := computer.Target(ctx, task, folder)
 	if err != nil {
 		return "", err
 	}
-	at, err := readTips(ctx, folder, target)
+	at, err := computer.TipsOf(ctx, folder, target)
 	if err != nil {
 		return "", err
 	}
-	if syncs, tip, err := r.toSync(ctx, task, folder, at.here); err != nil || syncs != nil {
+	if syncs, tip, err := r.toSync(ctx, task, folder, at.Here); err != nil || syncs != nil {
 		return tip, err
 	}
 	tip, err := baseOf(ctx, folder, target, at, r.wayOf(ctx, h, task, folder))
 	if _, stands := errors.AsType[*standstill](err); err != nil && !stands {
 		return "", err
 	}
-	if tip = cmp.Or(tip, at.here, at.remote); tip == "" {
+	if tip = cmp.Or(tip, at.Here, at.Remote); tip == "" {
 		return "", &gitbranch.Gone{Repo: folder, Branch: target}
 	}
 	return tip, nil

@@ -19,6 +19,7 @@ import (
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
 	"latere.ai/x/wallfacer/internal/pkg/gitchanges"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workcopy"
 )
@@ -116,7 +117,7 @@ func builtOn(ctx context.Context, task *store.Task, folder string) (string, erro
 	if worktree := task.WorktreePaths[folder]; foldercopy.Is(worktree) {
 		return foldercopy.FirstCommit(ctx, worktree)
 	}
-	return ForkPoint(ctx, task, folder)
+	return computer.ForkPoint(ctx, task, folder)
 }
 
 // tellOfSharedFiles tells a task that works, and every other one that works, which

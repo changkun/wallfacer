@@ -16,6 +16,7 @@ import (
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gittree"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -304,7 +305,7 @@ func (x *taskRun) wasTold() bool {
 }
 
 func (x *taskRun) command(ctx context.Context, task *store.Task, d due, run store.HookRun) (hookEnd, error) {
-	base, err := WorkBegins(ctx, task, d.folder)
+	base, err := computer.WorkBegins(ctx, task, d.folder)
 	if err != nil {
 		return hookEnd{}, err
 	}

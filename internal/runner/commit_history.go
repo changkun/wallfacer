@@ -21,6 +21,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/gitpast"
 	"latere.ai/x/wallfacer/internal/pkg/gitpatch"
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workcopy"
 )
@@ -73,7 +74,7 @@ func commitsIn(ctx context.Context, task *store.Task, repo, wt string) ([]store.
 	var base string
 	var err error
 	if !isPlain(workcopy.Copy{Folder: repo, Dir: task.WorktreePaths[repo]}) {
-		if base, err = ForkPoint(ctx, task, repo); err != nil {
+		if base, err = computer.ForkPoint(ctx, task, repo); err != nil {
 			return nil, fmt.Errorf("commit history merge base: %w", err)
 		}
 	} else {

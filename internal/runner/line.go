@@ -18,6 +18,7 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -49,7 +50,7 @@ type Question struct {
 	// from time to time.
 	NoAnswer string
 
-	at tips
+	at computer.Tips
 }
 
 // standstill is the error of work in a repository that has a question.
@@ -235,7 +236,7 @@ func (q *Question) isAnswered(ctx context.Context) bool {
 	if q.NoAnswer != "" {
 		return false
 	}
-	now, err := readTips(ctx, q.Folder, q.Branch)
+	now, err := computer.TipsOf(ctx, q.Folder, q.Branch)
 	if err != nil {
 		logger.Runner.Warn("look at a branch whose line stands still", "folder", q.Folder, "error", err)
 		return false

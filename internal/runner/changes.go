@@ -10,6 +10,7 @@ import (
 	"slices"
 
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -24,7 +25,7 @@ func sayChanges(ctx context.Context, task *store.Task) string {
 		if len(folders) > 1 {
 			git = fmt.Sprintf("git -C %q", task.WorktreePaths[folder])
 		}
-		base, err := WorkBegins(ctx, task, folder)
+		base, err := computer.WorkBegins(ctx, task, folder)
 		if err != nil {
 			logger.Runner.Warn("an agent is not told where the changes of a task begin", "task", task.ID, "folder", folder, "error", err)
 			base = "HEAD" // what is not committed can still be shown

@@ -22,6 +22,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/gittree"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/sentence"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workcopy"
 )
@@ -156,7 +157,7 @@ func (m making) exec(ctx context.Context, task *store.Task, folder string, hook 
 	if err != nil {
 		return hookEnd{}, err
 	}
-	base, err := WorkBegins(ctx, task, folder)
+	base, err := computer.WorkBegins(ctx, task, folder)
 	if err != nil { // few hooks ask for it
 		logger.Runner.Warn("a hook does not hear where the work begins", "task", m.id, "folder", folder, "error", err)
 	}

@@ -12,6 +12,7 @@ import (
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/gitorigin"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
@@ -100,7 +101,7 @@ func workspaceWay(ctx context.Context, book *rules.Book, choices workspace.Works
 	if chosen == shipchoice.LandHere || !gitorigin.IsSet(ctx, folder) {
 		return shipchoice.LandHere
 	}
-	target, err := Target(ctx, task, folder)
+	target, err := computer.Target(ctx, task, folder)
 	if err != nil {
 		logger.Runner.Warn("work lands as it was chosen: its branch is not known", "task", task.ID, "folder", folder, "error", err)
 		return chosen

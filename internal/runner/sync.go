@@ -19,6 +19,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/pkg/sentence"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workcopy"
@@ -113,7 +114,7 @@ func (x *syncRun) syncRepo(ctx context.Context, task *store.Task, repo string) e
 	if err := x.r.refreshCopy(x.taskRecord, task, repo); err != nil {
 		return err
 	}
-	target, err := Target(ctx, task, repo)
+	target, err := computer.Target(ctx, task, repo)
 	if err != nil {
 		return err
 	}
@@ -124,7 +125,7 @@ func (x *syncRun) syncRepo(ctx context.Context, task *store.Task, repo string) e
 			x.note(fmt.Sprintf("%s could not be fetched from its remote. The local commits are used: %v", name, err))
 		}
 	}
-	at, err := readTips(ctx, repo, target)
+	at, err := computer.TipsOf(ctx, repo, target)
 	if err != nil {
 		return err
 	}

@@ -29,6 +29,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workcopy"
@@ -399,16 +400,16 @@ func (r *Runner) adopt(t taskRecord, c workcopy.Copy, branch string) error {
 	if err != nil {
 		return err
 	}
-	target, err := Target(t.ctx, task, c.Folder)
+	target, err := computer.Target(t.ctx, task, c.Folder)
 	if err != nil {
 		return err
 	}
-	tips, err := readTips(t.ctx, c.Folder, target)
+	tips, err := computer.TipsOf(t.ctx, c.Folder, target)
 	if err != nil {
 		return err
 	}
 	start := at // without a target there is nothing to land on, and nothing to tell apart
-	if on := tips.that(shipchoice.LandPush); len(on) > 0 {
+	if on := tips.On(shipchoice.LandPush); len(on) > 0 {
 		if start, err = gitbranch.Fork(t.ctx, c.Folder, at, on...); err != nil {
 			return err
 		}

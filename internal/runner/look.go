@@ -4,7 +4,6 @@
 package runner
 
 import (
-	"cmp"
 	"context"
 	"fmt"
 	"maps"
@@ -14,38 +13,10 @@ import (
 	"latere.ai/x/wallfacer/internal/hookfile"
 	"latere.ai/x/wallfacer/internal/look"
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
-	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workcopy"
 )
-
-// WorkBegins returns the commit after which the changes of a task in a folder begin. When the
-// work shares no history with its target, that is the last one of the target, or the one that the
-// work was begun from when the target is gone.
-func WorkBegins(ctx context.Context, task *store.Task, folder string) (string, error) {
-	if copied := task.WorktreePaths[folder]; foldercopy.Is(copied) {
-		return foldercopy.FirstCommit(ctx, copied)
-	}
-	if base, err := ForkPoint(ctx, task, folder); err == nil {
-		return base, nil
-	}
-	target, err := Target(ctx, task, folder)
-	if err != nil {
-		return "", err
-	}
-	at, err := readTips(ctx, folder, target)
-	if err != nil {
-		return "", err
-	}
-	start, err := workcopy.Start(ctx, task.WorktreePaths[folder])
-	if err != nil {
-		return "", err
-	}
-	if base := cmp.Or(at.here, at.remote, start); base != "" {
-		return base, nil
-	}
-	return "", &gitbranch.Gone{Repo: folder, Branch: target}
-}
 
 // lookPaths name the files whose changes a person looks at before the work of the home
 // lands in a folder. The file with the hooks is always one: it decides what checks the work.
@@ -63,7 +34,7 @@ func (r *Runner) ToLookAt(ctx context.Context, task *store.Task) ([]look.File, e
 		if !away && !onDisk(c.Dir) {
 			continue // it has landed there, or is lost, which the landing says
 		}
-		from, err := WorkBegins(ctx, task, folder)
+		from, err := computer.WorkBegins(ctx, task, folder)
 		if err != nil {
 			return nil, err
 		}

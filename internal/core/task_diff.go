@@ -20,7 +20,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/pkg/gitpatch"
 	"latere.ai/x/wallfacer/internal/pkg/gitrun"
-	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workcopy"
 )
@@ -67,13 +67,13 @@ func workspaceDiff(ctx context.Context, task *store.Task, workspace, worktree st
 	case away:
 		return awayDiff(ctx, task, c)
 	case isRepo:
-		base, err := runner.WorkBegins(ctx, task, workspace)
+		base, err := computer.WorkBegins(ctx, task, workspace)
 		if err != nil {
 			base = "HEAD" // the branch is gone, and what is not committed can still be shown
 		}
 		return worktreeDiff(ctx, worktree, base)
 	case exists && gitfolder.IsIn(worktree): // a copy of a plain folder
-		base, err := runner.WorkBegins(ctx, task, workspace)
+		base, err := computer.WorkBegins(ctx, task, workspace)
 		if err != nil {
 			return "", err
 		}
@@ -85,7 +85,7 @@ func workspaceDiff(ctx context.Context, task *store.Task, workspace, worktree st
 
 // awayDiff is worktreeDiff for a working copy whose files are away.
 func awayDiff(ctx context.Context, task *store.Task, c workcopy.Copy) (string, error) {
-	base, err := runner.WorkBegins(ctx, task, c.Folder)
+	base, err := computer.WorkBegins(ctx, task, c.Folder)
 	if err != nil {
 		return "", err
 	}
