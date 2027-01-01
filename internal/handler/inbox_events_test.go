@@ -118,8 +118,8 @@ func TestInboxEvents_Create(t *testing.T) {
 			t.Errorf("there are %d tasks for what was decided", n)
 		}
 
-		alsoSays(t, folder, "no disk left")
 		next.chooses(t, "errors", `{"takes":"off"}`)
+		alsoSays(t, folder, "no disk left")
 		time.Sleep(untilAsked)
 		if n := len(next.s.ListTasks(t.Context(), true)); n != 0 {
 			t.Errorf("there are %d tasks although the source is off", n)
