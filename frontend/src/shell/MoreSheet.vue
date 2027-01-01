@@ -34,6 +34,8 @@ const pages = computed(() => [
   ...(workspace.id ? [...(oneThing.value ? PHONE_PAGES : []), ...entries.value, ...WORK_PAGES.filter((p) => !PHONE_PAGES.includes(p))] : []),
   ...PHONE_MENU,
 ]);
+/** Two rows of one length, once they are too many for one on a phone. */
+const across = computed(() => (pages.value.length > 5 ? Math.ceil(pages.value.length / 2) : pages.value.length));
 const page = computed(() => inGroup.value?.group.id ?? entryAt(pages.value, route)?.id);
 const newer = computed(() => config.server?.newer?.version);
 
@@ -67,7 +69,7 @@ function search() {
     <div class="more">
       <WorkspaceBranches v-if="workspace.id" class="more__branches" />
       <RunningList />
-      <nav class="more__pages" aria-label="Pages">
+      <nav class="more__pages" aria-label="Pages" :style="{ gridTemplateColumns: `repeat(${across}, minmax(0, 1fr))` }">
         <PageTile v-for="p in pages" :key="p.id" class="more__page" :icon="p.icon" :label="p.label" :to="p.to" :current="p.id === page" :sign="signs[p.id]" @click="close" />
       </nav>
       <RouterLink v-if="newer" to="/settings?tab=about" class="btn quiet block" :aria-current="undefined" @click="close">
@@ -110,8 +112,6 @@ function search() {
 }
 .more__pages {
   display: grid;
-  /* As wide as the longest name at least, so that all stand in one row on most phones. */
-  grid-template-columns: repeat(auto-fit, minmax(58px, 1fr));
   gap: 4px;
 }
 .more__page {
