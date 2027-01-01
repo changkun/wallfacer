@@ -1,5 +1,6 @@
-// What the person should know now, such as that a meeting begins: as a message in
-// the page and, while they look at something else, as a notification of the browser.
+// What the person should know now, such as that a meeting begins: as a message in the page and,
+// while they look at something else, as a notification of the browser. What waits for them has
+// its number in the navigation, and no message in the page.
 import { watch } from 'vue';
 import { useRouter } from 'vue-router';
 import type { Notice } from '../api/types';
@@ -26,7 +27,7 @@ export function useNotices() {
   const here = useBeingHere();
 
   /** What was told while nobody looked at this tab, by the ID of the notice. */
-  const unseen = new Map<string, { toast: number; shown: Notification | null }>();
+  const unseen = new Map<string, { toast?: number; shown: Notification | null }>();
   const tabs = useOtherTabs({
     onLook() {
       if (!unseen.size) return;
@@ -38,7 +39,7 @@ export function useNotices() {
       for (const id of ids) {
         const told = unseen.get(id);
         if (!told) continue;
-        toasts.dismiss(told.toast);
+        if (told.toast !== undefined) toasts.dismiss(told.toast);
         told.shown?.close();
         unseen.delete(id);
       }
@@ -53,23 +54,28 @@ export function useNotices() {
     return there.path === now.path && [...Object.keys(there.query), 'task'].every((key) => !now.query[key] || now.query[key] === there.query[key]);
   }
 
+  const open = ({ path, workspace }: Notice) => { if (path) void opening.run(path, workspace); };
+
+  /** Shows a message in the page, and answers which. */
+  function popUp(notice: Notice): number {
+    const { title, text, path, call } = notice;
+    const stays = { text, timeout: STAYS_MS };
+    if (call) return toasts.pushWithAction(title, t('Join'), () => { window.open(call, '_blank', 'noopener'); }, stays);
+    return path ? toasts.pushWithAction(title, t('Open'), () => { open(notice); }, stays) : toasts.push(title, stays);
+  }
+
   async function tell(notice: Notice) {
-    const { id, title, text, path, workspace, call } = notice;
+    const { id, title, text, waits } = notice;
     here.ask();
     told.tell();
     if (looksHere() ? isOpen(notice) : await tabs.lookedAt()) return;
-    const open = () => { if (path) void opening.run(path, workspace); };
-    const stays = { text, timeout: STAYS_MS };
-    let toast: number;
-    if (call) toast = toasts.pushWithAction(title, t('Join'), () => { window.open(call, '_blank', 'noopener'); }, stays);
-    else if (path) toast = toasts.pushWithAction(title, t('Open'), open, stays);
-    else toast = toasts.push(title, stays);
+    const toast = waits ? undefined : popUp(notice);
     if (!looksHere()) {
       const shown = notify(id, title, text);
-      if (shown) shown.onclick = () => { window.focus(); toasts.dismiss(toast); shown.close(); open(); };
+      if (shown) shown.onclick = () => { window.focus(); if (toast !== undefined) toasts.dismiss(toast); shown.close(); open(notice); };
       unseen.set(id, { toast, shown });
     }
-    offer();
+    if (toast !== undefined) offer();
   }
 
   // Whoever is told of something in the page may want to be told outside of it.

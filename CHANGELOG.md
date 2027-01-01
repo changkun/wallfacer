@@ -511,6 +511,7 @@ before you merge it.
 
 - **You find a notification again.** It shows at the top right, below the bar, and no longer over
   the middle of it. After it has gone, it is in the Inbox under **Notifications** for two weeks.
+  What waits for you does not show there: it is in the number beside **Inbox**.
 
 - **The numbers in the sidebar count only what waits for you**, at **Inbox** and at each
   project, and no longer what runs.

@@ -133,7 +133,7 @@ The [agents and workflows](agent-graph.md) that do your work, while a workspace 
 
 Where you get notifications while you look at something else, and what about. Under **Delivery** there is:
 
-- **Browser**: press **Allow…** and then allow them in the question of the browser. If it says **Blocked**, the browser refuses them for this address, and only you can change that there: with the icon beside the address, or in Safari in its settings, under **Websites**. A press on a notification opens what it is about. You do not get one while you look at that very page, and one is enough for several tabs. If you have not been asked yet, the first message in the page has a button **Allow** too.
+- **Browser**: press **Allow…** and then allow them in the question of the browser. If it says **Blocked**, the browser refuses them for this address, and only you can change that there: with the icon beside the address, or in Safari in its settings, under **Websites**. A press on a notification opens what it is about. You do not get one while you look at that very page, and one is enough for several tabs. If you have not been asked yet, the first reminder in the page has a button **Allow** too.
 - **Slack**: for when you are [away from the computer](#slack-while-you-are-away).
 - **Computer**: only on Linux with the program `notify-send`, which shows them when no browser does. On macOS and Windows a notification that no browser shows waits for the next page that you open, for up to an hour.
 

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { defineComponent, effectScope, ref } from 'vue';
 import { aWorkspace, control, FakeStream, press, Refusal, serve, settle, show, stores, wordsOf } from '../../tests/page';
+import { useInboxStore } from '../inbox/inbox';
 import { askToNotify, readPermission } from '../lib/notifications';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import Toaster from '../ui/Toaster.vue';
@@ -201,6 +202,51 @@ test('the task that is open says by itself how it stands, and another one does n
   expect(said()).toContain('add a parser');
   await say({ ...FAILED, title: '2 tasks wait for you', path: '/board' });
   expect(said()).toContain('2 tasks wait for you');
+});
+
+const WAITS = { ...FAILED, text: 'Waiting for you. Read the agent\'s answer · parser', waits: true };
+
+test('what waits for the person has its number in the navigation, and no pop-up, also when they come back', async () => {
+  const focus = vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+  await browser('granted');
+  const server = serve({ 'GET /api/inbox': { items: [], unread: [] } });
+  await show(Page, { pinia });
+  useInboxStore();
+  await settle();
+  const before = server.sent('GET /api/inbox').length;
+  await say(WAITS);
+  expect([said(), shown]).toEqual(['', []]);
+  await expect.poll(() => server.sent('GET /api/inbox').length).toBeGreaterThan(before);
+
+  focus.mockReturnValue(false);
+  await say({ ...WAITS, id: 'n2' });
+  expect(shown.map((n) => n.title)).toEqual(['add a parser']);
+  expect(said()).toBe('');
+  focus.mockReturnValue(true);
+  window.dispatchEvent(new Event('focus'));
+  await settle();
+  expect(shown[0].closed).toBe(true);
+  expect(said()).toBe('');
+});
+
+test('a press on the notification of what waits opens it', async () => {
+  vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+  vi.spyOn(window, 'focus').mockReturnValue();
+  await browser('granted');
+  useOpenWorkspaceStore().state = aWorkspace('w2', ['/src/parser']);
+  const { router } = await show(Page, { pinia, at: '/plan' });
+  await say(WAITS);
+  shown[0].onclick!();
+  await settle();
+  expect(router.currentRoute.value.fullPath).toBe('/board?task=t1');
+  expect(shown[0].closed).toBe(true);
+});
+
+test('nobody is asked about notifications because something waits', async () => {
+  await browser('default');
+  await show(Page, { pinia });
+  await say(WAITS);
+  expect(said()).toBe('');
 });
 
 test('the tab at which the person looks tells it alone', async () => {

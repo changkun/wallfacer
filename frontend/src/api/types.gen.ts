@@ -2500,6 +2500,11 @@ export interface Notice {
   workspace?: string;
   /** the address of a call that begins */
   call?: string;
+  /**
+   * Waits says that the Inbox lists it for as long as it waits. The console has the number of
+   * those in its navigation, so a page that somebody looks at shows no pop-up for it.
+   */
+  waits?: boolean;
   at: string;
 }
 

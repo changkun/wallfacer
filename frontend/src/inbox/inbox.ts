@@ -11,16 +11,18 @@ import { useWorkspacesStore } from '../stores/workspaces';
 import { isWorking } from '../lib/taskStatus';
 import { useResource } from '../ui/resource';
 import { useWhileSeen } from '../ui/whileSeen';
+import { useToldStore } from './told';
 
 /** The tasks of the open workspace can change many times in a moment. */
 const LEAST_MS = 1000;
-/** Nothing tells of what comes up in a workspace that is not open. */
+/** Nobody hears of all that comes up in a workspace that is not open. */
 const EVERY_MS = 60_000;
 
 export const useInboxStore = defineStore('inbox', () => {
   const tasks = useTaskStore();
   const workspaces = useWorkspacesStore();
   const production = useProductionNews();
+  const told = useToldStore();
   const { page: shipping } = useShippingStore();
 
   let asked = Date.now();
@@ -40,7 +42,7 @@ export const useInboxStore = defineStore('inbox', () => {
   const standing = computed(() => tasks.tasks.map((t) => (
     [t.id, t.status, isWorking(t) ? t.remarks?.filter((r) => r.unread).length : t.updated_at].join(' '))).join());
   const elsewhere = computed(() => JSON.stringify(workspaces.counts));
-  watch([standing, elsewhere, () => production.changes, () => shipping.data.value], soon);
+  watch([standing, elsewhere, () => production.changes, () => told.changes, () => shipping.data.value], soon);
   useWhileSeen(reload, EVERY_MS);
 
   const items = computed<InboxItem[]>(() => inbox.data.value?.items ?? []);

@@ -64,7 +64,8 @@ not fit scrolls inside it.
   at the right, so that they lie over no button of a bar and no field to write in. There are at
   most five, each with a dot in the color of its kind. A notice may carry one button. It goes by
   itself after six seconds unless its sender says otherwise. What the server tells is kept for two
-  weeks (`internal/notice/record.go`) and listed on the page Inbox, below what waits.
+  weeks (`internal/notice/record.go`) and listed on the page Inbox, below what waits. A notice about
+  something that the Inbox lists (`Notice.Waits`) is none of them: the number in the navigation has it.
 
 ## Dialogs
 
