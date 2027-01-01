@@ -20,6 +20,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -67,6 +68,13 @@ func (s *workspaceServer) launch(line ...string) *serverProcess {
 		s.t.Fatal(err)
 	}
 	p.pipe, p.out = out, bufio.NewReader(out)
+	s.t.Cleanup(func() { // the context of the test has ended, and the server with it
+		if s.t.Failed() {
+			defer time.AfterFunc(5*time.Second, func() { _ = out.Close() }).Stop()
+			said, _ := io.ReadAll(p.out)
+			s.t.Logf("what the server has said that nobody read:\n%s", said)
+		}
+	})
 	return p
 }
 
