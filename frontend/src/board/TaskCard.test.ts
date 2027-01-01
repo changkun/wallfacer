@@ -364,6 +364,17 @@ describe('a fact is on a card only where it tells the cards apart', () => {
     expect(model(host), 'the head of the column has it').toEqual([]);
   });
 
+  it('not the model that a running agent has not named yet, when it is of the same account', async () => {
+    const ran = (sandbox: 'claude' | 'codex', model_name: string) => ({ environment: { sandbox, model_name, api_base_url: '', recorded_at: '' } });
+    const first = ran('claude', 'claude-opus-5-6');
+    useTaskStore().replace([aTask(first), aTask({ id: 't2', status: 'in_progress', ...ran('claude', '') })]);
+    const { host } = await card(first);
+    expect(model(host)).toEqual([]);
+    useTaskStore().put(aTask({ id: 't2', status: 'in_progress', ...ran('codex', '') }));
+    await settle();
+    expect(model(host)).toHaveLength(1);
+  });
+
   it('the project, when there are several on the board', async () => {
     useProjectsStore().tell([{ id: '', name: 'General' }, { id: 'web', name: 'Website' }] as Project[]);
     useTaskStore().replace([aTask({ project: 'web' }), aTask({ id: 't2', project: 'web' })]);

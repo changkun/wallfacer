@@ -111,6 +111,16 @@ export function modelOfTask(settings: Settings, task: { model_override?: string 
   return ran || (on && named(settings, on)) || settings?.model || '';
 }
 
+/**
+ * Whether tasks run on different models. An agent that begins with the default one says only at
+ * its end which that is, and until then it is no other than those of its account.
+ */
+export function onSeveralModels(settings: Settings, tasks: readonly Parameters<typeof modelOfTask>[1][]): boolean {
+  const all = [...new Set(tasks.map((task) => modelOfTask(settings, task)))];
+  const begun = new Set(tasks.filter((t) => t.environment && !t.environment.model_name).map((t) => modelOfTask(settings, t)));
+  return all.filter((model) => !begun.has(model) || !all.some((m) => m !== model && ownerOf(settings, m) === ownerOf(settings, model))).length > 1;
+}
+
 /** Why the rules of an organization do not allow the models of an account, or ''. */
 const barred = (rules: BoardRules | null, account: string) => (rules?.rules.accounts.length && !rules.rules.accounts.some((a) => a === account) ? t('Not allowed by {0}', rules.organization) : '');
 

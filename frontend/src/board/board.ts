@@ -5,7 +5,7 @@ import { computed, ref, watch } from 'vue';
 import { t } from '../i18n';
 import { steady } from '../lib/steady';
 import { useMedia } from '../lib/useSize';
-import { modelOfTask } from '../models/models';
+import { onSeveralModels } from '../models/models';
 import { ALL, useProjectsStore } from '../projects/projects';
 import { call } from '../stores/call';
 import { useConfigStore } from '../stores/config';
@@ -108,7 +108,7 @@ export const useBoardStore = defineStore('board', () => {
   const inHead = (what: GroupBy) => what === (shownAs.value.layout === 'lanes' ? shownAs.value.lanes : shownAs.value.group);
   // Every card asks for it, so it is worked out once.
   const several = steady(() => ({
-    model: differ(cards.value.flatMap((c) => c.task ?? []), (t) => modelOfTask(config.server, t)),
+    model: onSeveralModels(config.server, cards.value.flatMap((c) => c.task ?? [])),
     project: differ(cards.value, (c) => (c.task ?? c.team).project ?? ''),
     tags: cards.value.length > 1 ? cards.value[0].tags.filter((tag) => cards.value.every((c) => c.tags.includes(tag))) : [],
   }));
