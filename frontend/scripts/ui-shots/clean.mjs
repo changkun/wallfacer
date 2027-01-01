@@ -1,13 +1,19 @@
 // Takes out of a recording what is about the computer that made it. What stays is the
 // invented project, in a home folder that says nobody's name.
-import { hostname, networkInterfaces, userInfo } from 'node:os';
+import { networkInterfaces, userInfo } from 'node:os';
 
 export const FOLDER = '/home/me/agentlog';
 
-/** What a published recording must never hold. The names are read here, so that no file has them. */
-export function traces() {
+/**
+ * The name of a computer where it says whose it is, and else nothing. On the hotspot of a phone a
+ * computer has the name of the phone, and "iPhone" is a word of the example as well.
+ */
+const whose = (computer) => (/^(iphone|ipad|i?mac|macbook([- ]?(air|pro))?)(-\d+)?(\.|$)/i.test(computer) ? '' : computer);
+
+/** What a published recording must never hold. The names are read where it is made, so that no file has them. */
+export function traces(computer) {
   const { username, homedir } = userInfo();
-  const names = [username, hostname(), hostname().split('.')[0]].filter((name) => name.length > 2 && !['root', 'runner', 'localhost'].includes(name));
+  const names = [username, whose(computer), whose(computer).split('.')[0]].filter((name) => name.length > 2 && !['root', 'runner', 'localhost'].includes(name));
   const word = (name) => new RegExp(`(?<![\\w-])${name.replace(/[^\w]/g, '\\$&')}(?![\\w-])`, 'i');
   const addresses = Object.values(networkInterfaces()).flat().filter((at) => !at.internal).map((at) => at.address);
   return [
@@ -19,24 +25,24 @@ export function traces() {
 /** The invented person has the name of a real one, who may be the user of the computer as well. */
 const PERSON = /Changkun( Ou)?\b|"changkun"|(?<=github\.com\/)changkun(?=\/wallfacer)|\bchangkun(?=, who belongs)/g;
 
-/** Where a text has something that must not be in it, with the words around. */
-export function leaksIn(all) {
+/** Where a text has something that must not be in it, with the words around. `computer` is the name of the one that made it. */
+export function leaksIn(all, computer) {
   const text = all.replace(PERSON, '');
-  return traces().flatMap((trace) => {
+  return traces(computer).flatMap((trace) => {
     const at = typeof trace === 'string' ? text.indexOf(trace) : text.search(trace);
     return at < 0 ? [] : [`${trace}: …${text.slice(Math.max(0, at - 60), at + 80)}…`];
   });
 }
 
 /** Gives a function that puts the invented folder in place of the one that the demo ran in. */
-export function cleaner({ folder, workspace, kept, port }) {
+export function cleaner({ folder, workspace, kept, port, computer }) {
   const root = folder.slice(0, folder.lastIndexOf('/'));
   const names = [
     [new RegExp(`(?:/private)?${folder.replace(/^\/private/, '').replace(/[^\w]/g, '\\$&')}`, 'g'), FOLDER],
     [new RegExp(`(?:/private)?${root.replace(/^\/private/, '').replace(/[^\w]/g, '\\$&')}/home`, 'g'), '/home/me'],
     [new RegExp(`(?:/private)?${root.replace(/^\/private/, '').replace(/[^\w]/g, '\\$&')}/data`, 'g'), '/home/me/.latere'],
     [/(?:\/[^\s/]+)+\/wallfacer (?=restore )/g, 'wallfacer '],
-    [new RegExp(hostname().replace(/[^\w]/g, '\\$&'), 'gi'), 'studio.local'],
+    ...(whose(computer) ? [[new RegExp(computer.replace(/[^\w]/g, '\\$&'), 'gi'), 'studio.local']] : []),
     [new RegExp(`${workspace}|${kept}`, 'g'), 'latere'],
     [new RegExp(`localhost:${port}`, 'g'), 'localhost:8080'],
     [/localhost:[1-9]\d{4}\b/g, 'localhost:5173'], // the app of a preview gets any port that is free

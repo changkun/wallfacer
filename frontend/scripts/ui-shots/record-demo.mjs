@@ -4,6 +4,7 @@
 //
 //   demo.sh node record-demo.mjs --out <frontend/demo/recording> --from <frontend/demo>
 import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
+import { hostname } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
@@ -200,7 +201,7 @@ for (const [name, { json }] of answers) {
 }
 
 const kept = answers.get('/').json.pages.split('/').at(-2);
-const clean = cleaner({ folder, workspace: workspace.id, kept, port: new URL(base).port });
+const clean = cleaner({ folder, workspace: workspace.id, kept, port: new URL(base).port, computer: hostname() });
 const parts = {};
 /** The demo data begins some of its work only when it starts. For a visitor that has gone on for a few minutes. */
 const aged = (text) => text.replace(/(?<=@\{m?s-)([0-3](?:\.\d+)?)(?=\})/g, (seconds) => String(Math.round(Number(seconds) * 75_000) / 1000));
@@ -216,7 +217,7 @@ for (const [path, answer] of Object.entries(said)) keep(nameOf(new URL(path, bas
 /** One answer on a line, so that a change of the recording can be read. */
 const linesOf = (part) => Object.entries(part).sort(([a], [b]) => (a < b ? -1 : 1)).map(([name, answer]) => `${JSON.stringify(name)}: ${JSON.stringify(answer)}`);
 const texts = Object.entries(parts).map(([name, part]) => [`${name}.json`, `{\n${linesOf(part).join(',\n')}\n}\n`]);
-const leaks = texts.flatMap(([name, text]) => leaksIn(text).map((leak) => `${name}: ${leak}`));
+const leaks = texts.flatMap(([name, text]) => leaksIn(text, hostname()).map((leak) => `${name}: ${leak}`));
 if (leaks.length) throw new Error(`the recording holds something of this computer:\n${leaks.join('\n')}`);
 
 await mkdir(out, { recursive: true });
