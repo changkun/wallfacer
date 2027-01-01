@@ -97,6 +97,8 @@ func (r repository) First(ctx context.Context) (string, error) {
 	return roots[len(roots)-1], nil
 }
 
+// Log reads the message as an extended expression, whatever a person has set for that: in a basic
+// one, a backslash gives a plus sign and a parenthesis a meaning instead of taking it away.
 func (r repository) Log(ctx context.Context, which place.Which) ([]place.Logged, error) {
 	if !r.HasCommit() {
 		return nil, nil
@@ -104,7 +106,7 @@ func (r repository) Log(ctx context.Context, which place.Which) ([]place.Logged,
 	// A zero ends each field, and a sign that no message has ends each commit.
 	args := []string{"log", "--no-show-signature", "--format=%H%x00%P%x00%ct%x00%s%x00%B%x1e"}
 	if which.Line != "" {
-		args = append(args, "--grep=^"+regexp.QuoteMeta(which.Line))
+		args = append(args, "--extended-regexp", "--grep=^"+regexp.QuoteMeta(which.Line))
 	}
 	if !which.After.IsZero() {
 		args = append(args, "--since="+which.After.Format(time.RFC3339))

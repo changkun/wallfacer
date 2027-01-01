@@ -123,8 +123,17 @@ func TestRepository_Log(t *testing.T) {
 		}
 		return all
 	}
-	if got := subjects(place.Which{Line: "Round: "}); !slices.Equal(got, []string{"say"}) {
-		t.Errorf("a round begins a line of %q", got)
+	// What a person has set for a search of their own does not count.
+	for _, pattern := range []string{"default", "fixed", "basic"} {
+		git(t, folder, "config", "grep.patternType", pattern)
+		for line, want := range map[string][]string{
+			"a+b (1).md: archive": {"a+b (1).md: archive"},
+			"Round: ":             {"say"},
+		} {
+			if got := subjects(place.Which{Line: line}); !slices.Equal(got, want) {
+				t.Errorf("with %s, %q begins a line of %q, want %q", pattern, line, got, want)
+			}
+		}
 	}
 	if got := subjects(place.Which{Most: 2}); !slices.Equal(got, []string{"not a Round: 2", "say"}) {
 		t.Errorf("the last two are %q", got)

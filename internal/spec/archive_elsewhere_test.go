@@ -59,3 +59,35 @@ func TestArchive_WhereTheSpecsAreElsewhere(t *testing.T) {
 		}
 	}
 }
+
+// A spec is found again in the history whatever its name has, and whatever a person has set for
+// the searches of their own.
+func TestUnarchive_FindsWhatWasArchived(t *testing.T) {
+	t.Parallel()
+	repo := spectest.Repo(t)
+	const address = "specs/local/a+b (1).md"
+	const below = "specs/local/a+b (1)/c.md"
+	spectest.Write(t, repo, address, spectest.Validated)
+	spectest.Write(t, repo, below, spectest.Validated)
+	spectest.Git(t, repo, "add", "-A")
+	spectest.Git(t, repo, "commit", "-qm", "seed")
+	spectest.Git(t, repo, "config", "grep.patternType", "fixed")
+	find := func() spec.File {
+		f, found := spec.Find(spectest.In(repo), address)
+		if !found {
+			t.Fatal("the spec is not found")
+		}
+		return f
+	}
+	if err := find().Archive(t.Context(), func(string, *spec.Spec) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if err := find().Unarchive(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range []string{address, below} {
+		if got := spectest.Read(t, repo, file); got != spectest.Validated {
+			t.Errorf("%s is back as\n%s", file, got)
+		}
+	}
+}

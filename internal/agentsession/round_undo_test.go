@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/spec/spectest"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
 func TestExtractDispatchedTaskIDs(t *testing.T) {
@@ -112,6 +113,30 @@ func TestUndoRound_NewestOfTwoFolders(t *testing.T) {
 	}
 	if _, err := UndoRound(t.Context(), spectest.In(first, second), "chat"); !errors.Is(err, ErrNothingToUndo) {
 		t.Errorf("error = %v, want ErrNothingToUndo", err)
+	}
+}
+
+// The first commit of a repository can be a round, and is undone like the others. It is found
+// whatever the person has set for the searches of their own.
+func TestUndoRound_OfTheFirstCommit(t *testing.T) {
+	ws, task := t.TempDir(), uuid.New()
+	testrepo.Init(t, ws)
+	spectest.Git(t, ws, "config", "grep.patternType", "fixed")
+	undo := func() (UndoneRound, error) { return UndoRound(t.Context(), spectest.In(ws), "chat") }
+	if _, err := undo(); !errors.Is(err, ErrNothingToUndo) {
+		t.Errorf("without a commit: %v", err)
+	}
+	before := SnapshotSpecs(t.Context(), spectest.In(ws))
+	spectest.Write(t, ws, "specs/a.md", strings.Replace(spectest.Validated, "dispatched_task_id: null", "dispatched_task_id: "+task.String(), 1))
+	if n, err := commitSince(t.Context(), before[0], Round{Message: "write", Reply: "Wrote it.", Thread: "chat"}, nil); err != nil || n != 1 {
+		t.Fatalf("round %d: %v", n, err)
+	}
+	undone, err := undo()
+	if err != nil || undone.Round != 1 || !slices.Equal(undone.Files, []string{"specs/a.md"}) || !slices.Equal(undone.Tasks, []uuid.UUID{task}) {
+		t.Errorf("undid %+v: %v", undone, err)
+	}
+	if _, err := undo(); !errors.Is(err, ErrNothingToUndo) {
+		t.Errorf("after that: %v", err)
 	}
 }
 

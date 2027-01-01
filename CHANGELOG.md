@@ -763,6 +763,12 @@ See [Signing in](https://github.com/changkun/wallfacer/blob/main/docs/guide/gett
 - **Switching to a branch that is gone changes no file.** When a file or a folder had the name of
   that branch, its changes without a commit were lost.
 
+- **A spec comes back from the archive as it was, whatever its name.** One with a plus sign or a
+  parenthesis in its name came back as a draft, and the specs below it stayed archived.
+
+- **A change of a chat can be undone whatever you have set for git.** With
+  `grep.patternType = fixed`, there was nothing to undo, and archived specs came back as drafts.
+
 - **Titles and commit messages of chats count in the costs.** They were in no total before.
 
 - **Enter begins a new line in an empty message.** It did nothing before.
