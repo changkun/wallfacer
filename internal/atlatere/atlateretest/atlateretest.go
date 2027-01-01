@@ -5,12 +5,15 @@
 package atlateretest
 
 import (
+	"context"
 	"encoding/json/v2"
+	"fmt"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
 	"testing"
 
@@ -30,10 +33,19 @@ type Folder struct {
 type Connection struct {
 	State string // the folder for XDG_STATE_HOME
 
-	mu      sync.Mutex
-	state   string
-	folders []Folder
-	silent  bool // see [Connection.KeepFolders]
+	mu     sync.Mutex
+	state  string
+	policy policy
+	silent bool // see [Connection.KeepFolders]
+	asked  int
+	file   string // where the policy is kept, for a [Program]
+}
+
+// policy is what the person has allowed.
+type policy struct {
+	Device       string   `json:"device,omitempty"`
+	SessionStart string   `json:"session_start"`
+	Folders      []Folder `json:"folders"`
 }
 
 // NotConnected is what a person is told of a computer that is not connected. One with Windows cannot
@@ -56,13 +68,11 @@ func Connect(t testing.TB, folders ...string) *Connection {
 	dir, err := os.MkdirTemp("/tmp", "wf")
 	succeed(t, err)
 	t.Cleanup(func() { succeed(t, os.RemoveAll(dir)) })
-	c := &Connection{State: dir, state: "online"}
+	c := &Connection{State: dir, state: "online", policy: policy{Device: Device, SessionStart: "allow"}}
 	for _, f := range folders {
-		c.folders = append(c.folders, Folder{Path: f, Write: true})
+		c.policy.Folders = append(c.policy.Folders, Folder{Path: f, Write: true})
 	}
-	at := filepath.Join(dir, "latere", "devices", "control.sock")
-	succeed(t, os.MkdirAll(filepath.Dir(at), 0o700))
-	socket, err := new(net.ListenConfig).Listen(t.Context(), "unix", at)
+	socket, err := listen(dir)
 	succeed(t, err)
 	server := &http.Server{Handler: c}
 	var done sync.WaitGroup
@@ -72,6 +82,15 @@ func Connect(t testing.TB, folders ...string) *Connection {
 		done.Wait()
 	})
 	return c
+}
+
+// listen opens the socket of a computer.
+func listen(state string) (net.Listener, error) {
+	at := filepath.Join(state, "latere", "devices", "control.sock")
+	if err := os.MkdirAll(filepath.Dir(at), 0o700); err != nil {
+		return nil, err
+	}
+	return new(net.ListenConfig).Listen(context.Background(), "unix", at)
 }
 
 func succeed(t testing.TB, err error) {
@@ -92,7 +111,28 @@ func (c *Connection) Is(state string) {
 func (c *Connection) Share(folders ...Folder) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.folders = folders
+	c.policy.Folders = folders
+}
+
+// AsksFirst has the person be asked before each session.
+func (c *Connection) AsksFirst() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.policy.SessionStart = "ask"
+}
+
+// Asked returns how often somebody has asked it for something.
+func (c *Connection) Asked() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.asked
+}
+
+// Shared returns the folders that the person has shared.
+func (c *Connection) Shared() []Folder {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.policy.Folders
 }
 
 // KeepFolders has the program say no more which folders are shared.
@@ -105,15 +145,75 @@ func (c *Connection) KeepFolders() {
 func (c *Connection) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	answer := map[string]any{"device": Device, "name": "laptop"}
-	switch asked := r.Method + " " + r.URL.Path; {
-	case asked == "GET /v1/status":
-		answer["state"] = c.state
-	case asked == "GET /v1/policy" && !c.silent:
-		answer["session_start"], answer["folders"] = "allow", c.folders
-	default:
+	c.asked++
+	answer, refused := c.answer(r)
+	if refused != "" {
+		w.WriteHeader(http.StatusConflict)
+		answer = map[string]any{"error": map[string]any{"code": refused, "message": "The stand-in refuses", "details": map[string]any{}}}
+	}
+	if answer == nil {
 		http.NotFound(w, r)
 		return
 	}
 	_ = json.MarshalWrite(w, answer, jsonopt.Write)
+}
+
+// answer returns what a request gets, which is nothing for one that the program does not know, or
+// the code of a refusal.
+func (c *Connection) answer(r *http.Request) (answer map[string]any, refused string) {
+	connected := c.state != "not_connected"
+	switch asked := r.Method + " " + r.URL.Path; {
+	case asked == "GET /v1/status":
+		return map[string]any{"device": c.policy.Device, "name": "laptop", "state": c.state}, ""
+	case asked == "GET /v1/policy" && !c.silent && connected:
+		return map[string]any{"device": c.policy.Device, "session_start": c.policy.SessionStart, "folders": c.policy.Folders}, ""
+	case asked == "PUT /v1/policy" && connected:
+		var change struct {
+			Folders []Folder `json:"folders"`
+		}
+		if json.UnmarshalRead(r.Body, &change, jsonopt.Read) != nil {
+			return nil, "device_policy_invalid"
+		}
+		c.policy.Folders = change.Folders
+		return c.keep()
+	case asked == "GET /v1/connect" && !connected:
+		folder := r.URL.Query().Get("folder")
+		terms := policy{SessionStart: r.URL.Query().Get("session_start"), Folders: []Folder{{Path: folder, Write: true}}}
+		problems := []string{}
+		if strings.HasPrefix(folder, "//") {
+			problems = append(problems, "the folder is none")
+		}
+		return map[string]any{
+			"policy": terms, "consent": consentTo(terms), "problems": problems,
+			"facts": factsOf(terms),
+		}, ""
+	case asked == "POST /v1/connect" && !connected:
+		var agreed struct {
+			Policy  policy `json:"policy"`
+			Consent string `json:"consent"`
+		}
+		if json.UnmarshalRead(r.Body, &agreed, jsonopt.Read) != nil || agreed.Consent != consentTo(agreed.Policy) {
+			return nil, "device_not_confirmed"
+		}
+		if c.full() {
+			return nil, "device_limit"
+		}
+		c.policy, c.state = agreed.Policy, "online"
+		c.policy.Device = Device
+		return c.keep()
+	}
+	return nil, ""
+}
+
+// consentTo is a digest of the terms, which are short enough to be their own.
+func consentTo(terms policy) string { return fmt.Sprintf("sha256:%+v", terms) }
+
+func (c *Connection) keep() (map[string]any, string) {
+	if c.file != "" {
+		raw, err := json.Marshal(c.policy, jsonopt.Write)
+		if err != nil || os.WriteFile(c.file, raw, 0o600) != nil {
+			return nil, "device_policy_invalid"
+		}
+	}
+	return map[string]any{"state": c.state}, ""
 }

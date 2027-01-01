@@ -52,6 +52,8 @@ type Config struct {
 	TerminalEnabled bool // WALLFACER_TERMINAL_ENABLED ("true"/"false"), defaults to true when unset
 	// KeepAwake keeps the computer from going to sleep by itself while the server runs.
 	KeepAwake bool // WALLFACER_KEEP_AWAKE, true when unset
+	// ConnectLatere keeps the computer connected to latere.ai, for the agent there.
+	ConnectLatere bool // WALLFACER_CONNECT_LATERE, see atlatere.KeptBy
 	// LookForUpdates asks once a day whether there is a newer release.
 	LookForUpdates bool // WALLFACER_LOOK_FOR_UPDATES, true when unset
 
@@ -102,6 +104,7 @@ var knownKeys = []string{
 	"WALLFACER_HOST_PI_BINARY",
 	"WALLFACER_TERMINAL_ENABLED",
 	"WALLFACER_KEEP_AWAKE",
+	"WALLFACER_CONNECT_LATERE",
 	"WALLFACER_LOOK_FOR_UPDATES",
 	"WALLFACER_NOTIFY_WAITING",
 	"WALLFACER_NOTIFY_FAILING",
@@ -208,6 +211,8 @@ func configOf(values map[string]string) Config {
 			cfg.TerminalEnabled = v != "false"
 		case "WALLFACER_KEEP_AWAKE":
 			cfg.KeepAwake = v != "false"
+		case "WALLFACER_CONNECT_LATERE":
+			cfg.ConnectLatere = ParseBoolFlag(v)
 		case "WALLFACER_LOOK_FOR_UPDATES":
 			cfg.LookForUpdates = v != "false"
 		case "WALLFACER_NOTIFY_WAITING":
@@ -300,6 +305,7 @@ type Updates struct {
 	AgentNice        *string
 	TerminalEnabled  *string
 	KeepAwake        *string
+	ConnectLatere    *string
 	LookForUpdates   *string
 	NotifyWaiting    *string
 	NotifyFailing    *string
@@ -337,6 +343,7 @@ func (u Updates) byName() map[string]*string {
 		"WALLFACER_AGENT_NICE":        u.AgentNice,
 		"WALLFACER_TERMINAL_ENABLED":  u.TerminalEnabled,
 		"WALLFACER_KEEP_AWAKE":        u.KeepAwake,
+		"WALLFACER_CONNECT_LATERE":    u.ConnectLatere,
 		"WALLFACER_LOOK_FOR_UPDATES":  u.LookForUpdates,
 		"WALLFACER_NOTIFY_WAITING":    u.NotifyWaiting,
 		"WALLFACER_NOTIFY_FAILING":    u.NotifyFailing,

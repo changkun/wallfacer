@@ -49,6 +49,9 @@ type HostedAgent struct {
 	Ready   bool   `json:"ready"`
 	Missing string `json:"missing,omitempty"` // a sentence
 	Command string `json:"command,omitempty"` // that a person runs for it
+	Page    string `json:"page,omitempty"`    // says how they install what is missing
+	// Connection says who connects this computer, for a server that can.
+	Connection harness.ConnectedBy `json:"connection,omitempty"`
 }
 
 // AccountProgram is a program that runs the models of an account.
@@ -103,7 +106,7 @@ func accountsOf(computer harness.Computer) []AccountModels {
 			}
 		}
 		if hosted := computer.Hosted; p.Account == account.Latere && hosted != (harness.Hosted{}) {
-			a.Agent = &HostedAgent{Ready: hosted.Ready, Missing: hosted.Missing, Command: hosted.Command}
+			a.Agent = &HostedAgent{Ready: hosted.Ready, Missing: hosted.Missing, Command: hosted.Command, Page: hosted.Page, Connection: hosted.Connection}
 		}
 		if on, err := computer.For(chosen, harness.Need{Toolless: true}); err == nil {
 			h, _ := harness.Lookup(on.Harness)

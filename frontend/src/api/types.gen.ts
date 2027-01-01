@@ -1015,6 +1015,9 @@ export interface Computer {
   seen: string;
 }
 
+/** ConnectedBy is who connects this computer to latere.ai. It is empty for a server that cannot. */
+export type ConnectedBy = 'another' | 'kept' | 'off';
+
 /** connectionState is what a person has to know about the connection to a server. */
 export type ConnectionState = 'connected' | 'connecting' | 'off' | 'refused' | 'signed-out';
 
@@ -1751,6 +1754,10 @@ export interface HostedAgent {
   missing?: string;
   /** that a person runs for it */
   command?: string;
+  /** says how they install what is missing */
+  page?: string;
+  /** Connection says who connects this computer, for a server that can. */
+  connection?: ConnectedBy;
 }
 
 /** An Inbox is what goes no further without the person, over all their workspaces. */
@@ -2055,6 +2062,26 @@ export interface LandingStop {
   detail?: string;
   /** Uncommitted is all that keeps the work from its target, when committing it is enough. */
   uncommitted?: UncommittedFiles[];
+}
+
+/** latereConnection is what has come of it. */
+export interface LatereConnection {
+  /** Terms are what the person has to agree to first. Nothing has changed while there are any. */
+  terms?: LatereTerms;
+}
+
+/** Fact is a sentence of the terms, with what it is about and what follows from it. */
+export interface LatereFact {
+  text: string;
+  items?: string[];
+  note?: string;
+}
+
+/** Terms are what a person allows with a connection. */
+export interface LatereTerms {
+  facts: LatereFact[];
+  /** Consent names them in the answer of the person. Other terms have another one. */
+  consent: string;
 }
 
 /**

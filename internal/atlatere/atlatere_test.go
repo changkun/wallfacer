@@ -4,9 +4,12 @@
 package atlatere_test
 
 import (
+	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/atlatere"
@@ -14,6 +17,7 @@ import (
 	"latere.ai/x/wallfacer/internal/auth/latere/lateretest"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/testenv"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 func TestMain(m *testing.M) { os.Exit(testenv.RunIsolated(m)) }
@@ -48,7 +52,7 @@ func (c *computer) signIn() {
 
 func (c *computer) agent() harness.Hosted {
 	c.t.Helper()
-	return atlatere.Agent(c.t.Context(), func(name string) string { return c.variables[name] }, c.worktrees)
+	return atlatere.Agent(atlatere.Check(c.t.Context(), func(name string) string { return c.variables[name] }, c.worktrees))
 }
 
 func TestTheAgentWorksWhereThePersonHasLetIt(t *testing.T) {
@@ -194,5 +198,36 @@ func TestWhatIsSharedIsNotKnown(t *testing.T) {
 	}
 	if got := c.agent(); got != (harness.Hosted{}) {
 		t.Errorf("there is no home folder, and the agent is %+v", got)
+	}
+}
+
+// An agent that starts together with its server waits until that has connected the computer. It
+// does not wait for what nobody does.
+func TestAnAgentWaitsForTheConnection(t *testing.T) {
+	c := someComputer(t)
+	lookup := func(name string) string { return c.variables[name] }
+	reached := func(ctx context.Context) error {
+		_, err := atlatere.Reached(ctx, lookup, c.worktrees)
+		return err
+	}
+	if err := reached(t.Context()); err == nil || !strings.HasPrefix(err.Error(), atlateretest.NotConnected()) {
+		t.Errorf("nobody connects the computer, and the error is %v", err)
+	}
+	connection := atlateretest.Connect(t, c.worktrees)
+	c.variables[atlatere.KeptBy] = "true"
+	ctx, end := context.WithCancel(t.Context())
+	end()
+	if err := reached(ctx); !errors.Is(err, context.Canceled) {
+		t.Errorf("the agent has ended, and the error is %v", err)
+	}
+	c.variables["XDG_STATE_HOME"] = connection.State
+	connection.Is("starting")
+	asked := connection.Asked()
+	done := make(chan error)
+	go func() { done <- reached(t.Context()) }()
+	testwait.For(t, func() bool { return connection.Asked() > asked })
+	connection.Is("online")
+	if err := <-done; err != nil {
+		t.Errorf("the computer is connected, and the error is %v", err)
 	}
 }

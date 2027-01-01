@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/atlatere/connection"
 	"latere.ai/x/wallfacer/internal/awake"
 	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/logger"
@@ -68,6 +69,7 @@ type ServerComponents struct {
 
 	awake     *awake.Keeper
 	looker    *newer.Looker
+	atLatere  *connection.Keeper
 	folder    *folderlock.Lock // of the configuration
 	tasks     *running.Server  // has the data folder
 	temporary *scratch.Folder  // what is needed only while the server runs
@@ -136,7 +138,8 @@ func (sc *ServerComponents) Shutdown() {
 
 	logger.Main.Info("shutting down runner")
 	sc.Runner.Shutdown()
-	sc.loops.Wait() // they write into the folder that another server may have next
+	sc.atLatere.Stop() // an agent that works there has ended now
+	sc.loops.Wait()    // they write into the folder that another server may have next
 	sc.temporary.Remove()
 	sc.folder.Close()
 	sc.tasks.Close()

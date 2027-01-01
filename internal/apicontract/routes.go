@@ -1537,6 +1537,14 @@ var onComputer = []Route{
 		Tags:        []string{"devices"},
 	},
 
+	// --- The agent at latere.ai ---
+
+	{
+		Method: http.MethodPut, Pattern: "/api/latere/connection", Name: "ConnectLatere",
+		Description: "Keep this computer connected to latere.ai while the server runs, or stop to. The first time it answers with the terms, and nothing has changed: send their consent with the request again.",
+		Tags:        []string{"latere"},
+	},
+
 	// --- Slack ---
 
 	{

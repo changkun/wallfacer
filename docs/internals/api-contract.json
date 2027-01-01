@@ -3,7 +3,7 @@
     "internal/apicontract/routes.go",
     "internal/apicontract/routes_server.go"
   ],
-  "route_count": 375,
+  "route_count": 376,
   "routes": [
     {
       "on": "computer",
@@ -2735,6 +2735,16 @@
       "description": "Shut a device out. What it has open ends at once.",
       "tags": [
         "devices"
+      ]
+    },
+    {
+      "on": "computer",
+      "method": "PUT",
+      "pattern": "/api/latere/connection",
+      "name": "ConnectLatere",
+      "description": "Keep this computer connected to latere.ai while the server runs, or stop to. The first time it answers with the terms, and nothing has changed: send their consent with the request again.",
+      "tags": [
+        "latere"
       ]
     },
     {

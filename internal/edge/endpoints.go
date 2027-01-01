@@ -147,6 +147,9 @@ func (e *Edge) ownEndpoints() map[string]endpoint {
 		"UpdateBackup": {serve: e.backups.UpdateBackup},
 		"MakeBackup":   {serve: e.backups.MakeBackup},
 
+		// The connection of this computer for the agent at latere.ai.
+		"ConnectLatere": {serve: e.latere.ConnectLatere},
+
 		// Sign-in at latere.ai.
 		"Login":    {serve: e.account.Login},
 		"Callback": {serve: e.account.Callback},

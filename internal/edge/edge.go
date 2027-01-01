@@ -40,6 +40,8 @@ type Edge struct {
 	// devices are the others of the person that may use the console. They are set by Start
 	// too.
 	devices deviceRoutes
+	// latere connects this computer to latere.ai. It is set by Start too.
+	latere latereRoutes
 	// awake is of the computer. Start names it when there is one to keep awake.
 	awake *awake.Keeper
 	// looker looks for a newer release. Start names it for a program that may ask for one.

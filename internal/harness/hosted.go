@@ -19,7 +19,23 @@ type Hosted struct {
 	// Missing is a sentence about what whoever is signed in has to do first, and Command what they
 	// run for that.
 	Missing, Command string
+	// Page says how they install what is missing.
+	Page string
+	// Connection says who connects this computer, for a server that can.
+	Connection ConnectedBy
 }
+
+// ConnectedBy is who connects this computer to latere.ai. It is empty for a server that cannot.
+//
+//ts:export ConnectedBy
+type ConnectedBy string
+
+// The connections of a server that can connect this computer.
+const (
+	ConnectionKept     ConnectedBy = "kept"    // the server does, as the person has asked
+	ConnectedByAnother ConnectedBy = "another" // another program does
+	NotConnected       ConnectedBy = "off"     // nobody does, or the person has not allowed what the work needs
+)
 
 // Why is what is missing in one sentence, for where a command has no line of its own.
 func (h Hosted) Why() string {

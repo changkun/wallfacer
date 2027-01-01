@@ -25,6 +25,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/atlatere"
+	"latere.ai/x/wallfacer/internal/atlatere/connection"
 	"latere.ai/x/wallfacer/internal/backup"
 	"latere.ai/x/wallfacer/internal/calendar"
 	"latere.ai/x/wallfacer/internal/calendar/google"
@@ -113,9 +114,13 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	if err != nil { // the person is asked again
 		logger.Main.Warn("which hooks of repositories are allowed is not known", "error", err)
 	}
-	r, err := newRunner(configDir, temporary.Path(), cfg.EnvFile, settings.Config, wsMgr, connection, joined.rules, hookFiles, reg)
+	atLatere := newConnection(configDir, cfg.EnvFile)
+	r, err := newRunner(configDir, temporary.Path(), cfg.EnvFile, settings.Config, wsMgr, connection, atLatere, joined.rules, hookFiles, reg)
 	if err != nil {
 		return nil, err
+	}
+	if settings.ConnectLatere {
+		atLatere.Keep() // before the tasks go on, which may be with the agent there
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), shutdownSignals()...)
@@ -125,6 +130,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 		if err != nil {
 			stop()
 			r.Shutdown()
+			atLatere.Stop()
 			loops.Wait()
 		}
 	}()
@@ -186,6 +192,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 		backup.Place{Config: configDir, Data: cfg.DataDir, EnvFile: cfg.EnvFile}, cmp.Or(cfg.Version, "dev"), e.agenda.tellNoBackup,
 	), cfg.Commands}
 	e.organizations = joined
+	e.latere = latereRoutes{atLatere, cfg.EnvFile}
 	joined.on.load(filepath.Join(configDir, "coordination-opt-in"), settings.lookup("WALLFACER_COORDINATION"))
 	joined.start(ctx, &links{
 		ctx: ctx, loop: loops.Go, app: app, workspaces: wsMgr, rules: joined.rules, on: &joined.on, configDir: configDir, version: cmp.Or(cfg.Version, "dev"),
@@ -246,6 +253,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 		TelemetryShutdown: telemetryShutdown,
 		awake:             e.awake,
 		looker:            e.looker,
+		atLatere:          atLatere,
 		folder:            folder,
 		tasks:             tasks,
 		temporary:         temporary,
@@ -342,12 +350,29 @@ func makeScratch(configDir string) (*scratch.Folder, error) {
 func worktreesIn(configDir string) string { return filepath.Join(configDir, "worktrees") }
 
 // Hosted says whether the agent at latere.ai can work on the tasks of a server with this folder and
-// this env file.
+// this env file. One that is to connect this computer does so when it starts.
 func Hosted(configDir, envFile string) harness.Hosted {
-	return atlatere.Agent(context.Background(), envconfig.Variables(envFile), worktreesIn(configDir))
+	lookup := envconfig.Variables(envFile)
+	found := atlatere.Check(context.Background(), lookup, worktreesIn(configDir))
+	if p, is := errors.AsType[*atlatere.Problem](found); is && p.Kind == atlatere.NotServed && atlatere.IsKept(lookup) {
+		return harness.Hosted{Ready: true}
+	}
+	return atlatere.Agent(found)
 }
 
-func newRunner(configDir, tmpDir, envFile string, env envconfig.Config, wsMgr *workspace.Manager, connection *github.Connection, book *rules.Book, hookFiles *hookfile.Book, reg *metrics.Registry) (*runner.Runner, error) {
+// newConnection returns what keeps this computer connected to latere.ai for the tasks of the server.
+func newConnection(configDir, envFile string) *connection.Keeper {
+	return connection.New(connection.Place{
+		Lookup: func(name string) string { return envconfig.Variables(envFile)(name) }, // as they are now
+		Folder: worktreesIn(configDir),
+		Remember: func(name string, pid int) (func() error, error) {
+			record, err := executor.Remember(agentsIn(configDir), name, pid)
+			return record.End, err
+		},
+	})
+}
+
+func newRunner(configDir, tmpDir, envFile string, env envconfig.Config, wsMgr *workspace.Manager, connection *github.Connection, atLatere *connection.Keeper, book *rules.Book, hookFiles *hookfile.Book, reg *metrics.Registry) (*runner.Runner, error) {
 	worktreesDir := worktreesIn(configDir)
 	if err := os.MkdirAll(worktreesDir, 0o755); err != nil {
 		return nil, fmt.Errorf("create the folder of the working copies: %w", err)
@@ -369,7 +394,7 @@ func newRunner(configDir, tmpDir, envFile string, env envconfig.Config, wsMgr *w
 		WorkspaceManager: wsMgr,
 		Host:             shipping.GitHub{Connection: connection},
 		Rules:            book,
-		Hosted:           func() harness.Hosted { return Hosted(configDir, envFile) },
+		Hosted:           func() harness.Hosted { return atLatere.Agent(context.Background()) },
 		HookFiles:        hookFiles,
 		Reg:              reg,
 	})

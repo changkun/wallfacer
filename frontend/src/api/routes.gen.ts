@@ -73,6 +73,7 @@ import type {
   Invitation,
   IssueList,
   IssueText,
+  LatereConnection,
   LineComment,
   LineHistory,
   LineQuestions,
@@ -1901,6 +1902,14 @@ export interface Routes {
   /** Shut a device out. What it has open ends at once. */
   'DELETE /api/devices/{id}': {
     answer: null;
+  };
+  /** Keep this computer connected to latere.ai while the server runs, or stop to. The first time it answers with the terms, and nothing has changed: send their consent with the request again. */
+  'PUT /api/latere/connection': {
+    body: {
+      on?: boolean;
+      consent: string;
+    };
+    answer: LatereConnection;
   };
   /** The connection to Slack: whether there is one, and whether Slack still takes what is sent. */
   'GET /api/slack': {

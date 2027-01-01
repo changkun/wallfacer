@@ -72,7 +72,7 @@ func openHosted(ctx context.Context, asked harness.Request, environ []string) (*
 	if folder, err = filepath.EvalSymlinks(folder); err != nil {
 		return nil, "", fmt.Errorf("open the folder of the work: %w", err)
 	}
-	computer, err := atlatere.Connected(ctx, lookup, folder)
+	computer, err := atlatere.Reached(ctx, lookup, folder)
 	if err != nil {
 		return nil, "", err
 	}
