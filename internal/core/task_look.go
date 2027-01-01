@@ -19,7 +19,7 @@ var failLookFirst = failure.New(failure.Conflict, "task_look_first",
 // notes when they cannot be read.
 func (b *Board) ChangesToLookAt(ctx context.Context, t *store.Task) ([]look.File, error) {
 	files, err := b.Runner.ToLookAt(ctx, t)
-	if err != nil {
+	if err != nil && ctx.Err() == nil { // otherwise nobody waits for the answer any more
 		logger.Core.WarnContext(ctx, "what a person looks at in a task cannot be read", "task", t.ID, "error", err)
 	}
 	return files, err

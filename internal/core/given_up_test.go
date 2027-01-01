@@ -6,12 +6,14 @@ package core
 import (
 	"bytes"
 	"context"
+	"errors"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
@@ -45,12 +47,23 @@ func TestGivenUp_IsNotInTheLog(t *testing.T) {
 		b.SizesOfTasks(ctx)
 		b.WhatIsThere(ctx)
 	}
-	if ask(); log.Len() == 0 {
-		t.Error("what fails while the page waits is not in the log")
+	looks, _ := newTestHandlerWithMockRunner(t, &runnertest.MockRunner{LooksErr: errors.New("exit status 128")})
+	look := func() {
+		_, err := looks.ChangesToLookAt(ctx, task)
+		if err == nil {
+			t.Error("the changes could be read")
+		}
+	}
+	for _, question := range []func(){ask, look} {
+		log.Reset()
+		if question(); log.Len() == 0 {
+			t.Error("what fails while the page waits is not in the log")
+		}
 	}
 	log.Reset()
 	leave()
-	if ask(); log.Len() > 0 {
+	ask()
+	if look(); log.Len() > 0 {
 		t.Errorf("the log has %s", &log)
 	}
 }
