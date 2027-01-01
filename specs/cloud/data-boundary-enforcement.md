@@ -106,7 +106,7 @@ which is about what the server can read, and the test below holds that the serve
 
 A second path is drafted and not built: a task whose place is
 [the cloud](../shared/places.md#the-cloud). Unlike the channel above, it sends content on purpose: the
-task's prompt, and the task branch pushed to a git remote the user already configured. The agent works
+text of the task, and its branch pushed to a git remote the user already configured. The agent works
 on a machine there, and the server keeps its conversation, which quotes code, because nobody could read or
 answer the task otherwise while the computers are off. It is governed by a different control from an
 allow-list, because there is nothing to redact:
@@ -115,8 +115,9 @@ allow-list, because there is nothing to redact:
    cloud. Signing in changes no task's place, and nothing moves there by itself.
 2. Named before it leaves. The first such task in a workspace asks for confirmation and states what is
    pushed, where, and what the server keeps.
-3. Nothing beside the push, the prompt and the conversation. No environment variable, no local path, and
-   no file outside the pushed history is sent.
+3. Nothing beside the push and [what the server keeps](../shared/places.md#what-is-kept-where) of this one
+   task: its text, its messages, its conversation in the cloud, its checks and the name of the workspace. No
+   environment variable, no local path, and no file outside the pushed history is sent.
 4. Gone with the task. Deleting the task deletes its conversation on the server.
 
 [Places](../shared/places.md#safety) owns these controls and their tests. This spec owns the
@@ -156,4 +157,5 @@ A test of two invariants:
 - This spec answers users who ask "what leaves my machine?": with a coordinator,
   signed in and opted in, presence, an allow-listed metadata projection and spec
   comments. Otherwise nothing. Once there is work in the cloud: additionally, for a task
-  that the person gave a place there, that task's prompt, its branch and its conversation.
+  that the person gave a place there, what
+  [the server keeps of it](../shared/places.md#what-is-kept-where).

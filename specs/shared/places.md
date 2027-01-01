@@ -160,8 +160,8 @@ it [does on a computer](models-not-programs.md):
 
 Latere publishes how
 [Claude Code runs in such a sandbox](https://platform.latere.ai/docs/environments/getting-started)
-with a key that never enters it. That a person signs in there with a plan of Anthropic or OpenAI is
-not planned, see [Open](#open).
+with a key that never enters it. Work in the cloud takes such a key, or credit. The plan of a person
+at Anthropic or OpenAI pays for work on their own computers only, see [Open](#open).
 
 **Landing happens at the git host.** The machine has pushed the branch, and the server lands it by
 the rules of the workspace: it merges the pull request, or has the machine bring the branch up to
@@ -179,7 +179,8 @@ one person has on several devices as well.
 |---|---|---|
 | Text of a task, its place, order, tags and messages; projects, routines, notes, whiteboards | the server, once the workspace is there, else this computer | each computer that has the workspace |
 | How a task stands, what it waits for, results of checks, pull request, costs | whoever leads the task | the server, and the other computers from there |
-| The conversation with an agent, its steps and the changes | where the agent ran: the computer, or the server for a task in the cloud | none. Another device that asks is [shown](#from-another-device) it |
+| The conversation with an agent, its steps and the changes, of a task or a chat in the cloud | the server | each computer that has the workspace |
+| The same of a task or a chat on a computer | that computer | none. Another device that asks is [shown](#from-another-device) it |
 | Code, specs, hooks | the repository | each checkout |
 | Settings of the person, such as the language and the models that they prefer | the server when they are signed in, else this computer | their computers |
 | Folders, programs, limits, which hosts an agent may reach | the computer that it is about | none |
@@ -189,6 +190,16 @@ one person has on several devices as well.
 for each workspace, as sharing a board is, and the question before it says what goes. Being signed
 in sends nothing by itself. Once it is there, a phone has it with the computers off, and another
 computer can open it.
+
+**A task or a chat in the cloud is the same on every device**, also one that was begun on a
+computer. The server has its conversation as it is written, and so a browser and a phone show it
+with the computers off. The computer follows it, shows it like any other, and keeps a copy for the
+time without a network. What a person writes to the agent goes to the server from wherever they are.
+
+**To give a task the cloud puts this one task on the server**, where its workspace is on a computer
+alone: its text, its messages, the conversation from then on, the name of the workspace, and the
+checks and the branch that it is for. What an earlier agent said on the computer stays there, and so
+do the other tasks of the workspace. A chat goes to the cloud in the same way.
 
 **One loop brings the two sides together**, the one that
 [shared boards have](../cloud/local-edge-and-server/shared-board.md#on-the-computer). It compares
@@ -295,6 +306,8 @@ on, because the server has many of them.
   not allowed fails at each.
 - A computer without a wall, and one that has not switched it on, starts nothing that came from the
   server.
+- A task that was made on a computer and given the cloud shows the same conversation there and in a
+  browser, also after the computer was away, and no other task of its workspace is on the server.
 - What the server has of a task on a computer holds nothing of the output, the changes and the
   folders, and what it passes on is not readable there.
 - A device without the key, and a computer that has it switched off, get and give nothing. A request
@@ -355,9 +368,17 @@ place.
 - **How a private repository gets to a machine** that Wallfacer has asked for itself (step 6). Cella
   cannot fill a folder from git yet, so the first command on the machine has to clone, with a
   credential that is added on the way out.
-- **Plans of Anthropic and OpenAI in the cloud.** Whether a person may use theirs on such a machine
-  is for the terms of each to say. Until this is checked, work in the cloud takes an API key or
-  credit.
+- **Plans of Anthropic and OpenAI in the cloud.** No sign-in may be on a machine, and no way is
+  known to use either plan without that. This has been read and not tried:
+  - Claude Code takes a
+    [token that holds for a year](https://code.claude.com/docs/en/authentication#generate-a-long-lived-token).
+    It is sent as a header, so it could be added on the way out like a key. Somebody would have to
+    keep it for the person, and
+    [Anthropic's page on this](https://code.claude.com/docs/en/legal-and-compliance#authentication-and-credential-use)
+    says that a product may not. A person may sign in to the program where it runs, and then the
+    sign-in is on the machine.
+  - Codex [renews its sign-in itself](https://learn.chatgpt.com/docs/auth/ci-cd-auth) and writes it
+    to a file beside it, which only one machine may use. So it cannot be added on the way out.
 - **Which programs work inside the wall.** macOS refuses to start a sandbox inside another one that
   has different rules (tried on macOS 26), and Codex brings one. Claude Code keeps its sign-in in
   the keychain, which the wall closes. Step 2 begins with these two.
