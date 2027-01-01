@@ -258,6 +258,11 @@ describe('a card says what matters in its state', () => {
     expect(control('Merge')).toBeTruthy();
   });
 
+  it('waiting: what its agent says that it asks, also when its answer does not end with that', async () => {
+    const { host } = await card({ status: 'waiting', session_id: 's', updated_at: hoursAgo(3), question: 'How long may it take?', result: 'One question first.\n\nI would take 10 seconds.', evidence: {} }, inColumn);
+    expect(below(host)).toBe('How long may it take? 3h');
+  });
+
   it('waiting: what its agent has done, how much is proven, and the merge', async () => {
     const { host } = await card({ status: 'waiting', updated_at: hoursAgo(30), result: '**The total is right now.** All 12 tests pass.', evidence: { shown: 3 } }, inColumn);
     expect(below(host)).toBe('The total is right now. 3 of 3 1d Merge');

@@ -104,7 +104,7 @@ func (v *verdict) Error() string {
 // ended, and stays what it is unless the work is finished: then the error is a [*verdict] when a
 // hook has not passed.
 func (x *taskRun) atDone(ctx context.Context, err error) error {
-	if err != nil || x.history != nil || x.broken != nil || x.shows.pauses || x.isNeeded() {
+	if err != nil || x.history != nil || x.broken != nil || x.shows.pauses != "" || x.isNeeded() {
 		return err
 	}
 	return x.whileJoined(ctx, x.lookOver)

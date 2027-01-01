@@ -39,10 +39,11 @@ func (b *Board) tryAutoSubmit(ctx context.Context) {
 }
 
 // readyToSubmit reports whether automation may accept the work of a task: its agent has ended by
-// itself, none of its parts is open, and no hook is against it. Work that was accepted and came
-// back waits for the person, and so do the conflicts of a branch that an agent has resolved.
+// itself and asks nothing, none of its parts is open, and no hook is against it. Work that was
+// accepted and came back waits for the person, and so do the conflicts of a branch that an agent
+// has resolved.
 func (b *Board) readyToSubmit(t *store.Task) bool {
-	return t.Status == store.TaskStatusWaiting && !t.HasLeft() && !isLeftToPerson(t) && !t.WaitsForAnswer() && t.Parts.Open() == 0 && t.Landing == nil && t.Syncs == nil &&
+	return t.Status == store.TaskStatusWaiting && t.Question == "" && !t.HasLeft() && !isLeftToPerson(t) && !t.WaitsForAnswer() && t.Parts.Open() == 0 && t.Landing == nil && t.Syncs == nil &&
 		optional.Value(t.StopReason) == "end_turn" && len(t.WorktreePaths) > 0 && len(b.place.Work(t).Lost()) == 0
 }
 

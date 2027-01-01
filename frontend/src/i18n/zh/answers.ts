@@ -786,6 +786,8 @@ export const answers = {
   'Rebase your commits': '请变基本地提交',
   'The agent did not respond and was stopped': 'Agent 没有响应，已被停止',
   'Send it a message to continue': '发一条消息即可继续',
+  'The agent has a question': 'Agent 有问题要问',
+  'Answer it to continue': '回答后即可继续',
   'You stopped the agent': '你停止了 agent',
   'A part of the task is not finished': '任务有一部分没有完成',
   'Have the agent fix it, or accept the work': '请让 agent 修复，或直接验收',

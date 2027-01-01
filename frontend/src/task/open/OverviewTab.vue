@@ -62,7 +62,7 @@ const result = computed(() => {
 /** The question at its end stands above it. */
 const told = computed(() => {
   const text = result.value?.text ?? '';
-  const asked = questionOf(props.task) && text === props.task.result?.trim() ? askedIn(text) : null;
+  const asked = questionOf(props.task) && text === props.task.result?.trim() ? askedIn(text, props.task.question) : null;
   return asked ? asked.before : text;
 });
 

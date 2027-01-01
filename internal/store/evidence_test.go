@@ -94,3 +94,24 @@ func TestEvidence_OfAnEarlierVersion(t *testing.T) {
 		}
 	}
 }
+
+// TestSetQuestion_EndsWithTheAttempt has nobody asked what a new attempt may not need to know.
+func TestSetQuestion_EndsWithTheAttempt(t *testing.T) {
+	s, ctx := newTestStore(t), t.Context()
+	made, err := s.CreateTaskWithOptions(ctx, TaskCreateOptions{Prompt: "Make it dark"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := errors.Join(s.SetQuestion(ctx, made.ID, "How dark?"), s.ForceUpdateTaskStatus(ctx, made.ID, TaskStatusFailed)); err != nil {
+		t.Fatal(err)
+	}
+	if got := mustTask(t, s, made.ID).Question; got != "How dark?" {
+		t.Errorf("it asks %q", got)
+	}
+	if err := s.ResetTaskForRetry(ctx, made.ID, "Make it dark", false); err != nil {
+		t.Fatal(err)
+	}
+	if got := mustTask(t, s, made.ID).Question; got != "" {
+		t.Errorf("a new attempt asks %q", got)
+	}
+}

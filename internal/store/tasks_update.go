@@ -479,6 +479,7 @@ func (t *Task) startOver(newPrompt string, freshStart bool) {
 	t.FailureCategory = ""
 	t.Result = nil
 	t.StopReason = nil
+	t.Question = ""
 	t.Steps, t.Hooks = nil, nil
 	t.Turns = 0
 	t.CommitHashes = nil

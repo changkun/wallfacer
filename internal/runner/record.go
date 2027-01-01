@@ -82,6 +82,11 @@ func (t taskRecord) filesUnchanged(is bool) {
 	t.check("whether files have changed", t.store.SetUnchanged(t.ctx, t.id, is))
 }
 
+// asks stores what the agent asks the person, and with "" that it asks nothing.
+func (t taskRecord) asks(question string) {
+	t.check("what an agent asks", t.store.SetQuestion(t.ctx, t.id, question))
+}
+
 // setSession stores the conversation, for a turn whose answer is not the result.
 func (t taskRecord) setSession(session string, turns int) {
 	t.check("the session", t.store.UpdateTaskSession(t.ctx, t.id, session, turns))

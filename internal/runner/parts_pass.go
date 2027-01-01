@@ -16,7 +16,7 @@ import (
 // is how the workflow has ended, and stays what it is unless the work is finished. What a part has
 // changed is committed and reviewed. An answer is judged by the lead, who has asked for it.
 func (x *taskRun) passPart(ctx context.Context, err error) error {
-	if err != nil || x.history != nil || x.broken != nil || x.shows.pauses || x.isNeeded() {
+	if err != nil || x.history != nil || x.broken != nil || x.shows.pauses != "" || x.isNeeded() {
 		return err
 	}
 	if !x.onlyReads() {

@@ -1,6 +1,6 @@
 // The question with which an agent ends, in its own words and with the choices that it lists.
 import { plainText } from '../../lib/plainText';
-import { lastWords } from '../lastWords';
+import { asksIn, lastWords } from '../lastWords';
 
 const FENCE = /^\s*(?:```|~~~)/;
 
@@ -21,10 +21,16 @@ function paragraphs(text: string): { from: number; text: string }[] {
   return all;
 }
 
-/** Parts an answer that ends with a question: what comes before it, and the question with all that follows. */
-export function askedIn(answer: string | null | undefined): { before: string; question: string } | null {
+/**
+ * Parts an answer that ends with a question: what comes before it, and the question with all that
+ * follows. asks is what the agent has said itself that it asks: what it writes after the question,
+ * such as the choice that it recommends, belongs to it then.
+ */
+export function askedIn(answer: string | null | undefined, asks = ''): { before: string; question: string } | null {
   const last = lastWords(answer);
-  if (!answer || !last?.asks) return null;
-  const from = paragraphs(answer).findLast((p) => plainText(p.text).includes(last.text))?.from ?? 0;
-  return { before: answer.slice(0, from).trim(), question: answer.slice(from).trim() };
+  if (!last?.asks && !asks) return null;
+  const text = answer ?? '';
+  const isIt = ({ text: one }: { text: string }) => (last?.asks ? plainText(one).includes(last.text) : !FENCE.test(one) && asksIn(one));
+  const from = paragraphs(text).findLast(isIt)?.from ?? (last?.asks ? 0 : undefined);
+  return from === undefined ? { before: text.trim(), question: asks } : { before: text.slice(0, from).trim(), question: text.slice(from).trim() };
 }

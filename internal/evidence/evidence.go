@@ -152,7 +152,7 @@ func Read(content []byte, given []string, picture func(name string) ([]byte, err
 	if err != nil {
 		return Handed{}, err
 	}
-	r := reader{given: given, picture: picture, Question: strings.TrimSpace(file.Question), Pictures: map[string][]byte{}}
+	r := reader{given: given, picture: picture, Question: short(file.Question), Pictures: map[string][]byte{}}
 	for _, e := range file.Requirements {
 		r.add(e)
 	}

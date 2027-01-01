@@ -52,7 +52,7 @@ type shows struct {
 	maker   *worker           // who has come to an answer last, of those that change files
 	said    string            // this answer
 	missing []string          // what this agent has not handed in
-	pauses  bool              // it has asked the person something instead
+	pauses  string            // what it has asked the person instead
 	asked   bool              // it was asked for what is missing
 }
 
@@ -67,6 +67,9 @@ func (x *taskRun) openEvidence(ctx context.Context) {
 	s.entries = evidence.Carry(before, s.given)
 	if x.task.Unchanged { // until this run has ended, nobody knows
 		x.filesUnchanged(false)
+	}
+	if x.task.Question != "" { // it has its answer, or is asked something else
+		x.asks("")
 	}
 	if err := x.layOutEvidence(before); err != nil {
 		logger.Runner.Warn("an agent does not find its earlier evidence", "task", x.id, "error", err)
@@ -209,7 +212,11 @@ func (x *taskRun) takeEvidence(ctx context.Context, w *worker, out *agentOutput,
 		now = x.pause(now)
 	}
 	evidence.Follow(s.entries, now.Entries, changed && !x.checkedLast(ctx))
-	s.missing, s.pauses = slices.Concat(now.Missing, evidence.ToRepeat(now.Entries)), now.Question != ""
+	s.missing = slices.Concat(now.Missing, evidence.ToRepeat(now.Entries))
+	if now.Question != s.pauses {
+		s.pauses = now.Question
+		x.asks(s.pauses)
+	}
 	if len(now.Entries) == 0 || !changed && slices.Equal(now.Entries, s.entries) {
 		return
 	}
@@ -337,7 +344,7 @@ func (x *taskRun) pause(handed evidence.Handed) evidence.Handed {
 // unless the run is over with the turn: the work is done, whatever comes of this.
 func (x *taskRun) askForEvidence(ctx context.Context, err error) error {
 	s := &x.shows
-	if err != nil || s.maker == nil || s.pauses || len(s.missing) == 0 || !x.hasToShow() || x.isNeeded() {
+	if err != nil || s.maker == nil || s.pauses != "" || len(s.missing) == 0 || !x.hasToShow() || x.isNeeded() {
 		return err
 	}
 	s.asked = true

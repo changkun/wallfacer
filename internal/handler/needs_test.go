@@ -116,6 +116,9 @@ func TestNeeds_WhyATaskWaits(t *testing.T) {
 		"did not land": {status: store.TaskStatusCommitting, why: "The remote does not take it.", becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
 			return s.StopLanding(ctx, id, store.LandingStop{Problem: store.ProblemRefused, Text: "The remote does not take it."})
 		}},
+		"the agent asks": {status: store.TaskStatusWaiting, why: "The agent has a question. Answer it to continue", becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
+			return s.SetQuestion(ctx, id, "Which one?")
+		}},
 		"waits for another task": {status: store.TaskStatusWaiting, becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
 			other, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "other"})
 			if err != nil {

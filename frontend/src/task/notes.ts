@@ -129,8 +129,9 @@ const ended = (task: Judged & Pick<Task, 'hooks'>, outcome: HookOutcome) => !!ta
 export const isRefused = (task: Judged & Pick<Task, 'hooks' | 'landing'>): boolean => task.status === 'waiting' && !waitsForHost(task) && ended(task, 'failed');
 
 /** What its agent has asked the person at the end of its work, or ''. */
-export function questionOf(task: Judged & Pick<Task, 'landing' | 'held_hooks' | 'result'>): string {
+export function questionOf(task: Judged & Pick<Task, 'landing' | 'held_hooks' | 'question' | 'result'>): string {
   if (task.status !== 'waiting' || waitsForHost(task) || task.asked?.length || task.held_hooks || isCutOff(task)) return '';
+  if (task.question) return task.question;
   const last = lastWords(task.result);
   return last?.asks ? last.text : '';
 }
@@ -143,7 +144,7 @@ export function questionOf(task: Judged & Pick<Task, 'landing' | 'held_hooks' | 
  * request says does not count: that is about the work that is there already, and to accept what
  * waits is what brings it up to date.
  */
-export function leavesOpen(task: Judged & Pick<Task, 'hooks' | 'landing' | 'held_hooks' | 'evidence' | 'result' | 'inbox' | 'alone'>, turnsAlone: number): boolean {
+export function leavesOpen(task: Judged & Pick<Task, 'hooks' | 'landing' | 'held_hooks' | 'evidence' | 'question' | 'result' | 'inbox' | 'alone'>, turnsAlone: number): boolean {
   if (task.status !== 'waiting' || waitsForHost(task)) return false;
   const { landing, evidence } = task;
   return !!landing?.stop || isCutOff(task) || !!pause(task, turnsAlone) || ended(task, 'failed') || ended(task, 'impossible')

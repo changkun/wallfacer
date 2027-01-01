@@ -24,6 +24,11 @@ const unhide = (text: string) => text.replace(/[\ue000-\ue005]/g, (c) => ENDS[c.
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'sentence' });
 const sentencesOf = (markdown: string) => [...segmenter.segment(plainText(hide(markdown)))].map((s) => s.segment.trim()).filter(Boolean);
 
+/** The last question in a paragraph, or nothing. */
+const questionIn = (block: string) => sentencesOf(block).findLast((s) => ASKS.test(s));
+/** Whether a paragraph asks something. */
+export const asksIn = (block: string) => !!questionIn(block);
+
 /** "Done!", "Task complete!" */
 const CHEER = /^\P{L}*[\p{L}'’]+(?:\s[\p{L}'’]+){0,2}\s?!$/u;
 const COLON = /\s*[:：]$/;
@@ -45,7 +50,7 @@ export function lastWords(answer: string | null | undefined): LastWords | null {
   const last = blocks.at(-1);
   if (!last) return null;
   const end = isList(last) ? blocks.findLast((b) => !isList(b)) ?? last : last;
-  const question = [last, end].map((b) => sentencesOf(b).findLast((s) => ASKS.test(s))).find(Boolean);
+  const question = [last, end].map(questionIn).find(Boolean);
   if (question) return { text: unhide(question), asks: true };
   const text = beginning(blocks) ?? sentencesOf(last.split('\n').at(-1)!).at(-1);
   return text ? { text: unhide(text), asks: false } : null;

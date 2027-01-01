@@ -79,6 +79,14 @@ func (s *Store) SetUnchanged(_ context.Context, id uuid.UUID, unchanged bool) er
 	})
 }
 
+// SetQuestion stores what the agent of a task asks its person, and with "" that it asks nothing.
+func (s *Store) SetQuestion(_ context.Context, id uuid.UUID, question string) error {
+	return s.mutateTask(id, func(t *Task) error {
+		t.Question = question
+		return nil
+	})
+}
+
 // EvidencePictures returns the folder with the pictures of the evidence.
 func (s *Store) EvidencePictures(id uuid.UUID) attachment.Folder {
 	return attachment.Folder(filepath.Join(s.dir, id.String(), evidenceFolder))

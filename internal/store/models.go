@@ -284,7 +284,10 @@ type Task struct {
 	Evidence evidence.Count `json:"evidence,omitzero"`
 	// Unchanged is set once its agents have ended their work without a changed file. It is not
 	// set for a task that waits since before there was evidence, of which nobody knows.
-	Unchanged     bool          `json:"unchanged,omitzero"`
+	Unchanged bool `json:"unchanged,omitzero"`
+	// Question is what the agent has asked the person at the end of its last turn, in place of
+	// saying that the work is done. Work that waits for an answer is not finished.
+	Question      string        `json:"question,omitempty"`
 	PromptHistory []string      `json:"prompt_history,omitempty"`
 	RetryHistory  []RetryRecord `json:"retry_history,omitempty"`
 	// ExecutionAttempt counts the times that the task was begun, from 1. RetryHistory has only

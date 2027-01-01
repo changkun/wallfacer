@@ -228,11 +228,16 @@ func TestWhatLeaves_OfAWorkspaceThatIsShown(t *testing.T) {
 
 // A notice can reach Slack. It has the title of a task, and why it waits in words of Wallfacer.
 func TestWhatLeaves_InANotice(t *testing.T) {
-	for status, want := range map[store.TaskStatus][]string{
-		store.TaskStatusWaiting: {"Landing.Stop.Text", "Title"},
-		store.TaskStatusFailed:  {"Title"},
+	for name, tc := range map[string]struct {
+		status store.TaskStatus
+		asks   bool
+		want   []string
+	}{
+		"waiting for an answer": {status: store.TaskStatusWaiting, asks: true, want: []string{"Title"}},
+		"waiting":               {status: store.TaskStatusWaiting, want: []string{"Landing.Stop.Text", "Title"}},
+		"failed":                {status: store.TaskStatusFailed, asks: true, want: []string{"Title"}},
 	} {
-		t.Run(string(status), func(t *testing.T) {
+		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			synctest.Test(t, func(t *testing.T) {
 				a := newManagedAPI(t, t.TempDir())
@@ -241,17 +246,20 @@ func TestWhatLeaves_InANotice(t *testing.T) {
 					t.QueuedAt = nil                                          // with this it starts
 					t.HeldHooks = nil                                         // with this it goes on, because the file is not there
 					t.Parts = store.PartsCount{}                              // with this it waits for its parts
+					if !tc.asks {
+						t.Question = "" // with this it is not at its landing
+					}
 				})
 				a.openStore(t)
 				told := a.listens(t, `{"notify_waiting":true}`)
 				a.automate(t)
 				time.Sleep(aMoment)
-				must(t, a.s.ForceUpdateTaskStatus(t.Context(), task.ID, status))
+				must(t, a.s.ForceUpdateTaskStatus(t.Context(), task.ID, tc.status))
 				time.Sleep(time.Hour) // more than any of them waits to be told
 				said, err := json.Marshal(told(), jsonopt.Write)
 				must(t, err)
-				if got := m.in(said); !slices.Equal(got, want) {
-					t.Errorf("the notice has %v, want %v: %s", got, want, said)
+				if got := m.in(said); !slices.Equal(got, tc.want) {
+					t.Errorf("the notice has %v, want %v: %s", got, tc.want, said)
 				}
 			})
 		})

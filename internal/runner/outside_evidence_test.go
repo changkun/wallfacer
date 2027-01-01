@@ -283,7 +283,12 @@ func TestEdge_AQuestionInPlaceOfEvidence(t *testing.T) {
 	if got, n := b.evidenceOf(task), len(b.taskLaunches()); got != "test: It is dark (old)\n" || n != 2 {
 		t.Errorf("stored is %q after %d turns, want what was shown before and that nothing is asked for", got, n)
 	}
-	b.tell(task, "leave it")
+	if task.Question != "How dark?" {
+		t.Errorf("the task asks %q", task.Question)
+	}
+	if task = b.tell(task, "leave it"); task.Question != "" {
+		t.Errorf("after its answer the task asks %q", task.Question)
+	}
 	if file := readFile(filepath.Join(b.taskDir(task), "evidence", "evidence.json")); !strings.Contains(file, "It is dark") || strings.Contains(file, "question") {
 		t.Errorf("the agent finds %q, want what was shown before", file)
 	}

@@ -241,6 +241,8 @@ func (b *Board) whyItNeedsPerson(ctx context.Context, t *store.Task) stop {
 		return stop{why: "“" + hook.Name + "” failed", do: "Have the agent fix it, or accept the work"}
 	case held:
 		return stop{why: "“" + hook.Name + "” could not run", do: "Run it again, or review the work yourself"}
+	case t.Question != "":
+		return stop{why: "The agent has a question", do: "Answer it to continue"} // without its words, as a notice can go to Slack
 	case ready && t.Evidence.Nothing:
 		return stop{why: "The changes were not checked", do: "Have the agent check them, or merge the work"}
 	case ready && t.Evidence.NotChecked > 0:

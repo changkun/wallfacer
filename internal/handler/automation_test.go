@@ -527,3 +527,29 @@ func TestAutomation_RetriesACrashOnceAgentsCanRunAgain(t *testing.T) {
 		}
 	})
 }
+
+// TestAutomation_LeavesAQuestionToThePerson: the work of an agent that asks something is not
+// finished, whether it has changed files or none.
+func TestAutomation_LeavesAQuestionToThePerson(t *testing.T) {
+	waits(t, func(t *testing.T, a *api, _ func() []notice.Notice) {
+		wantReply(t, a.do(http.MethodPut, "/automation", `{"autosubmit":true}`), http.StatusOK, "")
+		repo := newRepo(t)
+		for name, unchanged := range map[string]bool{"before the first change": true, "after a change": false} {
+			id := a.seed(t, store.TaskStatusInProgress, "sess-1")
+			must(t, a.s.UpdateTaskWorktrees(t.Context(), id, map[string]string{repo: repo}, "task/x"))
+			must(t, a.s.KeepEvidence(t.Context(), id, []evidence.Entry{{Says: "It parses", By: evidence.Output, Run: "tally parse", After: "ok"}}, nil))
+			must(t, a.s.SetUnchanged(t.Context(), id, unchanged))
+			must(t, a.s.SetQuestion(t.Context(), id, "Which one?"))
+			must(t, a.s.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusWaiting))
+			time.Sleep(aMoment)
+			if got := a.status(t, id); got != store.TaskStatusWaiting {
+				t.Errorf("%s: a task with a question is %s", name, got)
+			}
+			must(t, a.s.SetQuestion(t.Context(), id, ""))
+			time.Sleep(aMoment)
+			if got := a.status(t, id); got != store.TaskStatusCommitting {
+				t.Errorf("%s: a task without one is %s", name, got)
+			}
+		}
+	})
+}

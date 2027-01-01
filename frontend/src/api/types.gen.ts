@@ -4512,6 +4512,11 @@ export interface Task {
    * set for a task that waits since before there was evidence, of which nobody knows.
    */
   unchanged?: boolean;
+  /**
+   * Question is what the agent has asked the person at the end of its last turn, in place of
+   * saying that the work is done. Work that waits for an answer is not finished.
+   */
+  question?: string;
   prompt_history?: string[];
   retry_history?: RetryRecord[];
   /**

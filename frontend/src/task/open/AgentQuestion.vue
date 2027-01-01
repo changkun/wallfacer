@@ -14,7 +14,7 @@ const emit = defineEmits<{ reply: [] }>();
 const phone = useMedia(PHONE);
 
 /** The first line of it, where the answer has nothing that is marked as the question. */
-const text = computed(() => askedIn(props.task.result)?.question ?? questionOf(props.task));
+const text = computed(() => askedIn(props.task.result, props.task.question)?.question ?? questionOf(props.task));
 </script>
 
 <template>
