@@ -36,7 +36,7 @@ async function more<Call extends string>({ at = '/board', config = {} as Partial
 describe('the sheet behind More', () => {
   it('has the pages that the bar below it has not, each with one press', async () => {
     const { router } = await more();
-    expect(pages()).toEqual(['Ideas', 'Library', 'Shipping', 'Settings', 'Docs']);
+    expect(pages()).toEqual(['Ideas', 'Library', 'Plan', 'Shipping', 'Settings', 'Docs']);
     await press('Ideas', sheet()!);
     expect(router.currentRoute.value.path).toBe('/notes');
     expect(sheet()).toBeNull();
@@ -50,7 +50,7 @@ describe('the sheet behind More', () => {
     expect(document.querySelector('[role="dialog"][aria-label="Workspaces"]')).not.toBeNull();
   });
 
-  it.each([['/files', 'Library'], ['/artifacts', 'Library'], ['/whiteboard', 'Ideas'], ['/shipping', 'Shipping'], ['/settings?tab=agents', 'Settings'], ['/settings?tab=analytics', 'Settings']])('marks for %s the entry that leads there: %s', async (at, name) => {
+  it.each([['/files', 'Library'], ['/artifacts', 'Library'], ['/whiteboard', 'Ideas'], ['/plan?view=map', 'Plan'], ['/shipping', 'Shipping'], ['/settings?tab=agents', 'Settings'], ['/settings?tab=analytics', 'Settings']])('marks for %s the entry that leads there: %s', async (at, name) => {
     await more({ at });
     expect([...sheet()!.querySelectorAll('[aria-current="page"]')].map((e) => wordsOf(e as HTMLElement))).toEqual([name]);
   });

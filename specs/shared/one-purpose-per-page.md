@@ -68,10 +68,10 @@ that nothing has to be learned twice.
 A person works on a project and not on a function ([Pages around the project](around-projects.md)):
 
 - **Inbox** is new: *What waits for me?*, over all projects and workspaces, with the usual step of each. The calendar of Schedule has only what has a time.
-- **Chat** is the conversation on the page of a project. **Plan** has no entry; a project and the search lead to it.
+- **Chat** is the conversation on the page of a project.
 - **Notes and Whiteboard** are Ideas, and **Files and Artifacts** are the Library: two entries, with a tab for each page.
 - **Agents** is a page of Settings.
-- **Board and Shipping** are below the projects, because they are about all of them.
+- **Board, Plan and Shipping** are below the projects, because they are about all of them.
 
 Usage and Docs are in the menu at the foot, with Settings.
 

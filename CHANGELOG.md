@@ -79,7 +79,6 @@ before you merge it.
 | **Chat** in the sidebar | The page of a project |
 | **Notes** and **Whiteboard** in the sidebar | The tabs of **Ideas** |
 | **Artifacts** in the sidebar | A tab of **Library**, beside **Files** |
-| **Plan** in the sidebar | The tab **Plan** of a project |
 | **Agents** in the sidebar | Settings › **Agents** |
 | **Write up** in Notes | **Summarize** |
 | **Agenda** and **Week** in Schedule | **List** and **Week**, at the right of **Calendar** |

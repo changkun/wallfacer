@@ -1,4 +1,4 @@
-// The project that the page on screen is about, for what marks it in the navigation.
+// The project that the page on screen is about, for a chat that begins there.
 import { computed, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { PLAN, projectOf } from '../lib/links';

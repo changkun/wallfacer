@@ -34,8 +34,8 @@ describe('the bar at the foot of a phone', () => {
   });
 
   it.each([
-    ['/projects/first', 'Projects'], ['/projects/p1?chat=c1', 'Projects'], ['/plan?view=map', 'Projects'], ['/inbox', 'Inbox'],
-    ['/notes', 'More'], ['/shipping', 'More'], ['/settings?tab=agents', 'More'],
+    ['/projects/first', 'Projects'], ['/projects/p1?chat=c1', 'Projects'], ['/inbox', 'Inbox'],
+    ['/plan?view=map', 'More'], ['/notes', 'More'], ['/shipping', 'More'], ['/settings?tab=agents', 'More'],
   ])('marks for %s the entry that leads there: %s', async (at, name) => {
     await show(BottomBar, { pinia, at });
     expect(current()).toEqual([name]);
@@ -153,6 +153,6 @@ describe('the bar at the foot of a phone', () => {
     expect(bar()).toBeNull();
     await press('Navigation');
     // No bar is there that would have them.
-    expect(textsIn(document.querySelector('[role="dialog"] nav')!)).toContain('Inbox Projects Board Schedule Ideas Library Shipping');
+    expect(textsIn(document.querySelector('[role="dialog"] nav')!)).toContain('Inbox Projects Board Schedule Ideas Library Plan Shipping');
   });
 });

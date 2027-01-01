@@ -48,7 +48,7 @@ one thing to be done, and for it they go through four pages and put together the
 | Before | After |
 |---|---|
 | Chat | The conversation of a project, on its page. Earlier ones are in its history |
-| Plan | A tab of the project. A spec opens on a page of its own |
+| Plan | A tab of the project, and stays over all projects. A spec opens there |
 | Board | Stays, over all projects |
 | Shipping | Stays, over all projects: a release belongs to a repository and not to a project |
 | Schedule | Stays |
@@ -101,6 +101,7 @@ Projects         +
 
 All projects
   Board
+  Plan
   Shipping
 
 Chats                    the newest that belong to no project

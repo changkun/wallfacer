@@ -66,7 +66,7 @@ From top to bottom:
   task or a chat of it is at work. That gives way to the menu of the row, Edit and Close, while it is pointed
   at or has the focus. **+** makes a project; once one is closed it is a menu, with **Closed** as the other entry.
   The first project comes last, because it holds what is in no other.
-- **All projects**: Board, Shipping. They have no number, because their work is counted at its project and
+- **All projects**: Board, Plan, Shipping. They have no number, because their work is counted at its project and
   at Inbox already. A dot at Board says that tasks have come up.
 - **Chats** (`chat/ChatRows.vue`): the chats of no project, the newest first, without those in the archive and those of
   a task. Eight at most; with more, **All chats** leads to the list of them, and is marked while that or a chat without a row is open. The names begin on
@@ -84,9 +84,6 @@ newest chat, its newest task on the board and the day it was made (`projects/unu
 any, the project is behind **More**, which opens by itself while the page is about one of them. The first
 project is always there, and so is one in which something waits or runs. An archived task and a note are not
 known to the console at that point, and do not count.
-
-**The plan has no entry.** It marks the project that it is about: that of the open spec, or the one it shows
-(`projects/here.ts`).
 
 **Folded**, the rail has the marks alone, and each of them is where it was: folding moves the edge of the
 rail and nothing in it. The heading of a group keeps its height and is a short line there, or its **+**; the
@@ -144,7 +141,7 @@ there once.
 **More is a sheet that comes from there** (`MoreSheet.vue`), under the thumb that opened it. It
 has what the bar has not, and nothing twice. The workspace is its title, a button that opens the
 menu of workspaces, and below are its branches, the
-other pages (Ideas, Library, Shipping, Settings, Docs), a newer version, the account where the server has a sign-in, and at its foot the search and **New chat**. The chats
+other pages (Ideas, Library, Plan, Shipping, Settings, Docs), a newer version, the account where the server has a sign-in, and at its foot the search and **New chat**. The chats
 of no project are on the page of the first one, because the sheet does not scroll to a list. The
 pages are entries like those of the bar (`PageTile.vue`), each with one press and with its name below the icon, also Settings and
 Docs, which the rail has in a menu. While the page shows one thing and the bar is away, the

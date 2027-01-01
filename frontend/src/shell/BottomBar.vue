@@ -9,7 +9,7 @@ import { vMarker } from '../ui/motion';
 import { useKeyboard } from '../lib/keyboard';
 import { useUiStore } from '../stores/ui';
 import { useBranchesStore } from './branches';
-import { PHONE_PAGES, entryAt, pageOf } from './nav';
+import { PHONE_PAGES, entryAt } from './nav';
 import type { PageSign } from '../ui/pageSign';
 import { usePageSigns } from './pageSigns';
 import PageTile from './PageTile.vue';
@@ -26,8 +26,7 @@ const atMore = computed<PageSign | undefined>(() => (branches.words ? { text: br
 const { up: keyboard } = useKeyboard();
 const { foot } = places;
 
-// The plan is that of a project.
-const current = computed(() => (pageOf(route)?.id === 'plan' ? PHONE_PAGES.find((p) => p.id === 'projects') : entryAt(PHONE_PAGES, route)));
+const current = computed(() => entryAt(PHONE_PAGES, route));
 </script>
 
 <template>

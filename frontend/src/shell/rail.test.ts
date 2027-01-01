@@ -53,13 +53,13 @@ describe('the rail', () => {
     await rail({ chats: [aChat('a', 'Rail')] });
     const groups = [...nav().querySelectorAll('.rail-group')].map((g) => [...g.querySelectorAll('h2, .nav-label')].map((l) => l.textContent));
     expect(groups).toEqual([
-      ['New chat', 'Search'], ['Inbox', 'Schedule', 'Ideas', 'Library'], ['Projects', 'Reports', 'Search', 'General'], ['All projects', 'Board', 'Shipping'], ['Chats', 'Rail'],
+      ['New chat', 'Search'], ['Inbox', 'Schedule', 'Ideas', 'Library'], ['Projects', 'Reports', 'Search', 'General'], ['All projects', 'Board', 'Plan', 'Shipping'], ['Chats', 'Rail'],
     ]);
   });
 
   it('leads to its pages with a press, and marks the one on screen', async () => {
     const { router } = await rail();
-    for (const [name, path] of [['Inbox', '/inbox'], ['Schedule', '/schedule'], ['Ideas', '/notes'], ['Library', '/files'], ['Reports', '/projects/p1'], ['General', '/projects/first'], ['Shipping', '/shipping']]) {
+    for (const [name, path] of [['Inbox', '/inbox'], ['Schedule', '/schedule'], ['Ideas', '/notes'], ['Library', '/files'], ['Reports', '/projects/p1'], ['General', '/projects/first'], ['Plan', '/plan'], ['Shipping', '/shipping']]) {
       await press(name, nav());
       expect([router.currentRoute.value.path, current()]).toEqual([path, [name]]);
     }
@@ -89,15 +89,11 @@ describe('the rail', () => {
     expect(current()).toEqual([name]);
   });
 
-  it('marks the project of the plan: that of the open spec, or the one that it shows', async () => {
-    const { router } = await rail({ answers: { 'GET /specs/tree': aTree({ '/srv/app': [aSpec('specs/a.md', {}, { project: 'p1' }), aSpec('specs/b.md')] }) } });
+  it('marks Plan alone while a spec of a project is open in it', async () => {
+    await rail({ at: '/plan?spec=specs/a.md', answers: { 'GET /specs/tree': aTree({ '/srv/app': [aSpec('specs/a.md', {}, { project: 'p1' })] }) } });
     await useSpecStore().fetchTree();
-    const at = async (address: string) => { await router.push(address); await settle(); return current(); };
-    expect(await at('/plan?spec=specs/a.md')).toEqual(['Reports']);
-    expect(await at('/plan?spec=specs/b.md')).toEqual(['General']);
-    expect(await at('/plan')).toEqual([]);
-    useProjectsStore().show('p2');
-    expect(await at('/plan?view=map')).toEqual(['Search']);
+    await settle();
+    expect(current()).toEqual(['Plan']);
   });
 
   it('names the pages and the projects in a tooltip once it is folded, and keeps what they say', async () => {

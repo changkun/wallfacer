@@ -1,6 +1,6 @@
 # Plan
 
-Plan is where work is written down before an agent does it. The page of a [project](projects.md) has its specs under **Plan**. The page Plan, at `/plan`, has those of all projects; **p** switches between it and the Board, and the search finds it. A spec is a Markdown file that says why something is done, what limits it, what it depends on, and how to tell that it is done. When it is ready, it is dispatched to the [Board](board.md) as a task. [Concepts](concepts.md) shows where specs sit in the whole.
+Plan is where work is written down before an agent does it. The page of a [project](projects.md) has its specs under **Plan**. **Plan** in the sidebar, on a phone under **More**, has those of all projects, and **p** switches between it and the Board. A spec is a Markdown file that says why something is done, what limits it, what it depends on, and how to tell that it is done. When it is ready, it is dispatched to the [Board](board.md) as a task. [Concepts](concepts.md) shows where specs sit in the whole.
 
 ![Plan with the list of specs, an open spec and its contents](images/plan.png)
 

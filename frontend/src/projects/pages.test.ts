@@ -226,4 +226,16 @@ describe('the search', () => {
     await settle();
     expect(router.currentRoute.value.fullPath).toBe('/chat?chat=new');
   });
+
+  it('begins a chat on Plan in the project of the open spec, or in the one that is shown', async () => {
+    const { router } = await openSearch({ tasks: [], answers: { 'GET /specs/tree': aTree({ '/srv/app': [aSpec('specs/a.md', {}, { project: 'p1' }), aSpec('specs/b.md')] }) } });
+    await withProjects(SEARCH);
+    await useSpecStore().fetchTree();
+    const at = async (address: string) => { await router.push(address); await fill(searchField(), 'new chat'); return groups().Actions; };
+    expect(await at('/plan?spec=specs/a.md')).toEqual(['New chat', 'New chat in Reports']);
+    expect(await at('/plan?spec=specs/b.md')).toEqual(['New chat']);
+    expect(await at('/plan')).toEqual(['New chat']);
+    await showProject('p2');
+    expect(await at('/plan?view=map')).toEqual(['New chat', 'New chat in Search']);
+  });
 });
