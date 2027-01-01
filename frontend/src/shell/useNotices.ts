@@ -4,6 +4,7 @@
 import { watch } from 'vue';
 import { useRouter } from 'vue-router';
 import type { Notice } from '../api/types';
+import { noticeText, titleOf } from '../inbox/said';
 import { useToldStore } from '../inbox/told';
 import { askToNotify, mayAskToNotify, mayNotify, notify } from '../lib/notifications';
 import { useSse } from '../lib/useSse';
@@ -17,6 +18,9 @@ import { t } from '../i18n';
 
 /** Long enough for somebody who comes back to the page. */
 const STAYS_MS = 5 * 60_000;
+
+/** The server writes in English. The pop-up and the notification say what the list in the Inbox says. */
+const translated = (notice: Notice): Notice => ({ ...notice, title: titleOf(notice), text: notice.text && noticeText(notice.text) });
 
 export function useNotices() {
   const router = useRouter();
@@ -87,5 +91,5 @@ export function useNotices() {
   watch(mayAskToNotify, () => { if (offered !== undefined) toasts.dismiss(offered); });
 
   // The computer shows it by itself, where it can, when no page says that it does.
-  useSse({ url: () => `/api/notices/stream?shows=${mayNotify.value}`, always: true, listeners: { notice: (data) => { void tell(data as Notice); } } });
+  useSse({ url: () => `/api/notices/stream?shows=${mayNotify.value}`, always: true, listeners: { notice: (data) => { void tell(translated(data as Notice)); } } });
 }
