@@ -121,7 +121,7 @@ field under the thumb, and no button for that.
 |---|---|
 | backlog | the text of the task, what it is blocked by, the requirements |
 | at work | what the agent does now, and its last words, in a room of a fixed height (`WorkingNow.vue`) |
-| waiting | the question, and the result (`AgentResult.vue`) |
+| waiting | the question, and the result (in `ui/LongText.vue`, which cuts a long one) |
 | done | the result, and where it went (`TaskShipping.vue`) |
 | failed | the reason, once: not also under the name |
 

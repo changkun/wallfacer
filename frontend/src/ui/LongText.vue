@@ -1,12 +1,9 @@
 <script setup lang="ts">
-// What the agent says it did. A long answer has half of the window until somebody opens it, so
-// that what is open stays in sight.
+// A text that can be long: it has half of the window until somebody opens it, so that what stands
+// below it stays in sight.
 import { computed, ref, watch } from 'vue';
-import AgentText from '../../files/AgentText.vue';
-import { useSize } from '../../lib/useSize';
-import AppIcon from '../../ui/AppIcon.vue';
-
-defineProps<{ text: string }>();
+import { useSize } from '../lib/useSize';
+import AppIcon from './AppIcon.vue';
 
 /** Less than this is not worth a press. */
 const LEFT = 80;
@@ -28,14 +25,14 @@ watch([isCut, () => size.height], () => {
 
 <template>
   <div>
-    <div ref="box" :class="{ 'result--cut': isCut }"><div ref="content"><AgentText :text="text" /></div></div>
+    <div ref="box" :class="{ 'long-text--cut': isCut }"><div ref="content"><slot /></div></div>
     <button v-if="isLong" type="button" class="btn quiet at-edge" :aria-expanded="all" @click="all = !all">{{ all ? t('Less') : t('More') }} <AppIcon :name="all ? 'chevron-up' : 'chevron-down'" :size="12" /></button>
   </div>
 </template>
 
 <style scoped>
 /* What is cut off ends in the ground, so that nobody takes it for the end. */
-.result--cut {
+.long-text--cut {
   max-height: 50dvh;
   overflow: hidden;
   mask-image: linear-gradient(black calc(100% - 48px), transparent);

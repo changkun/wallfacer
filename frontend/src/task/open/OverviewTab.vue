@@ -5,12 +5,14 @@
 // during it, and then its result.
 import { computed, watch } from 'vue';
 import type { TaskEvent, TaskRecord } from '../../api/types';
+import AgentText from '../../files/AgentText.vue';
 import { t } from '../../i18n';
 import { heldFolders } from '../../landing/line';
 import LineQuestion from '../../landing/LineQuestion.vue';
 import { FAILURE, labelOf } from '../../lib/labels';
 import { useTaskStore } from '../../stores/tasks';
 import CopyButton from '../../ui/CopyButton.vue';
+import LongText from '../../ui/LongText.vue';
 import TeamNews from '../../team/TeamNews.vue';
 import { useTeamStore } from '../../team/team';
 import { dependencies, useDependencies } from '../dependencies';
@@ -18,7 +20,6 @@ import { questionOf } from '../notes';
 import { hasOpenParts, isAgentAtWork, isPart, partsDone } from '../parts';
 import { takenBackBy } from '../takeBack';
 import AgentQuestion from './AgentQuestion.vue';
-import AgentResult from './AgentResult.vue';
 import { problemOf, resultOf } from './events';
 import FoldedPart from './FoldedPart.vue';
 import OpenSection from './OpenSection.vue';
@@ -92,7 +93,7 @@ const blocks = computed(() => waitsFor(props.task).filter((d) => isAhead.value |
     <OpenSection v-if="result && told" title="Result">
       <template #tools><CopyButton :text="result.text" label="Copy result" /></template>
       <p v-if="result.cut" class="overview__quiet">The answer is incomplete.</p>
-      <AgentResult class="overview__result" :text="told" />
+      <LongText class="overview__result"><AgentText :text="told" /></LongText>
     </OpenSection>
 
     <RelatedTasks title="Blocked by" :tasks="blocks" :asked="task.asked" />

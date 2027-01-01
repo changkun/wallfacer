@@ -905,7 +905,7 @@ describe('the overview', () => {
     const height = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) { return this.textContent!.startsWith('A long') ? innerHeight : 40; });
     const answer = (result: string) => ({ 'GET /tasks/t1/events': historyOf([event('output', { result })]) });
     await open({}, answer('A long answer.'));
-    const isCut = () => !!document.querySelector('.result--cut');
+    const isCut = () => !!document.querySelector('.long-text--cut');
     expect(isCut()).toBe(true);
     await press('More');
     expect(isCut()).toBe(false);
