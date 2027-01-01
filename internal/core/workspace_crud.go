@@ -12,7 +12,6 @@ import (
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/look"
-	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/preview"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/specplace"
@@ -139,7 +138,7 @@ func (a *App) ProposedRepository(ctx context.Context, known []workspace.Workspac
 	if folder == "" || slices.ContainsFunc(known, func(ws workspace.Workspace) bool { return slices.Contains(ws.Folders, folder) }) {
 		return nil
 	}
-	branch, err := gitref.Branch(ctx, folder)
+	branch, err := a.place.Repository(folder).Branch(ctx)
 	if err != nil {
 		logger.Core.WarnContext(ctx, "the branch of the proposed folder is not known", "folder", folder, "error", err)
 	}

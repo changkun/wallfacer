@@ -15,8 +15,6 @@ import (
 	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/gitorigin"
-	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/pkg/optional"
 	"latere.ai/x/wallfacer/internal/pkg/watcher"
 	"latere.ai/x/wallfacer/internal/release"
@@ -134,8 +132,8 @@ func (b *Board) dueIn(ctx context.Context, source shipping.Source, last automati
 // releaseNow makes the release that is due, once it has what others have released a moment ago
 // and nothing lands where the command of the repository works.
 func (b *Board) releaseNow(ctx context.Context, folder string, choice shipchoice.Shipping, last automation.Attempt) *Refusal {
-	if gitorigin.IsSet(ctx, folder) {
-		if err := gitremote.Fetch(ctx, folder); err != nil {
+	if repo := b.place.Repository(folder); repo.HasRemote(ctx) {
+		if err := repo.Fetch(ctx); err != nil {
 			return &Refusal{Failure: FailGitFetch, Cause: err}
 		}
 	}
@@ -196,8 +194,8 @@ func (b *Board) releaseAlone(ctx context.Context, source shipping.Source, choice
 
 // isReleased reports whether others have a version by now.
 func (b *Board) isReleased(ctx context.Context, source shipping.Source, version string) (bool, error) {
-	if gitorigin.IsSet(ctx, source.Folder) {
-		return gitremote.HasTag(ctx, source.Folder, version)
+	if repo := b.place.Repository(source.Folder); repo.HasRemote(ctx) {
+		return repo.HasTag(ctx, version)
 	}
 	return source.HasReleased(version), nil
 }

@@ -5,43 +5,15 @@ package core
 
 import (
 	"context"
-	"os"
 	"slices"
 
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/work"
-	"latere.ai/x/wallfacer/internal/workcopy"
 )
-
-// missingTaskWorktrees returns the repo paths whose worktree directories are
-// absent, empty, or not valid git repositories.
-func missingTaskWorktrees(task *store.Task) []string {
-	if task == nil {
-		return nil
-	}
-
-	var missing []string
-	for repo, worktree := range task.WorktreePaths {
-		if worktreeMissing(worktree) {
-			missing = append(missing, repo)
-		}
-	}
-	return missing
-}
-
-func worktreeMissing(path string) bool {
-	if path == "" {
-		return true // git would look at the folder the server runs in
-	}
-	at := workcopy.At(path) // the files can be away, and are written when they are needed
-	_, err := os.Stat(at)
-	return err != nil || !gitfolder.IsIn(at)
-}
 
 // What a task has to be for this.
 var (

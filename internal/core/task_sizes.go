@@ -12,6 +12,7 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -45,7 +46,7 @@ func (b *Board) SizesOfTasks(ctx context.Context) TaskSizes {
 		each.Go(func() error {
 			size, known := b.sizeCache.get(&task)
 			if !known {
-				now, patches, err := readPatches(ctx, b.Store, &task)
+				now, patches, err := b.readPatches(ctx, &task)
 				if err != nil {
 					logger.Core.WarnContext(ctx, "count the changes of a task", "task", task.ID, "error", err)
 					return nil
@@ -67,10 +68,10 @@ func (b *Board) SizesOfTasks(ctx context.Context) TaskSizes {
 
 // sizeOf counts the lines of patches as git writes them. The lines before the first hunk of
 // a file name it and are no change.
-func sizeOf(patches []taskPatch) (size ChangeSize) {
+func sizeOf(patches []place.Patch) (size ChangeSize) {
 	for _, p := range patches {
 		inHunk := false
-		for line := range strings.Lines(p.diff) {
+		for line := range strings.Lines(p.Diff) {
 			switch {
 			case strings.HasPrefix(line, "diff --git "):
 				inHunk = false

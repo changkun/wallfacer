@@ -10,6 +10,7 @@ import (
 	"slices"
 
 	"latere.ai/x/wallfacer/internal/github"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -65,13 +66,13 @@ func (b *Board) ChangedOnGitHub(ctx context.Context, task *store.Task) ([]string
 	if len(folders) == 0 {
 		return nil, nil
 	}
-	task, patches, err := readPatches(ctx, b.Store, task)
+	task, patches, err := b.readPatches(ctx, task)
 	if err != nil {
 		return nil, err
 	}
 	return slices.DeleteFunc(folders, func(folder string) bool {
 		_, pull := task.Pulls[folder]
-		return !pull && !slices.ContainsFunc(patches, func(p taskPatch) bool { return p.workspace == folder })
+		return !pull && !slices.ContainsFunc(patches, func(p place.Patch) bool { return p.Folder == folder })
 	}), nil
 }
 

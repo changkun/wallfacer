@@ -7,12 +7,6 @@ import (
 	"context"
 	"log/slog"
 
-	"latere.ai/x/pkg/cmdexec"
-
-	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
-	"latere.ai/x/wallfacer/internal/pkg/gitorigin"
-	"latere.ai/x/wallfacer/internal/pkg/gitref"
-	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/spec"
 )
@@ -28,18 +22,18 @@ func (b *Board) SharesSpecs(ctx context.Context, places []spec.Place) (share fun
 			continue
 		}
 		folder := place.Folder
-		if at, err := gitref.Tip(ctx, folder, "HEAD"); err == nil {
+		if at, err := b.place.Repository(folder).Commit(ctx, "HEAD"); err == nil {
 			before[folder] = at
 		}
 	}
 	ctx = context.WithoutCancel(ctx)
 	return func() {
 		for folder, was := range before {
-			if at, err := gitref.Tip(ctx, folder, "HEAD"); err != nil || at == was {
+			if at, err := b.place.Repository(folder).Commit(ctx, "HEAD"); err != nil || at == was {
 				continue
 			}
 			if b.LandsFromHere(ctx, folder, b.Record().ShippingFor(folder).Land) == shipchoice.LandPush {
-				b.GoBackground("push-specs", func() { pushBranch(ctx, folder) })
+				b.GoBackground("push-specs", func() { b.pushBranch(ctx, folder) })
 			}
 		}
 	}
@@ -48,12 +42,8 @@ func (b *Board) SharesSpecs(ctx context.Context, places []spec.Place) (share fun
 // pushBranch pushes the branch that a folder has checked out, once: what others do
 // not get now goes along with the next work that lands. Where work goes through
 // pull requests nothing is pushed past them.
-func pushBranch(ctx context.Context, folder string) {
-	branch, err := cmdexec.Git(folder, "branch", "--show-current").WithContext(ctx).Output()
-	if err != nil || branch == "" || !gitorigin.IsSet(ctx, folder) {
-		return
-	}
-	if err := gitremote.Push(ctx, folder, "HEAD:refs/heads/"+gitbranch.Upstream(ctx, folder, branch)); err != nil {
+func (a *App) pushBranch(ctx context.Context, folder string) {
+	if err := a.place.Repository(folder).Push(ctx); err != nil {
 		slog.Warn("the specs of a chat are not pushed", "folder", folder, "err", err)
 	}
 }

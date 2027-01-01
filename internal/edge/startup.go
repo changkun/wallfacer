@@ -43,6 +43,7 @@ import (
 	"latere.ai/x/wallfacer/internal/notice"
 	"latere.ai/x/wallfacer/internal/pkg/folderlock"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/runner"
@@ -135,7 +136,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	loop(r.StartWorktreeHealthWatcher)
 	loop(r.DescribeTasks)
 
-	app := core.New(wsMgr, r, configDir, reg)
+	app := core.New(wsMgr, computer.New(), r, configDir, reg)
 	defer func() {
 		if err != nil {
 			app.Close()

@@ -38,6 +38,7 @@ import (
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/look"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
@@ -441,7 +442,7 @@ func (a *api) start(t *testing.T, workspaces *workspace.Manager) {
 	a.env = filepath.Join(t.TempDir(), ".env")
 	must(t, os.WriteFile(a.env, nil, 0o600))
 	a.r.EnvFilePath = a.env
-	a.app = core.New(workspaces, a.r, a.config, nil)
+	a.app = core.New(workspaces, computer.New(), a.r, a.config, nil)
 	t.Cleanup(func() { // before the test's files are removed
 		a.r.Previews().Close()
 		a.app.Close()

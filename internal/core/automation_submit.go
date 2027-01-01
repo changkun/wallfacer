@@ -10,12 +10,10 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/optional"
 	"latere.ai/x/wallfacer/internal/pkg/watcher"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/work"
-	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 // startAutoSubmitter accepts work that is done when a task changed.
@@ -45,7 +43,7 @@ func (b *Board) tryAutoSubmit(ctx context.Context) {
 // back waits for the person, and so do the conflicts of a branch that an agent has resolved.
 func (b *Board) readyToSubmit(t *store.Task) bool {
 	return t.Status == store.TaskStatusWaiting && !t.HasLeft() && !isLeftToPerson(t) && !t.WaitsForAnswer() && t.Parts.Open() == 0 && t.Landing == nil && t.Syncs == nil &&
-		optional.Value(t.StopReason) == "end_turn" && len(t.WorktreePaths) > 0 && len(missingTaskWorktrees(t)) == 0
+		optional.Value(t.StopReason) == "end_turn" && len(t.WorktreePaths) > 0 && len(b.place.Work(t).Lost()) == 0
 }
 
 // isLeftToPerson reports whether nothing follows by itself on the work of a waiting task,
@@ -55,22 +53,16 @@ func isLeftToPerson(t *store.Task) bool {
 	return held || t.HeldHooks != nil || t.IsCutOff()
 }
 
-// hasNoConflict reports whether no file in the worktrees of a task is in conflict. Files that
-// are away had none, or they would have stayed.
+// hasNoConflict reports whether no file of the work of a task is in conflict.
 func (a *App) hasNoConflict(ctx context.Context, t *store.Task) bool {
-	for folder, worktree := range t.WorktreePaths {
-		if (workcopy.Copy{Folder: folder, Dir: worktree}).State() == workcopy.Away {
-			continue
-		}
-		files, err := gitbranch.Unmerged(ctx, worktree)
-		if err != nil {
-			logger.Core.Warn("a task is not submitted, because its conflicts cannot be read", "task", t.ID, "worktree", worktree, "error", err)
-			return false
-		}
-		if len(files) > 0 {
-			a.incAutoimplementAction("auto_submitter", "skipped_conflict")
-			return false
-		}
+	files, err := a.place.Work(t).InConflict(ctx)
+	switch {
+	case err != nil:
+		logger.Core.Warn("a task is not submitted, because its conflicts cannot be read", "task", t.ID, "error", err)
+		return false
+	case len(files) > 0:
+		a.incAutoimplementAction("auto_submitter", "skipped_conflict")
+		return false
 	}
 	return true
 }

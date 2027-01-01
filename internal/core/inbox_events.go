@@ -15,7 +15,6 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/pkg/watcher"
 	"latere.ai/x/wallfacer/internal/project"
 	"latere.ai/x/wallfacer/internal/rules"
@@ -163,7 +162,7 @@ func (b *Board) proposalFor(ctx context.Context, event automation.Event) (automa
 	folders := b.Folders()
 	for i, name := range RepositoryNames(folders) {
 		// A new task begins at this commit as well.
-		commit, err := gitref.Tip(ctx, folders[i], "HEAD")
+		commit, err := b.place.Repository(folders[i]).Commit(ctx, "HEAD")
 		if err != nil || commit == "" {
 			continue // it is no repository, or has no commit: there is nothing to read
 		}

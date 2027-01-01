@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/spec/spectest"
 )
 
@@ -48,7 +49,7 @@ func TestCommitExplorerEdit_NewFile(t *testing.T) {
 	ws := spectest.Repo(t)
 	spectest.Write(t, ws, "specs/foo.md", "# Foo\n")
 
-	if err := commitExplorerEdit(context.Background(), ws, "specs/foo.md"); err != nil {
+	if err := commitExplorerEdit(context.Background(), computer.New().Repository(ws), "specs/foo.md"); err != nil {
 		t.Fatalf("commitExplorerEdit: %v", err)
 	}
 
@@ -71,7 +72,7 @@ func TestCommitExplorerEdit_TrailerGrepQueryable(t *testing.T) {
 	t.Parallel()
 	ws := spectest.Repo(t)
 	spectest.Write(t, ws, "specs/foo.md", "# Foo\n")
-	if err := commitExplorerEdit(context.Background(), ws, "specs/foo.md"); err != nil {
+	if err := commitExplorerEdit(context.Background(), computer.New().Repository(ws), "specs/foo.md"); err != nil {
 		t.Fatalf("commitExplorerEdit: %v", err)
 	}
 
@@ -98,7 +99,7 @@ func TestCommitExplorerEdit_IsolatesUnrelatedChanges(t *testing.T) {
 
 	// The explorer save.
 	spectest.Write(t, ws, "specs/saved.md", "saved\n")
-	if err := commitExplorerEdit(context.Background(), ws, "specs/saved.md"); err != nil {
+	if err := commitExplorerEdit(context.Background(), computer.New().Repository(ws), "specs/saved.md"); err != nil {
 		t.Fatalf("commitExplorerEdit: %v", err)
 	}
 
@@ -121,7 +122,7 @@ func TestCommitExplorerEdit_NonGitWorkspace(t *testing.T) {
 	ws := t.TempDir()
 	spectest.Write(t, ws, "specs/foo.md", "# Foo\n")
 
-	if err := commitExplorerEdit(context.Background(), ws, "specs/foo.md"); err != nil {
+	if err := commitExplorerEdit(context.Background(), computer.New().Repository(ws), "specs/foo.md"); err != nil {
 		t.Fatalf("non-git workspace must not error, got %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(ws, ".git")); !os.IsNotExist(err) {
@@ -133,13 +134,13 @@ func TestCommitExplorerEdit_IdenticalContentNoOp(t *testing.T) {
 	t.Parallel()
 	ws := spectest.Repo(t)
 	spectest.Write(t, ws, "specs/foo.md", "# Foo\n")
-	if err := commitExplorerEdit(context.Background(), ws, "specs/foo.md"); err != nil {
+	if err := commitExplorerEdit(context.Background(), computer.New().Repository(ws), "specs/foo.md"); err != nil {
 		t.Fatalf("first commit: %v", err)
 	}
 	before := spectest.Git(t, ws, "rev-parse", "HEAD")
 
 	// Re-save identical content: no change, so no new commit.
-	if err := commitExplorerEdit(context.Background(), ws, "specs/foo.md"); err != nil {
+	if err := commitExplorerEdit(context.Background(), computer.New().Repository(ws), "specs/foo.md"); err != nil {
 		t.Fatalf("no-op commit: %v", err)
 	}
 	if after := spectest.Git(t, ws, "rev-parse", "HEAD"); after != before {
@@ -159,7 +160,7 @@ func TestCommitExplorerEdit_LiteralPathspec(t *testing.T) {
 			spectest.Git(t, ws, "add", "a.md")
 			spectest.Write(t, ws, "b.md", "unstaged\n")
 			spectest.Write(t, ws, saved, "saved\n")
-			if err := commitExplorerEdit(context.Background(), ws, saved); err != nil {
+			if err := commitExplorerEdit(context.Background(), computer.New().Repository(ws), saved); err != nil {
 				t.Fatalf("commitExplorerEdit: %v", err)
 			}
 			if files := gitHeadFiles(t, ws); len(files) != 1 || files[0] != saved {
@@ -176,7 +177,7 @@ func TestCommitExplorerEdit_LiteralPathspec(t *testing.T) {
 				t.Errorf("unrelated untracked file became tracked: %q", got)
 			}
 			before := spectest.Git(t, ws, "log", "-1", "--format=%B")
-			if err := commitExplorerEdit(context.Background(), ws, saved); err != nil {
+			if err := commitExplorerEdit(context.Background(), computer.New().Repository(ws), saved); err != nil {
 				t.Fatalf("identical re-save: %v", err)
 			}
 			if after := spectest.Git(t, ws, "log", "-1", "--format=%B"); after != before {

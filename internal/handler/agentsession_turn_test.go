@@ -26,6 +26,7 @@ import (
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/project"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/runner"
@@ -1359,7 +1360,7 @@ func TestAgentTurn_StaysInItsWorkspace(t *testing.T) {
 			}
 			agent := &scriptedAgent{}
 			runner := &runnertest.MockRunner{Backend: agent, On: runnertest.Ready()}
-			h := NewHandler(core.New(wsMgr, runner, configDir, nil))
+			h := NewHandler(core.New(wsMgr, computer.New(), runner, configDir, nil))
 			agent.turns = []scriptedTurn{{
 				stdout:   agentSays("/spec-new specs/local/flow.md title=\"Flow\"\nBody.") + agentReply("s1", reply),
 				onLaunch: func() { openTestBoard(t, h, other.ID) },

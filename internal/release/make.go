@@ -30,6 +30,9 @@ var (
 	ErrTagNotSent  = errors.New("the command made the tag and did not push it")
 )
 
+// A Refused is the answer of a remote that did not take the tag.
+type Refused = gitremote.Refused
+
 // An Order says which release to make.
 type Order struct {
 	Dir    string // the folder of the repository

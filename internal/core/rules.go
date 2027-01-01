@@ -11,7 +11,6 @@ import (
 	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/shipping"
@@ -102,7 +101,7 @@ func (b *Board) LandingOf(ctx context.Context, t *store.Task, folder string) shi
 // LandsFromHere returns how the branch that a folder has checked out gets to others when a
 // person has chosen a way.
 func (b *Board) LandsFromHere(ctx context.Context, folder string, chosen shipchoice.Land) shipchoice.Land {
-	return b.rules.Way(folder, chosen, nil, func() bool { return gitbranch.IsMain(ctx, folder, shipping.BranchOf(ctx, folder)) })
+	return b.rules.Way(folder, chosen, nil, func() bool { return b.place.Repository(folder).IsMain(ctx, shipping.BranchOf(ctx, folder)) })
 }
 
 // lacksReview reports whether agents have to look at the work of a task before it lands.

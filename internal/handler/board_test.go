@@ -9,6 +9,7 @@ import (
 	"latere.ai/x/pkg/metrics"
 
 	"latere.ai/x/wallfacer/internal/core"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
@@ -22,7 +23,7 @@ import (
 // directory again and leave it under TMPDIR.
 func newHandler(t testing.TB, s *store.Store, r runner.Interface, configDir string, workspaces []string, reg *metrics.Registry) *Board {
 	t.Helper()
-	return openTestBoard(t, NewHandler(core.New(workspacetest.One(t, configDir, s, workspaces...), r, configDir, reg)), workspacetest.ID)
+	return openTestBoard(t, NewHandler(core.New(workspacetest.One(t, configDir, s, workspaces...), computer.New(), r, configDir, reg)), workspacetest.ID)
 }
 
 // openTestBoard returns the board of a workspace, which stays open until the test

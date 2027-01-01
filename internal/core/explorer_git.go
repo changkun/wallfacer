@@ -12,7 +12,7 @@ import (
 	"latere.ai/x/pkg/relpath"
 
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/gitcommit"
+	"latere.ai/x/wallfacer/internal/place"
 )
 
 const (
@@ -34,7 +34,7 @@ const (
 	// explorerCommitTimeout bounds the synchronous git commit so a slow
 	// filesystem or a wedged git process cannot block an explorer save
 	// indefinitely. Commits are normally tens of milliseconds; hooks are
-	// skipped with --no-verify so this only guards pathological stalls.
+	// skipped, so this only guards pathological stalls.
 	explorerCommitTimeout = 10 * time.Second
 )
 
@@ -46,12 +46,11 @@ const (
 //	Edit-Source: explorer
 //
 // The message is template-based (no commit-message agent round-trip) to keep
-// saves fast. Hooks are skipped with --no-verify because autosave is in the
+// saves fast. Hooks are skipped because autosave is in the
 // save's critical path.
-func commitExplorerEdit(ctx context.Context, ws, relPath string) error {
+func commitExplorerEdit(ctx context.Context, repo place.Repository, relPath string) error {
 	relPath = filepath.ToSlash(relPath)
-	_, err := gitcommit.Files(ctx, ws, buildExplorerCommitMessage(relPath), []string{relPath}, "--no-verify")
-	return err
+	return repo.Save(ctx, buildExplorerCommitMessage(relPath), relPath)
 }
 
 // buildExplorerCommitMessage assembles the deterministic commit message for an
@@ -91,7 +90,7 @@ func (a *App) CommitExplorerWrite(ctx context.Context, workspace, resolvedFile s
 
 	ctx, cancel := context.WithTimeout(ctx, explorerCommitTimeout)
 	defer cancel()
-	if cerr := commitExplorerEdit(ctx, resolvedWS, rel); cerr != nil {
+	if cerr := commitExplorerEdit(ctx, a.place.Repository(resolvedWS), rel); cerr != nil {
 		logger.Core.Warn("explorer auto-commit failed", "workspace", resolvedWS, "path", rel, "error", cerr)
 	}
 }

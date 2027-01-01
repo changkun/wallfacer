@@ -34,7 +34,8 @@ func TestReadPatches_TaskMergedMeanwhile(t *testing.T) {
 	spectest.Git(t, wt, "commit", "-m", "merged")
 	spectest.Git(t, repo, "merge", "--ff-only", "task/x")
 
-	s := newTestBoard(t).Store
+	b := newTestBoard(t)
+	s := b.Store
 	ctx := t.Context()
 	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "add a line"})
 	must(err)
@@ -44,16 +45,16 @@ func TestReadPatches_TaskMergedMeanwhile(t *testing.T) {
 	must(err)
 
 	must(os.Remove(filepath.Join(wt, ".git")))
-	if _, _, err := readPatches(ctx, s, before); err == nil {
+	if _, _, err := b.readPatches(ctx, before); err == nil {
 		t.Fatal("no error for a worktree that git cannot read")
 	}
 
 	time.Sleep(time.Millisecond) // the clock of the store may be a coarse one
 	must(s.UpdateTaskBaseCommitHashes(ctx, task.ID, map[string]string{repo: base}))
 	must(s.UpdateTaskCommitHashes(ctx, task.ID, map[string]string{repo: testrepo.Tip(t, repo, "HEAD")}))
-	now, patches, err := readPatches(ctx, s, before)
+	now, patches, err := b.readPatches(ctx, before)
 	must(err)
-	if len(patches) != 1 || !strings.Contains(patches[0].diff, "+merged line") {
+	if len(patches) != 1 || !strings.Contains(patches[0].Diff, "+merged line") {
 		t.Errorf("patches = %v, want the merged line", patches)
 	}
 	if !now.UpdatedAt.After(before.UpdatedAt) {

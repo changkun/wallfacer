@@ -292,14 +292,14 @@ func (b *Board) CommentsOnChanges(ctx context.Context, task *store.Task) Discuss
 		d.folders = append(d.folders, filepath.Base(folder))
 	}
 	changed := sync.OnceValue(func() map[string][]gitpatch.File {
-		_, patches, err := readPatches(ctx, b.Store, task)
+		_, patches, err := b.readPatches(ctx, task)
 		if err != nil {
 			logger.Core.WarnContext(ctx, "the comments on the changes of a task have no place", "task", task.ID, "error", err)
 		}
 		files := map[string][]gitpatch.File{}
 		for _, p := range patches {
-			name := filepath.Base(p.workspace)
-			files[name] = append(files[name], gitpatch.Files(p.diff)...)
+			name := filepath.Base(p.Folder)
+			files[name] = append(files[name], gitpatch.Files(p.Diff)...)
 		}
 		return files
 	})

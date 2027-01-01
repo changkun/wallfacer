@@ -13,7 +13,6 @@ import (
 
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/constants"
-	"latere.ai/x/wallfacer/internal/pkg/gitcommit"
 )
 
 // startsWithin is how long an empty chat waits for what git says about a large folder.
@@ -26,7 +25,7 @@ func (b *Board) WhatIsThere(ctx context.Context) agentsession.Folders {
 	var there agentsession.Folders
 	for _, folder := range b.Folders() {
 		there.Code = there.Code || hasCode(folder)
-		changed, err := gitcommit.Changed(ctx, folder)
+		changed, err := b.place.Repository(folder).Uncommitted(ctx)
 		if err != nil {
 			slog.Info("chat: what is not committed is not known", "folder", folder, "err", err)
 		}

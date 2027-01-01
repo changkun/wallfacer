@@ -6,23 +6,14 @@ package core
 import (
 	"context"
 	"fmt"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 
 	"github.com/google/uuid"
 	"golang.org/x/sync/errgroup"
-	"latere.ai/x/pkg/cmdexec"
 
-	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
-	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
-	"latere.ai/x/wallfacer/internal/pkg/gitorigin"
-	"latere.ai/x/wallfacer/internal/pkg/gitpatch"
-	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 // FolderGit is what git says about a folder of the workspace.
@@ -52,7 +43,7 @@ func (b *Board) CollectGitStatuses(ctx context.Context) []FolderGit {
 	g.SetLimit(4) // at most 4 git processes, and at most 4 goroutines
 	for i, ws := range workspaces {
 		g.Go(func() error {
-			results[i] = gitOf(ctx, ws)
+			results[i] = b.gitOf(ctx, ws)
 			results[i].Syncing = b.Runner.Syncing(ctx, ws)
 			return nil
 		})
@@ -61,45 +52,15 @@ func (b *Board) CollectGitStatuses(ctx context.Context) []FolderGit {
 	return results
 }
 
-// gitOf says about a folder as much as can be read. It is asked every few seconds, so git is started
-// only for what has changed since. What cannot be read is left out: the page shows the rest, and
-// a press on one of its buttons shows what is wrong.
-func gitOf(ctx context.Context, folder string) FolderGit {
-	s := FolderGit{Path: folder, Name: filepath.Base(folder)}
-	if !gitfolder.IsIn(folder) {
-		return s
+// gitOf says about a folder as much as can be read. It is asked every few seconds. What cannot be
+// read is left out: the page shows the rest, and a press on one of its buttons shows what is wrong.
+func (a *App) gitOf(ctx context.Context, folder string) FolderGit {
+	now, is := a.place.Repository(folder).State(ctx)
+	return FolderGit{
+		Path: folder, Name: filepath.Base(folder), IsGitRepo: is,
+		Branch: now.Branch, RemoteURL: now.Remote, HasRemote: now.Follows, AheadCount: now.Ahead, BehindCount: now.Behind,
+		MainBranch: now.Main, BehindMainCount: now.BehindMain,
 	}
-	s.IsGitRepo = true
-	s.Branch, _ = gitref.Branch(ctx, folder)
-	s.RemoteURL = gitorigin.Address(folder)
-	followed, _ := gitbranch.Followed(ctx, folder)
-	if followed == "" {
-		return s
-	}
-	s.HasRemote = true
-	s.AheadCount, s.BehindCount, _ = gitbranch.Apart(ctx, folder, "HEAD", followed)
-	s.MainBranch = gitbranch.OfRemote(ctx, folder)
-	if s.Branch != s.MainBranch {
-		_, s.BehindMainCount, _ = gitbranch.Apart(ctx, folder, "HEAD", gitbranch.Remote(s.MainBranch)) // which the remote may not have
-	}
-	return s
-}
-
-// landedDiff returns what a task has brought into a repository, from the commits on record.
-func landedDiff(ctx context.Context, repoPath string, task *store.Task) string {
-	commit := task.CommitHashes[repoPath]
-	if commit == "" {
-		return ""
-	}
-	args := gitpatch.Args("show", commit)
-	if base := task.BaseCommitHashes[repoPath]; base != "" {
-		args = gitpatch.Args("diff", base, commit)
-	}
-	out, err := cmdexec.Git(repoPath, args...).WithContext(ctx).Output()
-	if err != nil {
-		logger.Git.Debug("read what a task has landed", "repo", repoPath, "error", err)
-	}
-	return out
 }
 
 // TaskDiff is what a task changed, as one patch over all its repositories.
@@ -117,8 +78,7 @@ type TaskDiff struct {
 // (done, cancelled or archived) for ever, and that of any other one for constants.DiffCacheTTL
 // (10 s), and both only until the task changes.
 func (b *Board) DiffOf(ctx context.Context, id uuid.UUID) (DiffCacheEntry, *Refusal) {
-	s := b.Store
-	task, err := s.GetTask(ctx, id)
+	task, err := b.Store.GetTask(ctx, id)
 	if err != nil {
 		return DiffCacheEntry{}, &Refusal{Failure: FailTaskNotFound, Cause: err}
 	}
@@ -130,22 +90,19 @@ func (b *Board) DiffOf(ctx context.Context, id uuid.UUID) (DiffCacheEntry, *Refu
 		return entry, nil
 	}
 
-	task, patches, err := readPatches(ctx, s, task)
+	task, patches, err := b.readPatches(ctx, task)
 	if err != nil {
 		return DiffCacheEntry{}, &Refusal{Failure: FailTaskDiff, Cause: err}
 	}
 	var combined strings.Builder
 	for _, p := range patches {
 		if len(task.WorktreePaths) > 1 {
-			fmt.Fprintf(&combined, "=== %s ===\n", filepath.Base(p.workspace))
+			fmt.Fprintf(&combined, "=== %s ===\n", filepath.Base(p.Folder))
 		}
-		combined.WriteString(p.diff)
+		combined.WriteString(p.Diff)
 	}
 	behindCounts := make(map[string]int)
-	for repoPath, worktreePath := range task.WorktreePaths {
-		if _, err := os.Stat(workcopy.At(worktreePath)); err != nil || !gitfolder.IsIn(repoPath) {
-			continue
-		}
+	for repoPath := range task.WorktreePaths {
 		if n, err := b.CountBehind(ctx, task, repoPath); err == nil && n > 0 {
 			behindCounts[filepath.Base(repoPath)] = n
 		}

@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 // TasksOfChat returns the tasks that were proposed in a chat and that the person sees, the
@@ -43,7 +42,7 @@ func (b *Board) tellOfTasks(ctx context.Context, chat string) string {
 		for _, folder := range slices.Sorted(maps.Keys(where)) {
 			if len(t.CommitHashes) > 0 {
 				fmt.Fprintf(&said, ", merged in %s as %s", folder, where[folder])
-			} else if dir := where[folder]; workcopy.At(dir) == dir {
+			} else if dir := b.place.Work(&t).Dir(folder); dir != "" {
 				fmt.Fprintf(&said, ", works in %s", dir)
 			}
 		}

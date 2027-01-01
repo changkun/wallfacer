@@ -5,17 +5,14 @@ package handler
 
 import (
 	"net/http"
-	"os"
 	"sync"
 
 	"github.com/google/uuid"
 	"golang.org/x/sync/errgroup"
 
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 // tasksBehind holds the tasks whose base branches have moved on.
@@ -36,10 +33,7 @@ func (b *Board) ListTasksBehind(w http.ResponseWriter, r *http.Request) {
 	behind := map[uuid.UUID]int{}
 	var checks errgroup.Group
 	checks.SetLimit(8) // each runs git
-	count := func(task *store.Task, repo, worktree string) {
-		if _, err := os.Stat(workcopy.At(worktree)); err != nil || !gitfolder.IsIn(repo) {
-			return
-		}
+	count := func(task *store.Task, repo string) {
 		n, err := b.CountBehind(ctx, task, repo)
 		if err != nil {
 			logger.Handler.Warn("count the commits a task is behind", "task", task.ID, "repo", repo, "error", err)
@@ -55,9 +49,9 @@ func (b *Board) ListTasksBehind(w http.ResponseWriter, r *http.Request) {
 		if task.Status != store.TaskStatusWaiting && task.Status != store.TaskStatusFailed {
 			continue
 		}
-		for repo, worktree := range task.WorktreePaths {
+		for repo := range task.WorktreePaths {
 			checks.Go(func() error {
-				count(&task, repo, worktree)
+				count(&task, repo)
 				return nil
 			})
 		}

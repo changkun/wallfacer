@@ -8,8 +8,7 @@ import (
 	"time"
 
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
-	"latere.ai/x/wallfacer/internal/pkg/gitremote"
+	"latere.ai/x/wallfacer/internal/place"
 )
 
 const (
@@ -25,8 +24,9 @@ const (
 // upstreams keeps what is known of the remotes of folders fresh, so that the numbers of commits to
 // pull are true without a press. All open pages share it, and one folder is fetched at a time.
 type upstreams struct {
-	turn chan struct{}        // held by who fetches
-	next map[string]fetchTime // when a folder is fetched again; guarded by turn
+	place place.Place
+	turn  chan struct{}        // held by who fetches
+	next  map[string]fetchTime // when a folder is fetched again; guarded by turn
 }
 
 type fetchTime struct {
@@ -34,8 +34,8 @@ type fetchTime struct {
 	after time.Duration // the last one
 }
 
-func newUpstreams() *upstreams {
-	return &upstreams{turn: make(chan struct{}, 1), next: map[string]fetchTime{}}
+func newUpstreams(in place.Place) *upstreams {
+	return &upstreams{place: in, turn: make(chan struct{}, 1), next: map[string]fetchTime{}}
 }
 
 // FollowRemotes keeps what is known of the remotes of the workspace fresh until ctx ends, which is
@@ -71,7 +71,7 @@ func (u *upstreams) fetch(ctx context.Context, folder string) {
 	if time.Now().Before(last.at) {
 		return
 	}
-	err := fetchFollowed(ctx, folder)
+	err := u.place.Repository(folder).Refresh(ctx)
 	if ctx.Err() != nil {
 		return // the page was closed, and the next one begins again
 	}
@@ -81,12 +81,4 @@ func (u *upstreams) fetch(ctx context.Context, folder string) {
 		after = min(max(2*last.after, fetchEvery), longestAlone)
 	}
 	u.next[folder] = fetchTime{at: time.Now().Add(after), after: after}
-}
-
-// fetchFollowed asks no remote for a branch that follows none.
-func fetchFollowed(ctx context.Context, folder string) error {
-	if follows, err := gitbranch.Followed(ctx, folder); err != nil || follows == "" {
-		return err
-	}
-	return gitremote.FetchUnseen(ctx, folder)
 }

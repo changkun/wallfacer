@@ -13,8 +13,6 @@ import (
 	"latere.ai/x/wallfacer/internal/atwork"
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/gitref"
-	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/pullreview"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -34,10 +32,11 @@ var ErrNotFetched = errors.New("fetch the commits of the pull request")
 
 // ChangeOfPull returns what a pull request changes, and fetches its commits into folder when
 // they are not there.
-func ChangeOfPull(ctx context.Context, folder string, sub github.Submission) (pullreview.Change, error) {
+func (a *App) ChangeOfPull(ctx context.Context, folder string, sub github.Submission) (pullreview.Change, error) {
+	repo := a.place.Repository(folder)
 	var missing []string
 	for _, commit := range []string{sub.Target, sub.Head} {
-		here, err := gitref.Tip(ctx, folder, commit)
+		here, err := repo.Commit(ctx, commit)
 		if err != nil {
 			return pullreview.Change{}, err
 		}
@@ -46,7 +45,7 @@ func ChangeOfPull(ctx context.Context, folder string, sub github.Submission) (pu
 		}
 	}
 	if len(missing) > 0 {
-		if err := gitremote.FetchCommits(ctx, folder, missing...); err != nil {
+		if err := repo.FetchCommits(ctx, missing...); err != nil {
 			return pullreview.Change{}, fmt.Errorf("%w: %w", ErrNotFetched, err)
 		}
 	}
@@ -61,7 +60,7 @@ func (b *Board) StartReading(sub github.Submission, folder string) {
 		Checker: b.withoutTools(at, store.SandboxActivityPullReview, true),
 	}
 	err := b.Shelf().Fill(b.open, NameOfPull(sub), func(ctx context.Context) (pullreview.Subject, error) {
-		change, err := ChangeOfPull(ctx, folder, sub)
+		change, err := b.ChangeOfPull(ctx, folder, sub)
 		return pullreview.Subject{Title: sub.Title, Author: sub.Author, Text: sub.Text, Change: change}, err
 	}, agents)
 	if err != nil {

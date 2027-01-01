@@ -34,6 +34,7 @@ func TestParts(t *testing.T) {
 	t.Run("the server has nothing of the computer", func(t *testing.T) { theServerHasNothingOfTheComputer(t, all) })
 	t.Run("the core knows of no request", func(t *testing.T) { theCoreKnowsOfNoRequest(t, all) })
 	t.Run("the core signs nobody in", func(t *testing.T) { theCoreSignsNobodyIn(t, all) })
+	t.Run("the code is reached through a place", func(t *testing.T) { theCodeIsReachedThroughAPlace(t, all) })
 }
 
 // importsOf returns what each package of the module and of its dependencies
@@ -150,6 +151,67 @@ func theCoreSignsNobodyIn(t *testing.T, all map[string][]string) {
 			if signsIn(imp) && allowed[pkg] != imp {
 				t.Errorf("%s imports %s", pkg, imp)
 			}
+		}
+	}
+}
+
+// besidePlaces are the packages that decide and still do something to the code of a person, or
+// start an agent, without asking a place. Each says how. What moves behind internal/place leaves the
+// list, and nothing is added to it, see specs/shared/places.md.
+var besidePlaces = map[string][]string{
+	"agentsession": {"executor", "workcopy"},
+	"boardkey":     {"pkg/gitremote"},
+	"codebase":     {"pkg/gitrun"},
+	"coordinator":  {"pkg/gitorigin"},
+	"handler":      {"executor", "pkg/gitblame", "pkg/gitbranch", "pkg/gitcommit", "pkg/gitfolder", "pkg/gitref", "pkg/gitremote", "pkg/gitrun", "workcopy"},
+	"hookfile":     {"pkg/gitref"},
+	"look":         {"pkg/gitchanges", "pkg/gitrun"},
+	"release":      {"pkg/gitorigin", "pkg/gitpast", "pkg/gitref", "pkg/gitremote"},
+	"runner": {
+		"executor", "pkg/gitbranch", "pkg/gitchanges", "pkg/gitcommit", "pkg/gitfolder", "pkg/gitorigin", "pkg/gitpast",
+		"pkg/gitref", "pkg/gitremote", "pkg/gittree", "place/computer", "workcopy",
+	},
+	"shipping":  {"pkg/gitblame", "pkg/gitbranch", "pkg/gitorigin", "pkg/gitref", "pkg/gitremote"},
+	"spec":      {"pkg/gitcommit", "workcopy"},
+	"specplace": {"pkg/gitfolder", "pkg/gitref"},
+}
+
+// The core decides, and a place has the code. So the core itself runs no git and no program, and
+// what else does is known.
+func theCodeIsReachedThroughAPlace(t *testing.T, all map[string][]string) {
+	const inside = module + "internal/"
+	// gitpatch reads and writes the text of a change as well, which needs no repository.
+	reaches := func(imp string) bool {
+		name, ok := strings.CutPrefix(imp, inside)
+		return ok && (strings.HasPrefix(name, "pkg/git") && name != "pkg/gitpatch" || name == "workcopy" || name == "executor" || name == "place/computer")
+	}
+	// Below the border are this computer and what it is made of. The others put a computer
+	// together, or are there for tests.
+	below := []string{"place/computer", "pkg", "workcopy", "executor", "edge", "cli", "migrate", "testenv", "runner/runnertest"}
+	for pkg, imports := range all {
+		name, ours := strings.CutPrefix(pkg, inside)
+		if !ours || slices.ContainsFunc(below, func(part string) bool { return inPart(name, part) }) {
+			continue
+		}
+		var does []string
+		for _, imp := range imports {
+			if reaches(imp) {
+				does = append(does, strings.TrimPrefix(imp, inside))
+			}
+		}
+		slices.Sort(does)
+		if want := besidePlaces[name]; !slices.Equal(does, want) {
+			t.Errorf("%s reaches the code with %q, and the list has %q: ask internal/place, or take out of the list what is gone", name, does, want)
+		}
+	}
+	for name := range besidePlaces {
+		if _, exists := all[inside+name]; !exists {
+			t.Errorf("there is no package %s any more; take it out of the list", name)
+		}
+	}
+	for _, runs := range []string{"os/exec", "latere.ai/x/pkg/cmdexec"} {
+		if slices.Contains(all[core], runs) {
+			t.Errorf("%s imports %s; what runs a program is behind internal/place", core, runs)
 		}
 	}
 }

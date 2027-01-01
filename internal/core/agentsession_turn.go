@@ -465,7 +465,7 @@ func (a *App) applySpecRound(ctx context.Context, t agentTurn, said []string, te
 		}
 		round.number = max(round.number, n)
 		if folder := specs.Place.Folder; n > 0 && !specs.Place.Outside() && t.lands(ctx, folder) == shipchoice.LandPush {
-			pushBranch(ctx, folder)
+			a.pushBranch(ctx, folder)
 		}
 	}
 	return round

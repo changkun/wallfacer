@@ -20,8 +20,6 @@ import (
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/gitref"
-	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/release"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/shipping"
@@ -98,7 +96,7 @@ func (b *Board) ProposalOfOrganization(ctx context.Context, ws workspace.Workspa
 
 // Repositories reads those folders of the workspace that have a commit.
 func (b *Board) Repositories(ctx context.Context, ws workspace.Workspace) []shipping.Source {
-	folders := slices.DeleteFunc(b.Folders(), func(folder string) bool { return !gitref.HasCommit(folder) })
+	folders := slices.DeleteFunc(b.Folders(), func(folder string) bool { return !b.place.Repository(folder).HasCommit() })
 	sources := make([]shipping.Source, len(folders))
 	var reads errgroup.Group
 	reads.SetLimit(ReadAtOnce)
@@ -398,7 +396,7 @@ func notReleased(err error, output string) *Refusal {
 	said := func(f failure.Failure, output string) *Refusal {
 		return &Refusal{Failure: f, Cause: err, Details: map[string]any{"output": strings.TrimSpace(output)}}
 	}
-	remote, isRefused := errors.AsType[*gitremote.Refused](err)
+	remote, isRefused := errors.AsType[*release.Refused](err)
 	switch {
 	case isRefused:
 		return said(failReleaseRefused, remote.Output)

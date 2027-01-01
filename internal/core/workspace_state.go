@@ -7,7 +7,6 @@ import (
 	"context"
 
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/gitorigin"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
@@ -51,7 +50,7 @@ func (b *Board) State(ctx context.Context) WorkspaceState {
 		Pages:          b.Pages().Dir(),
 	}
 	for _, folder := range b.Folders() {
-		if !gitorigin.IsSet(ctx, folder) {
+		if !b.place.Repository(folder).HasRemote(ctx) {
 			state.Local = append(state.Local, folder)
 		}
 	}

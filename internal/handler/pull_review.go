@@ -73,7 +73,7 @@ func (b *Board) PullToReview(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	change, err := core.ChangeOfPull(r.Context(), q.Get("folder"), sub)
+	change, err := b.ChangeOfPull(r.Context(), q.Get("folder"), sub)
 	if errors.Is(err, core.ErrNotFetched) {
 		fail(w, r, core.FailPullNotTaken, err)
 		return
