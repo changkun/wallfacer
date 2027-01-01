@@ -4,6 +4,7 @@
 import { ref } from 'vue';
 import type { TaskRecord } from '../../api/types';
 import type { HookRun, LandingStop } from '../../api/types.gen';
+import AppIcon from '../../ui/AppIcon.vue';
 import CommitChanges from './CommitChanges.vue';
 import HookShown from './HookShown.vue';
 
@@ -14,7 +15,7 @@ const opened = ref(false);
 <template>
   <div>
     <details v-if="stop.detail" class="stop__output" @toggle="opened = true">
-      <summary>Output</summary>
+      <summary>Output <AppIcon name="chevron-right" :size="12" /></summary>
       <HookShown v-if="by && opened" :at="`/tasks/${task.id}/hooks`" :run="by" />
       <pre v-else-if="!by" tabindex="0">{{ stop.detail }}</pre>
     </details>
@@ -23,11 +24,25 @@ const opened = ref(false);
 </template>
 
 <style scoped>
-.stop__output summary {
+.stop__output > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
   color: var(--ink-3);
   font-size: var(--fs-sm);
   line-height: max(24px, var(--touch));
+  list-style: none;
   cursor: pointer;
+}
+.stop__output > summary::-webkit-details-marker {
+  display: none;
+}
+.stop__output > summary:hover {
+  color: var(--ink);
+}
+.stop__output[open] > summary > svg {
+  rotate: 90deg;
 }
 .stop__output pre {
   max-height: 200px;
