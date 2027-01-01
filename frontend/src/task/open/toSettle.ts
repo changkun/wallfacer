@@ -30,8 +30,8 @@ export function useToSettle(task: () => TaskRecord) {
       key: 'merge', name: '', text: fromServer(stop.text), standing: asksToLook(stop) ? 'unclear' : 'failed', word: '',
       below: stop.detail || stop.uncommitted ? { is: more, props: { task: task(), stop, by } } : undefined,
       fix: by?.outcome === 'failed' ? stop.text : undefined,
-      // The hooks that a person allows first are the main step of the task.
-      step: held ? undefined : { id: 'done', ...actions.acceptAgain(task(), stop) },
+      // The hooks that a person allows first are the main step of the task, and to commit their own changes comes before to merge.
+      step: held ? undefined : { id: 'done', ...actions.acceptAgain(task(), stop), ...(stop.uncommitted && { merges: false }) },
     }];
   }
 

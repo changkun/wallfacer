@@ -142,7 +142,8 @@ describe('the open task', () => {
     const stop = { problem: 'in_the_way' as const, text: 'main in tally cannot be updated because of your uncommitted changes in a.go, b.go, c.go and 1 more.', uncommitted };
     const { server } = await open({ landing: { accepted_at: '', stop } }, { 'POST /tasks/{id}/done': { status: 'ok' } });
     expect([...document.querySelectorAll('[aria-label="Files to commit"] li')].map((li) => li.textContent)).toEqual(uncommitted[0]!.files);
-    await press('Commit');
+    expect(control('Retry merge').classList).not.toContain('merges');
+    await press('Commit and merge');
     expect(server.sent('POST /tasks/t1/done')).toEqual([{ commit_changes: true }]);
   });
 

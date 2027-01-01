@@ -20,7 +20,7 @@ const listed = computed(() => props.uncommitted.some((of) => of.files.some((file
     <ul v-if="listed" aria-label="Files to commit">
       <li v-for="file in files" :key="file">{{ file }}</li>
     </ul>
-    <button type="button" class="btn quiet merges" title="Commit and merge" :disabled="busy(task)" @click="run(task, 'done', { commit_changes: true })">Commit</button>
+    <button type="button" class="btn quiet merges" :disabled="busy(task)" @click="run(task, 'done', { commit_changes: true })">Commit and merge</button>
   </div>
 </template>
 

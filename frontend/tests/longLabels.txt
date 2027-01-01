@@ -21,6 +21,8 @@ task/actions.ts: Rebase on the base branch
 task/actions.ts: Update pull request
 # What ends the pause.
 task/notes.ts: Reply to continue
+# It does both, and Merge is beside it.
+task/open/CommitChanges.vue: Commit and merge
 # The name of a field for a screen reader: beside it is one for the agent.
 task/open/TaskRemarks.vue: Message to the team
 task/open/TaskRemarks.vue: Reply to the team

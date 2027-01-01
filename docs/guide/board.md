@@ -173,7 +173,7 @@ Work that waits to be merged is not lost and does not fail. If it cannot be merg
 | The card says | What you can do |
 |---|---|
 | **No commit message** | No agent could write one. **Retry merge** asks you for it. |
-| **Uncommitted changes** | You have uncommitted changes in a file that the work changes too. Select **Commit** in the task to commit the files that it names, and to merge the work after that. You can also commit or stash them yourself. Wallfacer changes nothing in them. |
+| **Uncommitted changes** | You have uncommitted changes in a file that the work changes too. Select **Commit and merge** in the task to commit the files that it names, and then merge the work. You can also commit or stash them yourself. Wallfacer changes nothing in them. |
 | **Push rejected** | The remote does not take the push, for example because the branch is protected. If it takes pull requests only, choose them under [Shipping](shipping.md#setup). |
 | **Pull request closed** | Someone closed it without merging. **Retry** opens another one. |
 | **Needs review** | The work changes files that a person has to look at, by your [settings](shipping.md#setup) or a [rule of your organization](rules.md). Look at them under **Changes**, then merge. |

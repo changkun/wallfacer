@@ -236,7 +236,7 @@ before you merge it.
   **Settings › Execution**. It was one.
 
 - **Uncommitted changes that are in the way of a merge can be committed in the task.**
-  **Commit** takes only the files that it names.
+  **Commit and merge** takes only the files that it names.
 
 ### Automation
 
