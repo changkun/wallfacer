@@ -4,8 +4,13 @@
 package harness
 
 import (
+	"cmp"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"slices"
 	"strings"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // Reason is why an agent CLI gave up, where that decides what to do next.
@@ -39,7 +44,7 @@ func (o *Output) Reason(beside string) Reason {
 	if o.because != nil {
 		return *o.because
 	}
-	words := strings.ToLower(o.Answer + "\n" + beside)
+	words := strings.ToLower(cmp.Or(o.raw, o.Answer) + "\n" + beside)
 	have := func(groups [][]string) bool {
 		return slices.ContainsFunc(groups, func(group []string) bool {
 			return !slices.ContainsFunc(group, func(word string) bool { return !strings.Contains(words, word) })
@@ -53,4 +58,28 @@ func (o *Output) Reason(beside string) Reason {
 	default:
 		return ReasonOther
 	}
+}
+
+// withoutJSON is an error as a person reads it. Where a CLI passes on the JSON that a service has
+// answered, the sentence in it stands in its place.
+func withoutJSON(text string) string {
+	begins := strings.IndexByte(text, '{')
+	if begins < 0 {
+		return text
+	}
+	var answer struct {
+		Message string `json:"message"`
+		Error   struct {
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	from := jsontext.NewDecoder(strings.NewReader(text[begins:]))
+	if json.UnmarshalDecode(from, &answer, jsonopt.Read) != nil {
+		return text
+	}
+	said := cmp.Or(answer.Error.Message, answer.Message)
+	if said == "" {
+		return text
+	}
+	return text[:begins] + said + text[begins+int(from.InputOffset()):]
 }

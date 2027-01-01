@@ -212,6 +212,7 @@ type Output struct {
 	Shortened bool
 
 	because  *Reason
+	raw      string          // the error as the program has printed it, where Answer is not that
 	requests map[string]bool // those that are in SoFar
 }
 
@@ -234,7 +235,10 @@ func (o *Output) add(e Event) {
 		o.worked, o.closing = true, 0
 	case KindResult, KindError:
 		o.Ended, o.Failed = true, e.Kind == KindError
-		o.Answer, o.StopReason, o.because = e.Text, e.StopReason, e.because
+		o.Answer, o.StopReason, o.because, o.raw = e.Text, e.StopReason, e.because, ""
+		if said := withoutJSON(e.Text); o.Failed && said != e.Text {
+			o.Answer, o.raw = said, e.Text
+		}
 		if o.Answer == "" && len(o.Said) > 0 {
 			o.Answer = o.Said[len(o.Said)-1]
 		}

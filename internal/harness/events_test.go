@@ -421,6 +421,31 @@ func TestReason(t *testing.T) {
 	}
 }
 
+// What a service has answered in JSON is no text for a person, and its type still tells why.
+func TestRead_AnErrorInJSON(t *testing.T) {
+	t.Parallel()
+	for answer, want := range map[string]string{
+		`API Error: 529 {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"},"request_id":"req_1"}`: "API Error: 529 Overloaded",
+		`{"message":"The model is gone."} Try again.`: "The model is gone. Try again.",
+		`unexpected {"error":"gone"}`:                 `unexpected {"error":"gone"}`,
+		`{"error":{"type":"gone"}}`:                   `{"error":{"type":"gone"}}`,
+		`cannot read {{name}}`:                        `cannot read {{name}}`,
+		"exit code 1":                                 "exit code 1",
+	} {
+		line, err := json.Marshal(map[string]any{"type": "result", "is_error": true, "result": answer}, jsonopt.Write)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := Read(Claude, string(line)).Answer; got != want {
+			t.Errorf("%s reads %q, want %q", answer, got, want)
+		}
+	}
+	limit := Read(Claude, `{"type":"result","is_error":true,"result":"API Error: 429 {\"error\":{\"type\":\"rate_limit_error\",\"message\":\"Too many requests\"}}"}`)
+	if got := limit.Reason(""); got != ReasonLimit {
+		t.Errorf("a limit that only the type names has reason %v", got)
+	}
+}
+
 // FuzzRead checks that no output breaks an adapter.
 func FuzzRead(f *testing.F) {
 	for _, seed := range []string{"", "{", "{}\n{}", "\x00{\"session_id\":\"x\"}", `{"type":"result","usage":{}}`, `{"type":"assistant","message":"text"}`, `{"type":"item.completed","item":[]}`} {
