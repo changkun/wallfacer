@@ -75,8 +75,8 @@ As it was before this spec:
 The last row is the important one. A server that runs agents for many people runs
 code of strangers next to each other, which needs isolation that wallfacer does
 not have. As long as agents run on edges, the server needs none, and code stays
-where it is. Runs on a remote machine stay the subject of the
-[hosted executor](latere-integration/topos-remote-executor.md).
+where it is. Work on a machine in the cloud, which the server leads and does not
+run itself, is the subject of [Places](../shared/places.md).
 
 It stays one program. The two commands put different parts around the same core:
 
@@ -343,7 +343,7 @@ Latere, so comments work with each provider.
 | [third-party-oidc](../identity/third-party-oidc.md) | GitHub is out of scope; gaps are closed in `authkit` | GitHub is a provider. This spec replaces that one |
 | [multi-user-collaboration](../identity/multi-user-collaboration.md) | No people or organizations in wallfacer; one process per organization | Wallfacer has both; one process for all |
 | [latere-integration](latere-integration.md) | Identity is Latere's | Sign-in is any provider's. The platform's features still need Latere |
-| Platform-native, dropped since | A hosted board is no goal | Stays. The server runs no agents |
+| Platform-native, dropped since | A hosted board is no goal | The server runs no agents. A person can put a workspace there for their other devices, which is drafted in [Places](../shared/places.md) |
 
 Signing in with GitHub gives access to nothing. What wallfacer may do in a
 person's repositories is a connection of its own, kept on the edge:
@@ -397,7 +397,8 @@ person's repositories is a connection of its own, kept on the edge:
 
    It is enough for seeing and discussing each other's work, and it can grow into the
    other one. It does for the boards of a team: since 2026-12-27 they have
-   [their tasks on the server](local-edge-and-server/shared-board.md), and one's own board stays on the computer.
+   [their tasks on the server](local-edge-and-server/shared-board.md), and one's own board stays on the computer
+   unless the person [puts it on the server](../shared/places.md#what-is-kept-where), which is drafted.
 2. **Organizations of its own, or those of the provider?** GitHub, Latere and
    Keycloak each have groups of their own shape, and Google has none. Suggested:
    wallfacer's own. Taking over members from a provider can be added.

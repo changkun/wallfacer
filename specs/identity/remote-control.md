@@ -9,12 +9,18 @@ affects:
   - internal/handler/
 effort: large
 created: 2026-04-19
-updated: 2026-12-25
+updated: 2027-01-01
 author: changkun
 dispatched_task_id: null
 ---
 
 # Remote Control
+
+> **What no longer fits.** This page sends commands to a computer. In
+> [Places](../shared/places.md) a person gives a task that computer as its place, and to stop or
+> answer it is a change of the task, so no command is sent. Of this page remain seeing what
+> only a computer has, which is encrypted there, the choice of a computer, what is shown
+> while one is away, and the record of what was done.
 
 ## Problem
 
@@ -128,8 +134,10 @@ capabilities. Remote control uses it.
 
 - **Paid-features gate.** Remote control is gated by identity alone. Wallfacer
   has no billing surface and no paid tier to gate on.
-- **Session sync / mirror.** The local instance stays source of truth for its
-  task data. The coordinator relays; it does not mirror.
+- **Keeping what it passes on.** The coordinator relays, and keeps nothing of an
+  answer. What a person has on the server for all their devices, and how work is started
+  on another computer, is in [Places](../shared/places.md): a task is given that computer
+  as its place, without a command.
 - **Metering.** Remote viewing is not metered and produces no charge; local
   runs still cost on local credentials.
 

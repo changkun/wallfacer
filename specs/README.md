@@ -79,7 +79,8 @@ Specs that serve both tracks. These define interfaces and behaviors that local p
 | [sessions-that-spawn-and-fork.md](shared/sessions-that-spawn-and-fork.md) | Vague | Both | Two open questions about a conversation that begins with all that another one knows: as an action of a person on a task, and for the tasks of a spec. |
 | [shared-notes-and-files.md](shared/shared-notes-and-files.md) | Complete | Both | The pictures of a task go to the team with its text, and a note does when its author shares it. |
 | [one-purpose-per-page.md](shared/one-purpose-per-page.md) | Complete | Both | Each page of the console answers one question and has its next step at the top: ten pages in place of eleven, Mission Control as a view of Plan, a page for files and one for the artifacts, notes that begin with a recording or a text, several drawings that go to an agent. |
-| [core-api-and-clients.md](shared/core-api-and-clients.md) | **Validated** | Both | What Wallfacer does, and what it says about it, is written once in Go, so that the console and a native app for each system use the same code. Which package belongs to which layer, where each route is answered, what native means, and what the app for the Mac will need. |
+| [core-api-and-clients.md](shared/core-api-and-clients.md) | **Validated** | Both | What Wallfacer does, and what it says about it, is written once in Go, for a computer and for a server, so that the console and a native app for each system use the same code. Which package belongs to which layer, what the two programs give the core, where each route is answered, what native means, and what the app for the Mac will need. |
+| [places.md](shared/places.md) | Drafted | Both | The work on a task is done on this computer, on another one of the person, or on a machine in the cloud that exists for the task. Who leads it in each place, what the server and the computers keep for each other, and what an agent can reach. |
 | [around-projects.md](shared/around-projects.md) | **Validated** | Both | A project is a page: the conversation with its agent, and its work from what waits for the person to what is released. One Inbox for all that waits. The agent of a chat can change the board, and hears when its tasks end. |
 | [agents-and-workflows.md](shared/agents-and-workflows.md) | Complete | Both | One engine runs what the drawing of a workflow shows: Implement is a workflow with one agent, a step can send work back, agents hand on work by messages. The page begins with who has the work, and a workflow is changed as a list |
 | [task-hooks.md](shared/task-hooks.md) | Drafted | Both | The agent of a task tests its own work and shows how each requirement was checked. At four moments Wallfacer runs the commands and instructions that the person has set, with Review as a ready one, in place of the test agent, the check before landing and the preparation of a preview. Unbuilt; two questions are open. |
@@ -160,11 +161,11 @@ graph LR
 Signing in is optional in every mode on one's own machine:
 
 1. **Local anonymous (today):** runs on the user's machine, no auth. Filesystem storage, host execution.
-2. **Local authenticated (default-available):** same binary, signed in to latere.ai via the public client. Records belong to the account, and spec comments are shared through latere.ai; code and execution stay local.
-3. **Hosted execution (Phase 3+, gated by demand):** a task the user sets to `hosted` runs as an agent session on the Latere platform ([topos-remote-executor.md](cloud/latere-integration/topos-remote-executor.md)). The repository travels by git; the session's workload, credentials, model access and budget are the platform's.
-4. **Hosted board (undecided):** the board itself running as a hosted workload, with hosted execution only ([cloud-infrastructure.md](cloud/cloud-infrastructure.md)).
+2. **Local authenticated (default-available):** same binary, signed in to latere.ai via the public client. Records belong to the account, and spec comments are shared through latere.ai; code and execution stay local. A person can put a workspace on the server for their other devices ([places.md](shared/places.md), drafted).
+3. **Work in the cloud (Phase 3+, gated by demand):** a task that the person gives a place there runs on a machine of the Latere platform, led by the server, while the computers are off ([places.md](shared/places.md)). The repository travels by git, and no key is on the machine.
+4. **A server for everybody (undecided):** whether somebody runs a public server on which people can put their workspaces. A team can run its own.
 
-Why no wallfacer-owned sandbox or control plane? The platform composes sandbox lifetime, credential injection, repository delivery and budgets into one session. A second composition in wallfacer would need the same guarantees and a second audit trail.
+Why no wallfacer-owned sandbox? The platform has sandbox lifetime, network and credential injection. Its own agent runs there as a session, which composes all of it. The program of another maker runs in a sandbox that Wallfacer asks the platform for.
 
 ---
 
@@ -193,8 +194,8 @@ Shipping needs the landing queue and is the frame for GitHub and for production.
 ## Ordering Rationale
 
 **Identity / platform convergence:**
-- Multi-user collaboration is stale on purpose: its tenant model, its permissions and its presence inside one process do not fit the code. It is refreshed when a hosted board is decided, against organization roles.
-- Remote control is designed on the coordination connection and unbuilt; it follows presence and the metadata projection there.
+- Multi-user collaboration is stale on purpose: its tenant model, its permissions and its presence inside one process do not fit the code. It is refreshed against organization roles when the core is on the server ([places.md](shared/places.md)).
+- Remote control is designed on the coordination connection and unbuilt. What [places.md](shared/places.md) leaves of it follows the core on the server.
 
 **Within local product:**
 - Two feature specs (host-mounts, terminal-ui) are designed and unbuilt. One refactor spec (internal-consolidation) is built in part. None is scheduled; each is dispatchable after validation.
@@ -203,8 +204,8 @@ Shipping needs the landing queue and is the frame for GitHub and for production.
 **Within cloud platform:**
 - [latere-integration.md](cloud/latere-integration.md) is the umbrella; read it first.
 - Axis A continues on the connection that exists: presence, then the metadata projection, then remote control.
-- The hosted executor is the only Latere remote executor. Its first end-to-end run waits on the issuer letting wallfacer's sign-in client mint a token for `api.latere.ai`.
-- The hosted board waits on a product decision and on the repository question in its spec.
+- The hosted executor comes first of the two ways to run in the cloud, and both follow the core on the server ([places.md](shared/places.md#steps)). Its first end-to-end run waits on the issuer letting wallfacer's sign-in client mint a token for `api.latere.ai`.
+- The hosted board is replaced by the core on the server ([places.md](shared/places.md)). Who runs a public server is open.
 
 **Cross-track:**
 - Sandbox runtime (scheduling, isolation, hardening) is the Latere platform's Environments capability. Wallfacer does not call it; a hosted agent session opens its own workload.

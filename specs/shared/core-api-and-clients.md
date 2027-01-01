@@ -29,56 +29,66 @@ and Android. Each has to feel like the best apps of its system, so each draws wi
 has for that. All need the same tasks, agents and settings, so what Wallfacer does, and what it has
 to say about it, is written once in Go. Above it stands only what shows it.
 
+The same Go code works on the computer of a person and on a server. On a computer it needs no server
+and no sign-in: tasks, data and agents are all there. On a server it goes on while every computer is
+off. Where agents work, and what the two sides keep for each other, is in [Places](places.md).
+
 ## The layers
 
 ```mermaid
 flowchart TB
-  subgraph apps["Native apps, later"]
-    apple["Mac, iPhone<br/>Swift"]
-    others["Windows, Linux, Android<br/>each in its own way"]
-  end
-  subgraph run["wallfacer run: today, and where there is no app"]
+  subgraph clients["What a person sees"]
+    apple["Mac, iPhone<br/>Swift, later"]
+    others["Windows, Linux, Android<br/>each in its own way, later"]
     console["Console<br/>Vue, in a browser"]
   end
-  subgraph go["In Go, the same for all"]
-    api["API of a computer<br/>edge, handler, apicontract"]
-    screen["What a screen says<br/>screen"]
-    core["Core<br/>core, work, runner, store, agentsession, …"]
-    system["System<br/>processes, terminal, notices, sleep"]
+  subgraph computer["On a computer: the app, or wallfacer run"]
+    api["API<br/>edge, handler, apicontract"]
+    screena["What a screen says<br/>screen"]
+    corea["Core<br/>core, work, automation, schedule, …"]
+    desk["This computer<br/>runner, worktrees, terminal, notices"]
     files[("Files<br/>~/.latere, the repositories")]
-    api --> screen --> core
-    api --> core --> system
-    core --> files
-    api --> system
+    api --> screena --> corea
+    corea --> desk
+    corea --> files
   end
-  subgraph shared["wallfacer web: where a team meets"]
-    page["Pages of the server<br/>Vue, in a browser"]
-    serverapi["API and rules of the server<br/>server, apicontract"]
+  subgraph shared["On a server: wallfacer web"]
+    serverapi["API<br/>server, apicontract"]
+    screenb["What a screen says<br/>the same"]
+    coreb["Core<br/>the same"]
+    people["People, organizations, rules"]
     db[("Postgres")]
-    page --> serverapi --> db
+    serverapi --> screenb --> coreb
+    serverapi --> people
+    coreb --> db
+    people --> db
   end
-  latere["Latere<br/>sign-in, models"]
-  apple --> api
-  others --> api
-  console --> api
-  api -->|"with the sign-in of the computer"| serverapi
-  api --> latere
+  cloud["Machines in the cloud<br/>one for each task"]
+  clients --> api
+  clients --> serverapi
+  corea <--> coreb
+  coreb --> cloud
 ```
+
+The core on the server is [to be built](#steps), and so are the apps. Today `wallfacer web` has
+people, organizations and the boards that a team shares.
 
 | Layer | Packages | Knows | Never |
 |---|---|---|---|
-| Core | `internal/core` and what it uses: `work`, `runner`, `store`, `agentsession`, `workspace`, `envconfig`, `spec`, … | tasks, chats, projects, automation, agents, settings, git | a request, a route, a page, or which program it is in |
-| System | `internal/awake`, `internal/notice`, `internal/executor`, `internal/pkg/pty`, … | the operating system | tasks |
+| Core | `internal/core` and what it uses: `work`, `store`, `automation`, `schedule`, `project`, `rules`, … | tasks, chats, projects, automation, settings, and what is to be done next | a request, a route, a page, a folder, or which program it is in |
+| Places, to be built as a border | `internal/place`, above `runner`, `workcopy` and `executor` | the code, git, the programs of agents, and how work is done on a machine | what is to be done next |
+| System | `internal/awake`, `internal/notice`, `internal/pkg/pty`, … | the operating system | tasks |
 | Screens, to be built | `internal/screen` | what there is to say about a task, a chat or a project, and what a person can do with it now | a layout, a color, a platform, a request |
 | API | `internal/handler`, `internal/apicontract`, `internal/failure`, `internal/reply` | how a request becomes a call of the core, and what is answered | decides something that the automation or another client needs too |
-| Programs | `internal/edge` for a computer, `internal/server` for a team. A command of `internal/cli` starts either, and the app starts the first | who asks, what is mounted, what the computer has | each other, or the command that started them |
+| Programs | `internal/edge` for a computer, `internal/server` for the people who are signed in. A command of `internal/cli` starts either, and the app starts the first | who asks, what is mounted, which place and which storage the core gets | each other, or the command that started them |
 | Clients | `frontend/`, later the apps | the contract, and how its platform looks and feels | a rule of its own about what may be done, or about what is said |
 
-An arrow goes down only. The core has two things that everybody else holds:
+An arrow goes down only, and the two cores speak as equals. The core has two things that everybody
+else holds:
 
 ```go
-// An App is everything that Wallfacer has and does on this computer: the workspaces, their
-// boards, the agents, the settings and the connections of the person.
+// An App is everything that Wallfacer has and does for a person: the workspaces, their boards, the
+// agents, the settings and the connections.
 type App struct{ … }
 
 // A Board is one open workspace with all that belongs to it alone: its tasks, its chats, its
@@ -159,14 +169,26 @@ A card comes in the stream of its workspace, and again whenever something about 
 that changes with the time, such as a start that was missed, is sent when that moment comes. A
 client never works out a sentence or a button from the fields of a task.
 
-### Where it is kept
+### One core, two programs
 
-- **A computer has files and no database**, with the app as with `wallfacer run`: tasks, chats and
-  settings in `~/.latere`, code and specs in the repositories. The core reads and writes
-  them. A client asks the API and opens none of them itself.
-- **The server has a database**, because many people change the same there. It runs no agent and
-  has no code, so it needs no `internal/core`. What it has to decide in the same way as a computer
-  is in packages that both use: `teamboard`, `rules`, `joining`, `coordinator`.
+The core decides the same on a computer and on a server, and is given what differs:
+
+| | On a computer | On a server |
+|---|---|---|
+| Storage, one interface | files: `~/.latere`, and no database | Postgres, because many people change the same there |
+| Place where agents work, one interface | this computer | machines in the cloud |
+| Who asks | the person whose computer it is | everybody who is signed in |
+| Which tasks it leads | those that have their place here | those in the cloud |
+| Beside it | terminal, previews, notices, calendars of the computer | sign-in, people, organizations, rules, boards of a team |
+
+- **A client opens no file and no table.** It asks the API.
+- **The server has no code and runs no agent.** What belongs to a repository, such as specs and
+  hooks, the core asks of a place, and it is not there without one.
+- **What the two keep for each other** has one place where it is changed, see
+  [What is kept where](places.md#what-is-kept-where).
+
+Until the core is on the server, what it has to decide in the same way as a computer is in packages
+that both use: `teamboard`, `rules`, `joining`, `coordinator`.
 
 ### What belongs where
 
@@ -189,16 +211,21 @@ Every route is in one list, `apicontract`, and says where:
 
 | `on` | Answered by | Is about |
 |---|---|---|
-| `computer` | the app or `wallfacer run` | code, tasks, agents, chats, files, terminal, calendars, settings of this computer |
-| `server` | `wallfacer web` | people, organizations, invitations, rules, boards that a team shares, what they spend |
+| `computer` | the app or `wallfacer run` | code, files, terminal, previews, calendars and settings of this computer |
+| `server` | `wallfacer web` | people, organizations, invitations, rules, what a team spends |
+| `both`, with the core on the server | whichever program is asked | workspaces, tasks, chats, projects, routines, notes |
 
-No address is on both, apart from `/api/live`, which carries the streams of whichever program is
-asked. A client therefore needs one description of the API, with one way to call it
-and generated types, and the address of a route tells it whom to ask.
+Until then the routes about tasks and chats say `computer`, and those about the boards of a team
+`server`. `/api/live`, which carries the streams of whichever program is asked, is on both today. A
+client needs one description of the API, with one way to call it and generated types. Whom it asks
+depends on where it is:
 
-What runs on a computer asks only the computer. What the server has of it, such as a team's
-board, comes through the computer, which holds the one sign-in, keeps what it has read for the time
-without a network, and hides what the person may not see.
+**At a computer, a client asks only that computer.** What the server has comes through it: it holds
+the one sign-in, keeps what it has read for the time without a network, and hides what the person
+may not see. **Elsewhere, a client asks the server**, which has the routes that say `server` or
+`both`. Those of a computer are not there. The one exception is what an agent said and changed
+there, which an app on a phone can [have passed on](places.md#from-another-device), encrypted. A
+phone in the same network can ask the computer itself, without a server.
 
 ## The apps
 
@@ -225,11 +252,11 @@ something, the frames while a long chat scrolls, and the time from a press to it
 | App | Made with | Where the Go part is |
 |---|---|---|
 | Mac | SwiftUI, and AppKit for long lists and text | in the app |
-| iPhone | SwiftUI, and UIKit for the same | on the computer that the phone is connected to |
+| iPhone | SwiftUI, and UIKit for the same | on the server, or on a computer in the same network |
 | Windows | Decided with the app. Microsoft recommends WinUI 3 for new ones | in the app |
 | Linux | Decided with the app. GTK 4 comes closest to a standard there | in the app |
-| Android | Decided with the app | on the computer that the phone is connected to |
-| Browser | Vue, as today | on the computer that opened the page, or that the device is connected to |
+| Android | Decided with the app | on the server, or on a computer in the same network |
+| Browser | Vue, as today | on whichever of the two the page came from |
 
 The Mac and the iPhone share types, calls, texts and the parts that are the same on both, such as a
 card. Their windows and their ways through the app are their own. A phone is a client only: it runs
@@ -256,39 +283,13 @@ Wallfacer.app
 - **It uses less than all of it.** The app has its own windows to choose a folder, its own
   notices, menu bar and shortcuts, so it leaves out `PickFolder` and everything that is about a
   browser. The rest is the same: tasks, chats, streams, terminal, settings.
-- **It reaches the server through the Go part.** The person signs in once for the computer. What
-  the app keeps for a person on every computer, and what it asks of Latere, goes the way of a
-  team's board: the core has the sign-in and the last copy, and the API gives it to the app.
+- **It reaches the server through the Go part.** The person signs in once for the computer. The core
+  has the sign-in and the last copy of what is on the server, and the API gives it to the app.
 - **It takes over what is there.** The folder with the tasks and settings is the same one, and
   only one program has it at a time (`internal/running`). An app that finds `wallfacer run` at work
   asks to end it.
 - **It lets other devices in,** when the person wants that in the settings. Its Go part then serves
   the API to their phone, and the console to a browser, as `wallfacer run` does.
-
-## A computer elsewhere
-
-Tasks and agents are to be on the computer of a person or in the cloud, as the person likes. This
-is a direction, and nothing of it is built.
-
-**A computer in the cloud is the same Go part on a machine of its own, one for each person.** The
-core reads and writes files: code, worktrees, chats, specs. It works there as it does at home, and
-the agents of two people are apart because their machines are. The server of a team still runs no
-agent. The other way, one core for many people on a database, would need most of the core to be
-written again, and a way to keep their agents apart besides.
-
-To be decided before it is built:
-
-- **How a client reaches a computer.** Today it is asked at the address that the client has come
-  from, which takes the same network or Tailscale. A server can pass it on, and then code and the
-  output of agents go through the server, against the
-  [data boundary](../cloud/data-boundary-enforcement.md), unless they are encrypted from end to end.
-- **How a client shows more than one computer**, and names the one that it asks.
-- **How a task moves** from one to another. For a [team](../cloud/local-edge-and-server/shared-board.md)
-  the text, the messages and the branch go along, and the conversation with the agent does not.
-- **What wakes a machine** that has stopped because nobody used it, when a routine is due.
-- **Whose accounts** the agents use there.
-- **Where the machine comes from.** The sandboxes of Cella keep their files over a stop. This has
-  been read and not tried.
 
 ## Steps
 
@@ -299,8 +300,9 @@ To be decided before it is built:
 | 3 | `internal/core` has everything that works without a request: boards, automation, chats, projects, shipping, what is shared with a team. `internal/handler` is the API above it. | done |
 | 4 | What only requests use so far and changes something moves down, one subject at a time. A subject is moved when the next change is made to it. | |
 | 5 | `internal/screen` says what the console works out by itself today, one subject at a time, and the console shows that and drops its own. First the card and the actions of a task (`task/actions.ts`, `task/notes.ts`, `board/facts.ts`), then the steps of an agent and the story of a task (`steps/`, `task/open/story.ts`), then projects, shipping, the schedule and the Inbox. | |
-| 6 | Types, calls and texts in Swift are generated from the contract and the tables of texts. | with the app for the Mac |
-| 7 | The app for the Mac, and after it the one for the iPhone. | |
+| 6 | The core works above a place and a storage that it is given, and then on the server too, see [the steps there](places.md#steps). | |
+| 7 | Types, calls and texts in Swift are generated from the contract and the tables of texts. | with the app for the Mac |
+| 8 | The app for the Mac, and after it the one for the iPhone. | the iPhone needs 6 to work with the computers off |
 
 ## Decisions
 
@@ -341,10 +343,15 @@ network and every page in a browser. `edge` listens in one place (`listen`). Wha
 there is the return of a sign-in to the browser, the previews, the settings for other devices, and
 the check of the page that a request comes from.
 
-**An app asks the server through a computer and not itself.** Two sign-ins on one computer would
-end at different times, and the app would have to know which tasks a team may see. The way over the
-Go part costs one step on the same computer. A phone goes the same way over the computer that it is
-connected to.
+**An app at a computer asks the server through that computer and not itself.** Two sign-ins on one
+computer would end at different times, and the app would have to know which tasks a team may see.
+The way over the Go part costs one step on the same computer. A phone has no Go part of its own, and
+asks the server itself.
+
+**One core for a computer and a server**, where the server could also keep its own rules for what it
+has. Automation, the schedule and what a screen says would then exist twice, and a task in the cloud
+would behave differently from one on a computer. The price is that the core may not open a folder or
+start a program itself, which it does in many places today.
 
 **The API keeps the name `internal/handler`.** The core leaves it instead, so that addresses,
 tests and types of the API stay where they are.

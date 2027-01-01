@@ -10,7 +10,7 @@ affects:
   - internal/coordinator/
 effort: large
 created: 2026-05-30
-updated: 2026-12-25
+updated: 2027-01-01
 author: changkun
 dispatched_task_id: null
 ---
@@ -47,13 +47,20 @@ own workload in Environments, clones from Repos, calls Models, and is billed
 under one budget. Wallfacer therefore needs no second copy of that composition
 (sandbox creation, credential custody, worktree transport).
 
-## The rule: one client of the Agents capability
+## The rule: a session where there can be one, else a sandbox
 
-For a run on the platform, wallfacer dispatches work to **Agents** and to nothing
-beneath it. Wallfacer never creates a sandbox, never stores a file in Storage on a
-task's behalf, never holds a provider key for a remote run, and never moves a
-worktree into a remote machine. The session does each of those for itself,
-under the platform's authorization and budget.
+Work on the platform is started in one of two ways, by the program that does it
+([Places](../shared/places.md#the-cloud)):
+
+- **The platform's own agent** runs as a session of **Agents**, and Wallfacer calls
+  nothing beneath it. The session opens its machine, clones the repository and
+  reaches the model for itself, under the platform's authorization and budget.
+- **The program of another maker**, such as Claude Code or Codex, runs in a sandbox
+  of **Environments**. Agents runs only its own loop, so Wallfacer makes the sandbox,
+  starts the program there and reads what it prints.
+
+In both, no key is on the machine, and Wallfacer stores no file in Storage and moves
+no working copy: the code travels by git.
 
 | Capability | Called by wallfacer | For |
 |---|---|---|
@@ -61,16 +68,17 @@ under the platform's authorization and budget.
 | Agents | yes, drafted | Remote execution: a task runs as a hosted session ([topos-remote-executor.md](latere-integration/topos-remote-executor.md)) |
 | Repos | git transport only | The remote a dispatched task's branch is pushed to and the session's branch is fetched from, with plain `git`; no API call |
 | Models | yes, shipped, local runs only | An optional gateway for a local harness or the embedded agent runtime, configured as a base URL and a key |
-| Environments | no | The session's workload is the platform's |
+| Environments | yes, planned | A sandbox for each task whose agent is the program of another maker. The machine of a session is the platform's |
 | Storage | no | Nothing in wallfacer's task or spec model is a platform file |
 | Apps | no | No spec. A task whose outcome is a web app would reach Apps through its repository, not through a wallfacer call |
 
 Why the rule holds:
 
-- **One place composes resources.** Sandbox lifetime, credential injection at
+- **The platform composes what it can.** Sandbox lifetime, credential injection at
   the workload's egress, repository delivery, model access and the budget are
-  one mechanism in the platform. A second composition in wallfacer would need
-  the same guarantees and a second audit trail.
+  one mechanism for a session. For a sandbox of its own, Wallfacer adds only what is
+  missing there, which is the clone and the start of the program. Lifetime, network
+  and keys stay with Environments.
 - **The session owns its workspace.** A coding harness needs a git working
   tree on local disk. The session clones one and pushes a branch; nothing is
   mounted and nothing is staged, so no file plane sits between wallfacer and
@@ -86,12 +94,12 @@ Cloud work has two independent axes that share only the signed-in principal.
 | Axis | What | What leaves the machine | Status | Anchor |
 |------|------|-------------------------|--------|--------|
 | **A. Coordination plane** | Signed-in local instances hold one outbound connection to a coordinator role on wallfacer's own server. Presence, remote control, metadata projection, collaboration relay. Local stays source of truth | Allow-listed metadata, presence, and spec comments | Connection and spec comments shipped; the rest drafted | [coordination-plane.md](latere-integration/coordination-plane.md) |
-| **B. Remote execution** | A task runs as a hosted agent session on the platform | The repository the task works on, deliberately and per task | Drafted, gated by demand | [topos-remote-executor.md](latere-integration/topos-remote-executor.md) |
+| **B. Remote execution** | A task runs on a machine of the platform, as a session of an agent there or as a program in a sandbox | The repository the task works on, deliberately and per task | Drafted, gated by demand | [Places](../shared/places.md), [topos-remote-executor.md](latere-integration/topos-remote-executor.md) |
 
 Axis A is wallfacer's own domain (specs, tasks, board presence across a
 user's own instances) and is not a platform capability. Axis B is one executor
-over `/v1/agents`, and it is the only remote executor. Another vendor's hosted
-agents are an [idea](../ideas.md#hosted-agents-of-other-vendors).
+over `/v1/agents`, and a second one over `/v1/environments` for the programs of other
+makers. Another vendor's hosted agents are an [idea](../ideas.md#hosted-agents-of-other-vendors).
 
 ## What wallfacer owns
 
@@ -140,9 +148,9 @@ seam is inert and local behavior is byte-identical to a build without it.
 |------|---------------|----------------|--------|------|
 | **Identity** | `auth.latere.ai` | `internal/auth` middleware over `authkit/jwt` and `authkit/oidc`; `authkit.Identity{Sub,OrgID}` principal | shipped | [Accounts](../../docs/internals/auth-and-identity.md) |
 | **Models for local runs** | `/v1/models` | The harness's base-URL variable and key in the env file; `inprocess.ModelConfig` in Lux mode, with `gatewayRoot` in `internal/runner/inprocess.go` deriving the gateway root from the harness-shaped URL | shipped | none needed |
-| **Remote execution** | `/v1/agents` | One remote executor that runs a task as a session and maps the session's events onto the task timeline | drafted | [topos-remote-executor.md](latere-integration/topos-remote-executor.md) |
+| **Remote execution** | `/v1/agents`, `/v1/environments` | A session whose events go onto the task timeline, and an `executor.Backend` that starts a program in a sandbox | drafted | [topos-remote-executor.md](latere-integration/topos-remote-executor.md) |
 | **Coordination plane** | none; wallfacer's own server role | One outbound connection per signed-in, opted-in instance; a `store.TaskEvent` tap redacted to an allow-list | part shipped | [coordination-plane.md](latere-integration/coordination-plane.md) |
-| **Hosted board** | the cluster the board is deployed into | A second workload beside the public site, with a volume for task data | drafted | [cloud-infrastructure.md](cloud-infrastructure.md) |
+| **Workspaces on a server** | none; wallfacer's own server role | The core in `wallfacer web`, with Postgres | drafted | [Places](../shared/places.md) |
 | **Data boundary** | none | The gates and allow-lists on every path that leaves the machine | drafted | [data-boundary-enforcement.md](data-boundary-enforcement.md) |
 
 ## Design rules
@@ -165,7 +173,7 @@ seam is inert and local behavior is byte-identical to a build without it.
 5. **Data boundary holds.** Anything leaving the machine obeys
    [data-boundary-enforcement.md](data-boundary-enforcement.md): metadata may
    leave on the coordination channel; source, diffs, agent output, secrets
-   and repository paths may not. Remote execution sends a repository off the
+   and repository paths may not, in any form that the server can read. Remote execution sends a repository off the
    machine on purpose, so it is opt-in per task and names what leaves before
    it leaves.
 6. **One owner per concern.** Where the platform owns a concern, wallfacer
@@ -182,7 +190,8 @@ seam is inert and local behavior is byte-identical to a build without it.
 - **Phase 2, in progress: Axis A.** The outbound connection and
   cloud-resident spec comments shipped. Presence, the metadata projection and
   remote control are drafted on the same connection.
-- **Phase 3, drafted: Axis B.** One executor over the Agents capability. It
+- **Phase 3, drafted: Axis B.** One executor over the Agents capability, then one
+  over Environments, in the order of [Places](../shared/places.md#steps). The first
   is gated by demand, and by two platform conditions the executor spec
   tracks: sessions run for personal agents only until an organization's
   agents can be given a budget, and a session's push credential covers the
@@ -192,8 +201,8 @@ seam is inert and local behavior is byte-identical to a build without it.
 
 | Design | What it is | Why not |
 |---|---|---|
-| Sandbox runtime | A `CellaBackend` that creates sandboxes, with secrets through a vault | The session opens its own workload |
-| Shared sandbox client | A sandbox client shared with the agent runtime | Nothing in wallfacer would call it |
+| Secrets through a vault of Wallfacer | Keys for sandboxes, kept by Wallfacer | Environments keeps a secret and adds it to a request on its way out |
+| Shared sandbox client | A sandbox client shared with the agent runtime | The platform publishes its client |
 | File service | Staging worktrees through a file service | A session clones and pushes |
 | [API for others](../ideas.md#a-stable-api-for-scripts-and-ci-with-webhooks) | A wallfacer-issued API key per tenant | One platform key covers every capability; wallfacer keeps no key store |
 | Tenants and billing | One instance per tenant, billing | The concern is the platform's |
@@ -212,8 +221,9 @@ presents a service token for the audience `wallfacer-sandbox-proxy`, and the
 proxy substitutes the key. It has no caller: nothing mints that token and no
 sandbox exists to present it.
 
-Under this umbrella nothing ever will. A hosted session's model access is its
-own, through the platform, and its workload never calls wallfacer. Removing
+Under this umbrella nothing ever will. A session has its model through the
+platform, and a sandbox gets the key of its program at its egress, so neither calls
+wallfacer. Removing
 the proxy, its routes, its audience, and the page that documents it
 (`docs/internals/service-identity.md`) is a code change with its own commit
 and tests. It is listed here so the removal is a decision, not an oversight.
@@ -222,18 +232,17 @@ and tests. It is listed here so the removal is a decision, not an oversight.
 
 - Do **not** build sandbox scheduling, identity, file storage, model-key
   custody, git hosting, or billing inside wallfacer.
-- Do **not** call a capability beneath Agents on behalf of a remote run.
+- Do **not** call a capability beneath Agents on behalf of a session.
 - Do **not** gate or alter local execution behind any seam.
 - This umbrella defines the contract and the selection rule. Each leaf
   carries its own design, tests and docs.
 
 ## Open questions
 
-1. **Hosted board.** Whether wallfacer runs as a hosted task board, at which
-   address, and under which product name is a product decision that is not
-   made here. [cloud-infrastructure.md](cloud-infrastructure.md) carries the
-   deployment shape so the decision has something concrete to accept or
-   reject.
+1. **Who runs a server for everybody.** A server has the workspaces that people put
+   there ([Places](../shared/places.md#what-is-kept-where)), and a team can run its
+   own. Whether there is a public one, at which address, and who pays for it is a
+   product decision that is not made here.
 2. **Projection overlap.** The platform already records a hosted session's
    tokens and cost. The Axis A metadata projection carries usage for local
    runs. Whether an organization's dashboard reads both, and where it lives,

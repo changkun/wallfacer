@@ -17,7 +17,7 @@ affects:
   - docs/guide/
 effort: large
 created: 2026-06-01
-updated: 2026-12-25
+updated: 2027-01-01
 author: changkun
 dispatched_task_id: null
 ---
@@ -30,11 +30,17 @@ dispatched_task_id: null
 > `internal/inprocess` is the only importer of the runtime. A task has a
 > [workflow](../../shared/agents-and-workflows.md) of several steps, so whether all or
 > some of them run hosted is open.
+>
+> The runner of a computer does everything here. [Places](../../shared/places.md) has what
+> counts for that: the core of the server leads a task in the cloud, all steps of a task run in
+> its one place, and its work lands at the git host and not in a local worktree. What this page
+> says about the agent, the session, its events, credentials and limits stays.
 
 Axis B of the [platform integration](../latere-integration.md): a wallfacer
 task runs as a hosted agent session on the Latere platform instead of as a
-process on the user's machine. This is the only Latere remote executor, and
-nothing of it is built.
+process on the user's machine. It is one of two ways in which
+[an agent runs in the cloud](../../shared/places.md#the-cloud), and nothing of it is
+built.
 
 Topos is the open-source project behind the platform's Agents capability; the
 address wallfacer calls is the capability's.
@@ -72,8 +78,9 @@ published API states them. The root is `https://api.latere.ai/v1/agents`.
 Two consequences shape everything below.
 
 1. **Hosted execution is a mode of the native harness, not a remote copy of
-   the CLI harnesses.** Wallfacer's Claude Code, Codex, Grok Build, OpenCode and
-   Pi harnesses are local processes and stay local. The hosted session is the
+   the CLI harnesses.** Claude Code, Codex, Grok Build, OpenCode and Pi are
+   processes, on a computer or in a sandbox that Wallfacer asks for, and not a
+   session. The hosted session is the
    same kind of run as the in-process native harness
    (Topos, `runInProcess`): one agent,
    a model from the gateway, built-in tools. The choice wallfacer adds is
@@ -97,8 +104,8 @@ The platform calls live in a new package, planned as `internal/hostedagents`,
 which imports nothing from the embedded runtime. `internal/agentgraph` stays the
 only importer of the runtime module, as its boundary test requires.
 
-`executor.Backend` is not the seam. It is shaped for a process: a stdout
-reader, a stderr reader, an exit code. A session has an event log, statuses
+`executor.Backend` is not the seam. It is shaped for a process, here and in a
+sandbox: a stdout reader, a stderr reader, an exit code. A session has an event log, statuses
 with reasons, and input events. Forcing it behind `Handle` would mean
 re-serializing typed events into a byte stream for the runner to parse again.
 
@@ -115,7 +122,8 @@ A task runs hosted when both hold:
 The execution target is a new per-task field with two values, `local` (the
 default, and the zero value) and `hosted`. A workspace-level default selects
 the initial value for new tasks; the composer shows the choice only when the
-instance is signed in. A task pinned to a CLI harness has no `hosted` option.
+instance is signed in. A task pinned to a CLI harness runs in the cloud in the
+other way.
 
 A hosted session is one agent. A task on a user-authored fleet has no `hosted`
 option.

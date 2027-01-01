@@ -19,8 +19,8 @@ dispatched_task_id: null
 > **What no longer fits.** This page takes `wallfacer run` with a cloud mode as the
 > server. That mode is gone: `wallfacer run` is for the one person at the computer and
 > refuses to start with `WALLFACER_CLOUD`. A server for several people is `wallfacer
-> web`, which runs no agents, and what it shows of a board is question 1 of
-> [Local Edge and Server](local-edge-and-server.md#open-questions). The questions about
+> web`, which runs no agents, and what it has of a person's workspaces and of work in the
+> cloud is in [Places](../shared/places.md). The questions about
 > repositories below stay open for whoever hosts a board.
 
 What it takes to run the task board (`wallfacer run`) as a hosted workload.

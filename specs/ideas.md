@@ -369,7 +369,7 @@ What **Changes**, the files and landing show for a task without a working copy i
 *From* `intent/github-integration/cloud-remote-fix.md`
 
 ### Hosted agents of other vendors
-**Open.** Remote runs go to the Latere platform only, by decision of the maintainer. If users ask for a second one: such a service is a session with an event log and states, and not a process with output and an exit code, so it belongs beside the code that follows a run and not behind `executor.Backend`. Claude Managed Agents needed an API key and reported no cost. Antigravity had no way to bring in a repository. Neither was checked again since.
+**Open.** Remote runs go to the Latere platform only, by decision of the maintainer, as a session or as a program in a sandbox ([Places](shared/places.md#the-cloud)). If users ask for a second platform: such a service is a session with an event log and states, and not a process with output and an exit code, so it belongs beside the code that follows a run and not behind `executor.Backend`. Claude Managed Agents needed an API key and reported no cost. Antigravity had no way to bring in a repository. Neither was checked again since.
 *From* `cloud/claude-managed-agents.md`, `cloud/antigravity.md`
 
 ### Products share the client of an API, not an abstraction over sandboxes

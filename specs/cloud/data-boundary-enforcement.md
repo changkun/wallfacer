@@ -8,7 +8,7 @@ affects:
   - internal/coordinator/client/
 effort: medium
 created: 2026-04-12
-updated: 2026-12-27
+updated: 2027-01-01
 author: changkun
 dispatched_task_id: null
 ---
@@ -91,25 +91,36 @@ A board that a person [shares with a team](local-edge-and-server/shared-board.md
 goes to the server, because the team could not read it otherwise. `teamboard.Text` and `teamboard.Standing` have all
 fields that go. Code, changes, output and paths stay out of it, as above.
 
+A workspace that a person [puts on the server](../shared/places.md#what-is-kept-where) for their own devices is
+drafted, and sends the same fields, with projects, routines, notes and whiteboards. It is a decision for each
+workspace as well, and being signed in puts none there.
+
+### What is passed on to another device
+
+Drafted and not built: a person who has switched it on for a computer can see on their phone what an agent
+there said and changed ([From another device](../shared/places.md#from-another-device)). It goes over the
+connection to the server and is encrypted between the computer and the phone. So it is not on the allow-list,
+which is about what the server can read, and the test below holds that the server gets nothing readable of it.
+
 ### Remote execution egress
 
-A second path is drafted and not built: a task whose execution target is
-`hosted` runs as an agent session on the Latere platform
-([hosted executor](latere-integration/topos-remote-executor.md)). Unlike the
-channel above, it sends content on purpose: the task's prompt, and the task
-branch pushed to a git remote the user already configured. It is governed by a
-different control from an allow-list, because there is nothing to redact:
+A second path is drafted and not built: a task whose place is
+[the cloud](../shared/places.md#the-cloud). Unlike the channel above, it sends content on purpose: the
+task's prompt, and the task branch pushed to a git remote the user already configured. The agent works
+on a machine there, and the server keeps its conversation, which quotes code, because nobody could read or
+answer the task otherwise while the computers are off. It is governed by a different control from an
+allow-list, because there is nothing to redact:
 
-1. Per-task choice. A task is `local` unless the user set its target to
-   `hosted`. Signing in changes no task's target, and a failed hosted dispatch
-   never falls back to another target on its own.
-2. Named before it leaves. The first hosted dispatch in a workspace asks for
-   confirmation and states what is pushed and where.
-3. Nothing beside the push and the prompt. No environment variable, no local
-   path, and no file outside the pushed history is sent.
+1. A choice for each task or workspace. Work stays on the computer unless the person gave it a place in the
+   cloud. Signing in changes no task's place, and nothing moves there by itself.
+2. Named before it leaves. The first such task in a workspace asks for confirmation and states what is
+   pushed, where, and what the server keeps.
+3. Nothing beside the push, the prompt and the conversation. No environment variable, no local path, and
+   no file outside the pushed history is sent.
+4. Gone with the task. Deleting the task deletes its conversation on the server.
 
-The executor spec owns these controls and their tests. This spec owns the
-statement that a `local` task, on any instance, makes no platform call.
+[Places](../shared/places.md#safety) owns these controls and their tests. This spec owns the
+statement that a task whose place is a computer, on any instance, makes no platform call.
 
 ### Coordination channel regression test
 
@@ -141,7 +152,8 @@ A test of two invariants:
   allow-list, with no source, diffs, agent output, secrets, env vars, or repo
   paths.
 - A CI test fails if a gate is removed, or if an unlisted field starts crossing.
+- What is passed on to another device of the person is readable only there.
 - This spec answers users who ask "what leaves my machine?": with a coordinator,
   signed in and opted in, presence, an allow-listed metadata projection and spec
-  comments. Otherwise nothing. Once hosted runs exist: additionally, for a task
-  the user set to `hosted`, that task's prompt and its branch.
+  comments. Otherwise nothing. Once there is work in the cloud: additionally, for a task
+  that the person gave a place there, that task's prompt, its branch and its conversation.
