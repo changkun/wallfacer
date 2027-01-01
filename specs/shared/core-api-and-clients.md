@@ -76,7 +76,7 @@ people, organizations and the boards that a team shares.
 | Layer | Packages | Knows | Never |
 |---|---|---|---|
 | Core | `internal/core` and what it uses: `work`, `store`, `automation`, `schedule`, `project`, `rules`, … | tasks, chats, projects, automation, settings, and what is to be done next | a request, a route, a page, a folder, or which program it is in |
-| Places, to be built as a border | `internal/place`, above `runner`, `workcopy` and `executor` | the code, git, the programs of agents, and how work is done on a machine | what is to be done next |
+| Places | `internal/place`, above `workcopy`, `executor` and git. `runner` still holds both what is decided and what is done, and is [taken apart](places.md#the-border-one-subject-at-a-time) | the code, git, the programs of agents, and how work is done on a machine | what is to be done next |
 | System | `internal/awake`, `internal/notice`, `internal/pkg/pty`, … | the operating system | tasks |
 | Screens, to be built | `internal/screen` | what there is to say about a task, a chat or a project, and what a person can do with it now | a layout, a color, a platform, a request |
 | API | `internal/handler`, `internal/apicontract`, `internal/failure`, `internal/reply` | how a request becomes a call of the core, and what is answered | decides something that the automation or another client needs too |

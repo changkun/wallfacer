@@ -106,33 +106,46 @@ The core decides and the place does. The border between them is one interface, s
 the same whether the code is beside it or on a machine far away:
 
 ```go
-// Package place is where the work on a task is done. It decides nothing about a task.
+// Package place is the border between what Wallfacer decides and where the code is.
 package place
 
-// A Place is this computer or the cloud.
+// A Place is where the code of a workspace is, and the work of its tasks.
 type Place interface {
-	// Open makes the folder of a task, at the commits that it begins with, or finds the one that is
-	// there.
-	Open(ctx context.Context, of Work) (Desk, error)
+	// Repository returns a folder of a workspace as git knows it.
+	Repository(folder string) Repository
+	// Work returns what was done for a task, in all folders of its workspace.
+	Work(task *store.Task) Work
 }
 
-// A Desk is the folder of one task, and what is done in it.
-type Desk interface {
+// A Repository is a folder of a person, with the branch that they have checked out in it. It is
+// asked for its branch, its commits and its remote, and it fetches, pushes and saves files.
+type Repository interface{ … }
+
+// Work is what was done for one task, and what is done next.
+type Work interface {
+	// Patches are the changes in each folder, whether its files are there, are away or have landed.
+	Patches(ctx context.Context) ([]Patch, error)
+	// Lost, InConflict and Behind say what is wrong with it.
+	…
+
+	// The rest is what is done next, and is in internal/runner until its subject has moved.
+
 	// Ask has an agent work on a prompt. Each thing that it says or does goes to told at once.
 	// For a run that has begun already, by its ID, it tells what follows and starts none.
 	Ask(ctx context.Context, run Run, told func(harness.Event)) (harness.Output, error)
 	// Check runs a command of the project, such as its tests.
 	Check(ctx context.Context, command Command) (Result, error)
-	// Changes are those since the task began.
-	Changes(ctx context.Context) ([]Change, error)
 	// Push commits what is there and brings it to the branch of the task at the git host.
 	Push(ctx context.Context, message string) (commit string, err error)
 	// Land brings the work to the target, as a merge at the git host or a push.
 	Land(ctx context.Context, how Landing) (Landed, error)
-	// Close puts the folder away. What was not pushed is kept until the person says otherwise.
+	// Close puts the files away. What was not pushed is kept until the person says otherwise.
 	Close(ctx context.Context) error
 }
 ```
+
+Nobody opens a place or a folder first. What needs the files makes them or finds them, so a caller
+does not have to know whether a working copy is there, is put away or is on a machine that sleeps.
 
 There are two of them. **This computer** is what `runner`, `workcopy` and `executor` do today. **The
 cloud** does the same on a machine. Another computer is no third one: its own core leads the work,
@@ -279,7 +292,7 @@ nothing with a text that somebody else has changed since the person last saw it.
 
 | # | Step | Needs |
 |---|---|---|
-| 1 | `internal/place` with this computer behind it. The core does not use `runner`, `workcopy` and `executor` any more but through it. Nothing changes for a person | |
+| 1 | `internal/place` with this computer behind it. The core does not use `runner`, `workcopy` and `executor` any more but through it. Nothing changes for a person. It goes [one subject at a time](#the-border-one-subject-at-a-time) | |
 | 2 | The wall around agents on macOS and Linux, for every start, at first as a choice | 1 |
 | 3 | Chats, projects, routines and notes behind the interface for storage | |
 | 4 | The server has the core and its store. A person puts a workspace there, and a phone shows it with the computers off | 1, 3 |
@@ -288,9 +301,27 @@ nothing with a text that somebody else has changed since the person last saw it.
 | 7 | A computer takes work from the other devices of the person | 2, 4 |
 | 8 | A phone shows the conversation and the changes of a task on a computer | 4, and an app for the phone |
 
-Step 1 is a move without a change in behavior, one subject at a time. What belongs to one person in
-`core.App`, such as settings, keys and connections, comes with the owner of the board from step 4
-on, because the server has many of them.
+What belongs to one person in `core.App`, such as settings, keys and connections, comes with the
+owner of the board from step 4 on, because the server has many of them.
+
+### The border, one subject at a time
+
+Step 1 moves code and changes no behavior. Each row can land alone:
+
+| Subject | What goes behind the border |
+|---|---|
+| What git knows, for the core | Every question of `internal/core` to git: branches, remotes, the changes of a task, conflicts, and where its work begins. This is the first row, and [it is built](../../docs/internals/architecture.md#the-border-to-the-code) |
+| The same for the API | The questions of `internal/handler` to git, such as who wrote a line, and its buttons for branches |
+| Chats | The copy in which a chat works, and what it has changed (`internal/agentsession`) |
+| Agents | `Ask`: what `runOn` in `internal/runner` does with a process, with the choice of the model and the retries left in the core |
+| Checks | `Check`: the commands of [hooks](task-hooks.md), which are read from the repository |
+| Landing | `Push` and `Land`: the steps of a landing. Whose turn it is and what follows is decided in the core |
+| Working copies | What makes, puts away, repairs and removes them: `Close`, and the work of `worktree_gc.go` |
+| The files of a folder | What the explorer, comments and the list of specs read. `internal/core` and `internal/handler` open these files themselves |
+| Releases and specs | The commands of a release, and the folders in which specs are |
+
+`TestParts` in `internal/cli` lists every package that reaches git or starts an agent beside the
+border. A package leaves the list when its subject has moved, and none is added.
 
 ## Tests
 
