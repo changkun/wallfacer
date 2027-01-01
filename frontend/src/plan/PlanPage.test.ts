@@ -640,7 +640,7 @@ describe('the list', () => {
   });
 
   it('is resized with the pointer and the keys within its limits, and folds away when drawn narrow', async () => {
-    await open(several);
+    await open(several, '/plan', undefined, [], UnderBar);
     const edge = document.querySelector<HTMLElement>('[role="separator"]')!;
     const drag = async (by: number) => {
       edge.dispatchEvent(new PointerEvent('pointerdown', { clientX: 280, bubbles: true }));
@@ -659,6 +659,7 @@ describe('the list', () => {
     expect([edge.getAttribute('aria-valuenow'), localStorage.getItem('wallfacer-spec-sidebar-width')]).toEqual(['280', '280']);
     await drag(-200);
     expect(localStorage.getItem('wallfacer-spec-tree-collapsed')).toBe('1');
+    expect(control('Show list').closest('.topbar')).toBeTruthy(); // the page has no row with a place for it
     await press('Show list');
     expect(localStorage.getItem('wallfacer-spec-tree-collapsed')).toBe('0');
     await press('Hide list');

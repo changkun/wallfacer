@@ -163,7 +163,8 @@ height, so that the files keep theirs.
 
 The edge of the list (`ui/PaneEdge.vue`) sets its width, with the pointer and with
 the arrow keys, between 200 and 520 px; the width is remembered, and drawing the
-list narrower than 150 px folds it away.
+list narrower than 150 px folds it away. What shows it again is in the bar after the name of the page
+(`ui/ShowList.vue`), so that the page has the width of the list.
 
 ## Edges
 

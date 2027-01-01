@@ -17,8 +17,8 @@ import { useSpecStore } from '../stores/specs';
 import { useOneThing } from '../ui/bar';
 import LoadState from '../ui/LoadState.vue';
 import PaneEdge from '../ui/PaneEdge.vue';
-import PaneRail from '../ui/PaneRail.vue';
 import { usePaneWidth } from '../ui/paneWidth';
+import ShowList from '../ui/ShowList.vue';
 import { vSideList } from '../ui/sideList';
 import CommentNotices from './CommentNotices.vue';
 import MoveSpecs from './MoveSpecs.vue';
@@ -69,7 +69,7 @@ const folder = computed(() => specs.focusedSpecFolder || workspace.folders[0] ||
     <template v-if="!nothing">
       <SpecList v-show="!folded" v-model:words="words" v-side-list="!narrow" class="plan__list" :class="{ 'side-list': !narrow }" :style="{ '--list-width': `${width}px` }" @fold="fold(true)" />
       <PaneEdge v-show="!folded" class="plan__edge" :edge="pane.edge" />
-      <PaneRail class="plan__rail" :pane="pane" />
+      <ShowList v-if="!narrow" :pane="pane" />
     </template>
 
     <div class="plan__page" data-plan-pane>
@@ -133,7 +133,6 @@ const folder = computed(() => specs.focusedSpecFolder || workspace.folders[0] ||
 /* Shows the list or the page, whichever the address asks for. */
 @media (max-width: 900px) {
   .plan__edge,
-  .plan .plan__rail,
   .plan.has-page .plan__list,
   .plan:not(.has-page) .plan__page {
     display: none;

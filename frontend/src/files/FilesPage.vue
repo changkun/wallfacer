@@ -13,9 +13,9 @@ import { useOneThing, type WayBack } from '../ui/bar';
 import BarSearch from '../ui/BarSearch.vue';
 import InBar from '../ui/InBar.vue';
 import PaneEdge from '../ui/PaneEdge.vue';
-import PaneRail from '../ui/PaneRail.vue';
 import { usePaneWidth } from '../ui/paneWidth';
 import SearchField from '../ui/SearchField.vue';
+import ShowList from '../ui/ShowList.vue';
 import { vSideList } from '../ui/sideList';
 import { useEditorTabsStore } from './editorTabs';
 import EditorTabStrip from './EditorTabStrip.vue';
@@ -122,7 +122,7 @@ function make(what: Made) {
     <template v-if="!narrow">
       <FilesList v-show="!pane.folded.value" v-side-list class="files__list side-list" :style="{ '--list-width': `${pane.width.value}px` }" @fold="pane.fold(true)" />
       <PaneEdge v-show="!pane.folded.value" :edge="pane.edge" />
-      <PaneRail :pane="pane" />
+      <ShowList :pane="pane" />
     </template>
     <main class="files__open">
       <FileEditor v-for="tab in tabs.tabs" v-show="tabs.activeId === tab.path" :key="tab.path" :path="tab.path" :on-top="tabs.activeId === tab.path" :alone="narrow" :narrow="narrow" />
