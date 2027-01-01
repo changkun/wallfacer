@@ -5,6 +5,7 @@ package core
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"path"
 	"slices"
@@ -26,7 +27,7 @@ func (b *Board) WhatIsThere(ctx context.Context) agentsession.Folders {
 	for _, folder := range b.Folders() {
 		there.Code = there.Code || hasCode(folder)
 		changed, err := b.place.Repository(folder).Uncommitted(ctx)
-		if err != nil {
+		if err != nil && !errors.Is(ctx.Err(), context.Canceled) { // the page that asked is still there
 			slog.Info("chat: what is not committed is not known", "folder", folder, "err", err)
 		}
 		there.Changed += changed

@@ -5,6 +5,7 @@ package core
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"sync"
 
@@ -48,7 +49,9 @@ func (b *Board) SizesOfTasks(ctx context.Context) TaskSizes {
 			if !known {
 				now, patches, err := b.readPatches(ctx, &task)
 				if err != nil {
-					logger.Core.WarnContext(ctx, "count the changes of a task", "task", task.ID, "error", err)
+					if !errors.Is(ctx.Err(), context.Canceled) { // and else the page that asked has gone
+						logger.Core.WarnContext(ctx, "count the changes of a task", "task", task.ID, "error", err)
+					}
 					return nil
 				}
 				size = sizeOf(patches)

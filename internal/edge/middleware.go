@@ -5,6 +5,8 @@ package edge
 
 import (
 	"bufio"
+	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net"
@@ -120,7 +122,7 @@ func loggingMiddleware(next http.Handler, reg *metrics.Registry) http.Handler {
 			"route":  route,
 		}, dur.Seconds())
 
-		if isPage(r) {
+		if isPage(r) || errors.Is(r.Context().Err(), context.Canceled) { // what was given up did not fail
 			return
 		}
 		level := slog.LevelDebug

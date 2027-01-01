@@ -32,7 +32,7 @@ import (
 )
 
 // TestLoggingMiddleware_LogsWhatFails checks that a console that is open does not fill the
-// log, and that what fails is in it.
+// log, and that what fails is in it. A request that its page has given up did not fail.
 func TestLoggingMiddleware_LogsWhatFails(t *testing.T) {
 	var log bytes.Buffer
 	before := logger.Handler
@@ -46,6 +46,9 @@ func TestLoggingMiddleware_LogsWhatFails(t *testing.T) {
 	for _, path := range []string{"/", "/api/config?at=0", "/api/config", "/page/ticket/"} {
 		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, path, nil))
 	}
+	gone, leave := context.WithCancel(t.Context())
+	leave()
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(gone, http.MethodGet, "/api/tasks", nil))
 	if lines := strings.Count(log.String(), "\n"); lines != 1 || !strings.Contains(log.String(), `msg="GET /api/config" status=400`) {
 		t.Errorf("the log has %s", log.String())
 	}
