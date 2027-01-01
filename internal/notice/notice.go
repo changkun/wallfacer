@@ -31,7 +31,7 @@ type Notice struct {
 	Call      string `json:"call,omitempty"` // the address of a call that begins
 	// Waits says that the Inbox lists it for as long as it waits. The console has the number of
 	// those in its navigation, so a page that somebody looks at shows no pop-up for it.
-	Waits bool      `json:"waits,omitempty"`
+	Waits bool      `json:"waits,omitzero"`
 	At    time.Time `json:"at"`
 }
 

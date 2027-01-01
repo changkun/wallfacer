@@ -39,7 +39,7 @@ type latereRoutes struct {
 //ts:export LatereConnection
 type latereConnection struct {
 	// Terms are what the person has to agree to first. Nothing has changed while there are any.
-	Terms *atlatere.Terms `json:"terms,omitempty"`
+	Terms *atlatere.Terms `json:"terms,omitzero"`
 }
 
 // ConnectLatere handles PUT /api/latere/connection.
