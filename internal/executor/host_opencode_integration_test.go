@@ -5,8 +5,8 @@
 
 // This live integration test is gated behind the opencode_integration build
 // tag because it invokes a real opencode process, which costs API tokens and
-// needs a provider configured via `opencode auth login`. `make test` (go test
-// ./... without the tag) must not fire it; run it deliberately with:
+// needs a provider configured via `opencode auth login`. `go test ./...`
+// without the tag must not fire it; run it deliberately with:
 //
 //	go test -tags opencode_integration ./internal/executor/ -run TestOpenCode_Integration
 //

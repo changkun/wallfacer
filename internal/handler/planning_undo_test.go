@@ -21,8 +21,7 @@ import (
 )
 
 // seedPlanningCommit stages all changes under specs/ and commits them with the
-// trailers of a round of the active chat, as
-// agentsession.WrittenSpecs.Commit does.
+// trailers of a round of the active chat, as agentsession.WrittenSpecs.Commit does.
 func seedPlanningCommit(t *testing.T, h *Board, ws string, n int, summary string) {
 	t.Helper()
 	seedPlanningCommitWithThread(t, ws, n, summary, h.Chats.Sessions().ActiveID())

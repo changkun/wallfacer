@@ -5,8 +5,8 @@
 
 // This live integration test is gated behind the grok_integration build
 // tag because it invokes a real grok process, which costs API tokens
-// and needs an authenticated CLI. `make test` (go test ./... without -short)
-// must not fire it; run it deliberately with:
+// and needs an authenticated CLI. `go test ./...` without the tag must not
+// fire it; run it deliberately with:
 //
 //	go test -tags grok_integration ./internal/harness/ -run TestGrok_Integration
 package harness

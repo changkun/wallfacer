@@ -68,8 +68,8 @@ func BenchmarkUpdateTaskTitle(b *testing.B) {
 }
 
 // BenchmarkCreateTask_LargeOversight measures the RestoreTask path with a
-// large (~55 KB) oversight string.  Before the optimization, LoadOversightText
-// and buildIndexEntry ran inside the write lock; after, they run before it.
+// large (~55 KB) oversight string, which is read and indexed before the write
+// lock is taken.
 // The benchmark calls RestoreTask once per iteration, re-deleting the task
 // between iterations so the task stays available in the deleted map.
 func BenchmarkCreateTask_LargeOversight(b *testing.B) {

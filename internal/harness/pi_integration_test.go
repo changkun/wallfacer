@@ -5,8 +5,8 @@
 
 // This live integration test is gated behind the pi_integration build tag
 // because it invokes a real pi process, which costs API tokens and needs an
-// authenticated provider. `make test` (go test ./... without -short) must
-// not fire it; run it deliberately with:
+// authenticated provider. `go test ./...` without the tag must not fire it;
+// run it deliberately with:
 //
 //	go test -tags pi_integration ./internal/harness/ -run TestPi_Integration
 package harness
