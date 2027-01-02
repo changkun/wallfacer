@@ -140,7 +140,7 @@ its place when the column changes. Below that, the contents are behind a button 
 in the text, below the block that they are about (`BelowLine.vue`): who reads one sees its
 lines. Nothing lies over the text or the header at any width. A link to another spec opens it
 in the plan. The place where a text was left is kept with each step of the
-history (`useKeptScroll.ts`).
+history (`ui/keptScroll.ts`).
 
 ## Comments
 

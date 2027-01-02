@@ -188,12 +188,9 @@ sends. The card, the open task and the search all use it. The action that moves
 the task forward is the one filled button; actions that throw work away stand
 at the end and ask first.
 
-A task that has stopped at a limit offers **Raise the limit** in place of
-Resume. *Since then nothing stops at a limit, see [Budgets](../../local/budgets.md), and the
-dialog is gone.* `LimitsDialog.vue` proposes what was spent plus the old limit, saves it
-and goes on in the same session. Changing the task itself is possible in the
-backlog only (`EditTaskDialog.vue`). Both dialogs hang in the frame of the
-console (`TaskDialogs.vue`), so every page can open them.
+Changing the task itself is possible in the backlog only (`EditTaskDialog.vue`).
+The dialog hangs in the frame of the console (`TaskDialogs.vue`), so every page
+can open it.
 
 ## Replying
 

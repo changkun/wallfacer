@@ -103,9 +103,9 @@ goes to the last chat about the spec that has the focus, or to a new one.
   tight bar has the cost in its menu. The model is in the field and not here a second
   time. A new chat has none of them. In the window and on Plan the name also opens the
   other chats.
-- `ChatList.vue`: the chats by age, a line for each, and the archive. What came of a chat
-  (`outcome.ts`: "2 tasks, 1 waiting") is in its tooltip, and a gold dot says that a task waits. On a phone a row has no buttons: what can be done with a
-  chat is in the menu of the open one.
+- `ChatHistory.vue`: the chats by age, a line for each, and the archive. What came of a chat
+  (`outcome.ts`: "2 tasks, 1 waiting") stands beside its name, in gold when a task waits. What can
+  be done with a chat is in the menu at the end of its row.
 
 ## Where a chat stands
 

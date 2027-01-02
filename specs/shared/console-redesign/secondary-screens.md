@@ -51,11 +51,11 @@ for all that it has ever spent. What cannot be merged is "Other": chats, notes, 
 that have not started, and tasks that ended without a change. These are not among the tasks of
 the first line. `outcomes.ts` has the names, which are those of the board, and the colors.
 
-- **Details of the cost** (`CostDetails.vue`) come from the same answer of `/api/stats`: the
+- **Details of the cost** (`CostDetails.vue`) come from the same answer of `…/stats`: the
   tokens, tables by kind of work, by status and by folder, the ten most expensive tasks, why
   tasks failed, and the chats of all workspaces.
 - **Details of the time** (`TimeDetails.vue`) are asked for when they are shown
-  (`/api/debug/spans`): how many tasks ended and how long they took, the tasks done per day, and
+  (`…/debug/spans`): how many tasks ended and how long they took, the tasks done per day, and
   the steps of a task in the order in which it goes through them.
 
 The rows of the three cost tables add up to the total below them. What cannot
@@ -100,7 +100,7 @@ examples that open it with a text.
 
 `RoutineDialog.vue` changes a routine with `task/TaskForm.vue`, plus its name above the text
 (`ui/TitleField.vue`) and its last runs. `routineForm.ts` turns the form into requests: the text and
-the limits go to `PATCH /api/routines/{id}`, the interval to its `/schedule`.
+the limits go to `PATCH …/routines/{id}`, the interval to its `/schedule`.
 The API takes the workflow and the tags only when a routine is made, so for one that
 exists they are in the line and cannot be pressed. Closing it asks before changes are lost.
 
@@ -113,7 +113,7 @@ drawing at the left and the list in a panel of 340px at the right, both as high 
 on the ground of the page, without a card.
 Below 1180px the panel goes under the drawing.
 
-The data are the answer of `GET /api/graph` with the generated types, asked for again when a task
+The data are the answer of `GET …/graph` with the generated types, asked for again when a task
 or a spec changes. `useGraph.ts` adds what only the console knows: the state of a spec whose code
 has changed, and whether a node waits for the person, which is `urgency` for a spec and
 `needsPerson` for a task, as everywhere else. `graph.ts` gives each node one of three parts from
@@ -145,7 +145,7 @@ Above them the panel has the selected node (`NodeDetails.vue`).
 What can be done with a task comes from `task/actions.ts`, and with a routine
 from `routines/schedule.ts`. The steps of a spec are those of its page (`plan/steps.ts`), and what
 is seldom done with it is in the same menu (`plan/specMenu.ts`). The specs come
-from the spec store, kept up by the stream of `/api/specs/stream`; the graph is
+from the spec store, kept up by the stream of `…/specs/stream`; the graph is
 asked for again when one changes. The text of a spec is an
 `AppDialog`, and a task opens as a panel beside the map ([Task Detail](task-detail.md#panel-and-full-width)). A spec that is selected
 has the focus, so the chat button of the bar opens the chat about it.
@@ -206,10 +206,9 @@ an empty one would invite to draw over what is there.
 *How the page is now is in
 [One purpose per page](../one-purpose-per-page.md#artifacts).*
 
-`ArtifactsView.vue` is a full-width `PageFrame`: a line that says what the page
-shows and from which folder, the list of files, a link that opens the file alone,
-and the file in a frame that takes the rest of the height. Pages stand before the
-files that they are made of, the newest first, each with its size and age.
+`files/ArtifactsPage.vue` is a `PageFrame` with all artifacts as small pictures
+(`ArtifactCards.vue`), the one that changed last first. An address with a file shows
+that one alone, at the full height.
 
 The address names the open file. It stays open when a newer one comes, when the
 list cannot be loaded, and when the file is deleted, which the page says. The list
