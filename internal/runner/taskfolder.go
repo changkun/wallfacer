@@ -15,11 +15,9 @@ import (
 	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/comments"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/store"
 )
-
-// taskFolderName is the name of a task's folder beside its worktrees.
-const taskFolderName = ".task"
 
 // A taskFolder is where the agent of a task finds the other tasks of the
 // workspace and writes to them. It lives as long as the worktrees of the task,
@@ -34,7 +32,7 @@ const taskFolderName = ".task"
 type taskFolder string
 
 func (r *Runner) folderOf(task uuid.UUID) taskFolder {
-	return taskFolder(filepath.Join(r.worktreesDir, task.String(), taskFolderName))
+	return taskFolder(filepath.Join(r.place.Room(task.String()), place.Beside))
 }
 
 func (f taskFolder) board() string  { return filepath.Join(string(f), "board.json") }
