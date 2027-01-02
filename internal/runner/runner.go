@@ -112,6 +112,7 @@ type Runner struct {
 	line             line                     // the accepted work and its turn to land
 	syncs            syncs                    // the repositories that are being synced
 	changed          changedFiles             // what the tasks have changed
+	stuck            stuckLetters             // that were sent, and whose files stay
 	working          workingAgents            // the agents that work on a task right now
 	hooking          hooking                  // the hooks that run right now
 	after            afterwards               // the turns of those that come after a landing or a release

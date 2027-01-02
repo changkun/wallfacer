@@ -522,6 +522,8 @@ v0.8.0 的界面只有英文，所以左栏是当时的英文名称，括号中�
 
 - **任务之间的消息只来自任务自己的文件夹**。以前，如果 agent 把存放消息的文件夹换成指向其他文件夹的符号链接，那里的文件会被发送，然后被删除。
 
+- **发给其他任务的消息只发送一次，即使它的文件无法删除**。以前每秒都会重新发送，满 20 次后，agent 在这一轮中无法再发送消息。
+
 ### 更新后的首次启动
 
 - **Wallfacer 的数据现在保存在 `~/.latere`**，不再是 `~/.wallfacer`。首次启动会移动这个文件夹，并在原处留下一个链接，所以脚本和未完成的任务可以继续。用 `-home` 或 `WALLFACER_HOME` 指定的文件夹保持不变。见[文件和位置](https://github.com/changkun/wallfacer/blob/main/docs/guide/zh/configuration.md#files-and-locations)。

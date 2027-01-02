@@ -23,6 +23,7 @@ import (
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
+	"latere.ai/x/wallfacer/internal/testenv"
 )
 
 // taskDir is the folder of a task that its agent finds the others in.
@@ -390,6 +391,29 @@ func TestEdge_TwoTasksChangeOneFile(t *testing.T) {
 		if strings.Count(told, "also changes store.go.") != 1 || !strings.Contains(told, shortID(other)) || text(got.Result) != "I keep it small" {
 			t.Errorf("%s was told %q and answers %q, want the one file that both change", task.Prompt, told, text(got.Result))
 		}
+	}
+}
+
+// TestEdge_ALetterThatCannotBeRemoved checks that a letter whose file stays is sent once, and that
+// the agent hears once of one that cannot be sent. The outbox is looked at several times in a turn.
+func TestEdge_ALetterThatCannotBeRemoved(t *testing.T) {
+	t.Parallel()
+	b := newBench(t, []string{runner.NewRepo(t)}, among(rule{Match: "", Replies: []reply{says("first"), says("second"), says("third"), says("fourth")}}))
+	other := b.addTask(store.TaskStatusBacklog, store.TaskCreateOptions{Prompt: "rename Get"})
+	task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{Prompt: "remove Get"}))
+	outbox := filepath.Join(b.taskDir(task), "outbox")
+	writeFile(t, filepath.Join(outbox, "gone.md"), "to: "+shortID(other)+"\n\nGet is gone.")
+	writeFile(t, filepath.Join(outbox, "notes.txt"), "nothing for anybody")
+	testenv.MakeReadOnly(t, outbox)
+	b.tell(task, "go on")
+	if sent := b.events(task, store.EventTypeLetter); strings.Count(sent, "Get is gone.") != 1 {
+		t.Errorf("the history of the task has %q, want the message once", sent)
+	}
+	if inbox := b.task(other).Inbox; len(inbox) != 1 {
+		t.Errorf("the other task has %+v", inbox)
+	}
+	if turns := len(b.taskLaunches()); turns != 3 || !strings.Contains(b.told(2), "- notes.txt: ") || len(b.task(task).Inbox) > 0 {
+		t.Errorf("%d turns, and the agent still has to hear %+v, want one more turn that tells it once", turns, b.task(task).Inbox)
 	}
 }
 

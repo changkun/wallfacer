@@ -9,6 +9,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/sanitize"
@@ -90,6 +91,34 @@ func splitAnswer(text string) (answer string, letters []string) {
 	return strings.TrimSpace(parts[0]), parts[1:]
 }
 
+// stuckLetters are the files in the outboxes that were sent or refused and could not be removed yet, by
+// their paths. They are known for longer than a run: each would send them again, and what an agent
+// hears of a refused one starts the next run.
+type stuckLetters struct {
+	mu sync.Mutex
+	of map[string]place.Found
+}
+
+func (s *stuckLetters) has(path string, file place.Found) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.of[path] == file
+}
+
+// set keeps a file, or forgets the one at this path when it is removed.
+func (s *stuckLetters) set(path string, file place.Found, removed bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if removed {
+		delete(s.of, path)
+		return
+	}
+	if s.of == nil {
+		s.of = map[string]place.Found{}
+	}
+	s.of[path] = file
+}
+
 // An office sends what the agents of one task write: to other tasks, and to each other.
 type office struct {
 	taskRecord
@@ -97,13 +126,14 @@ type office struct {
 	asked  []store.Message        // by other tasks; the agent has read it and has not answered
 	sent   int                    // in this turn
 	seen   map[string]place.Found // the files of the outbox at the last look
-	failed []string               // what was not sent, and why, until the agent is told
-	crew   []flow.Step            // the agents of the task that can get work from the one that writes
-	handed []flow.Answer          // the work for them
+	stuck  *stuckLetters
+	failed []string      // what was not sent, and why, until the agent is told
+	crew   []flow.Step   // the agents of the task that can get work from the one that writes
+	handed []flow.Answer // the work for them
 }
 
 func (r *Runner) officeOf(t taskRecord, given []store.Message) *office {
-	o := &office{taskRecord: t, folder: r.folderOf(t.id), seen: map[string]place.Found{}}
+	o := &office{taskRecord: t, folder: r.folderOf(t.id), seen: map[string]place.Found{}, stuck: &r.stuck}
 	for _, m := range given {
 		if m.Asks && m.Turn > 0 && m.From.Kind == store.FromTask {
 			o.asked = append(o.asked, m)
@@ -134,10 +164,26 @@ func (o *office) take(end bool) {
 	o.sayWhatFailed()
 }
 
-// takeFile sends one file and removes it. The name, the time and the content make
-// the ID, so that the same file is not a second message after a restart.
+// takeFile sends one file and removes it. One that cannot be removed is not sent again: only to remove
+// it is tried at each look.
 func (o *office) takeFile(file place.Found) error {
 	name := path.Join(outboxFolder, file.Name)
+	if !o.stuck.has(o.folder.Path(name), file) {
+		if err := o.sendFile(name, file); err != nil {
+			return err
+		}
+	}
+	err := o.folder.Remove(name)
+	o.stuck.set(o.folder.Path(name), file, err == nil)
+	if err != nil {
+		return fmt.Errorf("remove what was sent: %w", err)
+	}
+	return nil
+}
+
+// sendFile sends what is in a file, or keeps why that is not done. The name, the time and the content
+// make the ID, so that the same file is not a second message after a restart.
+func (o *office) sendFile(name string, file place.Found) error {
 	var err error = tooLong
 	if file.Size < 2*constants.MaxLetterBytes {
 		content, readErr := o.folder.Read(name, 2*constants.MaxLetterBytes)
@@ -148,13 +194,9 @@ func (o *office) takeFile(file place.Found) error {
 	}
 	if why, refused := errors.AsType[notSent](err); refused {
 		o.failed = append(o.failed, file.Name+": "+string(why))
-	} else if err != nil {
-		return err
+		return nil
 	}
-	if err := o.folder.Remove(name); err != nil {
-		return fmt.Errorf("remove what was sent: %w", err)
-	}
-	return nil
+	return err
 }
 
 // send gives one letter to the agent or the task that it is for. When that task has asked
