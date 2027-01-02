@@ -121,6 +121,9 @@ type Place interface {
 	Ask(ctx context.Context, run Run, told Told) (exit int, err error)
 	// Running returns the agents that work now.
 	Running(ctx context.Context) ([]Running, error)
+	// Check runs the command of a hook on work, such as the tests of a project, and writes what it
+	// prints to out as it comes. The error says why the hook has not passed.
+	Check(ctx context.Context, hook hooks.Hook, on hooks.Work, out io.Writer) (hooks.Outcome, error)
 }
 
 // A Run is a piece of work for an agent: the prompt, the folder, the model, what the agent may do,
@@ -145,8 +148,9 @@ type Repository interface {
 	…
 }
 
-// Versions are the commits of a folder, and the files in them: the log, a text as it was, what is
-// not committed. It saves files in a commit and undoes one.
+// Versions are the commits of a folder, and the files in them: the log, a text as it was, such as
+// the hooks that a repository brings, and what is not committed. It saves files in a commit and
+// undoes one.
 type Versions interface{ … }
 
 // Work is what was done for one task, and what is done next.
@@ -158,8 +162,6 @@ type Work interface {
 
 	// The rest is what is done next, and is in internal/runner until its subject has moved.
 
-	// Check runs a command of the project, such as its tests.
-	Check(ctx context.Context, command Command) (Result, error)
 	// Push commits what is there and brings it to the branch of the task at the git host.
 	Push(ctx context.Context, message string) (commit string, err error)
 	// Land brings the work to the target, as a merge at the git host or a push.
@@ -342,11 +344,12 @@ Step 1 moves code and changes no behavior. Each row can land alone:
 | The same for the API | The questions of `internal/handler` to git, such as who wrote a line, and its buttons for branches. It is built, too: a handler reads the request and the core asks the place |
 | Chats and specs | The commits of specs: what a chat has written (`internal/agentsession`), its undo, the archive, and the repository for specs that are kept in the app (`internal/spec`, `internal/specplace`). It is built: a `spec.Place` has the place of its folder, and asks it |
 | Agents | `Ask`: the start of an agent, for a task, a chat or anything else, and what it does until it ends. It is built: the choice of the model, what a failure means, retries and the limit for an agent that is silent stay with the caller |
-| Checks | `Check`: the commands of [hooks](task-hooks.md), which are read from the repository |
+| Checks | `Check`: the commands of [hooks](task-hooks.md), and the file with which a repository brings its own. It is built: which hooks run, how long one may take, how many run at once and what follows from how one ends stay with the caller |
 | Landing | `Push` and `Land`: the steps of a landing. Whose turn it is and what follows is decided in the core |
-| Working copies | What makes, puts away, repairs and removes them: `Close`, and the work of `worktree_gc.go` |
+| Working copies | What makes, puts away, repairs and removes them: `Close`, and the work of `worktree_gc.go`. Which hooks a copy has had is noted in it |
 | The files of a folder | What the explorer, comments and the list of specs read. `internal/core` and `internal/handler` open these files themselves. Long texts that an agent is given to read are files as well, which `internal/runner` writes |
 | Releases | The commands of a release, and its history |
+| Other commands of a project | The programs of a [preview](../../docs/internals/preview.md), and the command that reads the [faults of production](../intent/production.md). `internal/preview` and `internal/production` start them |
 
 `TestParts` in `internal/cli` lists every package that reaches git or starts an agent beside the
 border. A package leaves the list when its subject has moved, and none is added.

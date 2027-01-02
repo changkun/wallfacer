@@ -4,11 +4,12 @@ A hook is a command, an instruction for an agent, or a review by other agents, t
 
 | Package | What it does |
 |---|---|
-| `internal/hooks` | What a hook is, what a person may set, and how one runs |
+| `internal/hooks` | What a hook is, and what a person may set |
 | `internal/workspace` | Keeps the hooks that a person has set |
 | `internal/hookfile` | Reads the hooks that a repository brings, keeps what the person has answered to them, and says which list counts |
 | `internal/store` | Keeps the runs of a task and what they printed |
 | `internal/runner` | Knows when a moment is there, and what follows from how a hook ended |
+| `internal/place` | Runs the command of a hook (`Check`) and reads the file of a repository (`TopText`), where the code is. `checks.go` and `top.go` in `internal/place/computer` do it on this computer |
 | `internal/review` | What a review is asked, how the answers are read, and what votes come to |
 | `internal/adversarial` | The debate, one of the methods of a review |
 
@@ -65,12 +66,12 @@ What starts a hook, what follows from how it ends, and how a run is stored and s
 
 ## How a Command Runs
 
-`Hook.Exec` runs it with `shell.Serve`, which also starts the programs of a [preview](preview.md): by `sh -c`, or `cmd` on Windows, in a process group of its own that ends as a whole. It gets no input.
+The runner asks the [place](architecture.md#the-border-to-the-code) of the code for it (`Check`). `internal/place/computer` runs it with `shell.Serve`, which also starts the programs of a [preview](preview.md): by `sh -c`, or `cmd` on Windows, in a process group of its own that ends as a whole. It gets no input.
 
 - **It works in the copy of the task**, in the folder `within` if there is one.
-- **It has the environment of the user**, without the settings of Wallfacer, and with `WALLFACER_MOMENT`, `WALLFACER_TASK`, `WALLFACER_FOLDER`, `WALLFACER_BASE`, `WALLFACER_COMMIT` and `WALLFACER_VERSION`. `shell.Environment` makes it, for a preview too.
+- **It has the environment of the user**, without the settings of Wallfacer, and with `WALLFACER_MOMENT`, `WALLFACER_TASK`, `WALLFACER_FOLDER`, `WALLFACER_BASE`, `WALLFACER_COMMIT` and `WALLFACER_VERSION`. `hooks.Work.Variables` has those, and `shell.Environment` the rest, for a preview too.
 - **What it prints is kept up to 1 MB**, without colors. The middle is left out, because a build names the first fault at the beginning and the result at the end.
-- **Secrets are replaced before anything is kept or followed** (`hide.go`): the values of the file in `Hook.Variables`, and those of variables whose names have `KEY`, `TOKEN`, `SECRET` or `PASSWORD` in them. It finds exact copies of at least 6 bytes and nothing else. `Hooks.Tidy` takes `Variables` only at the moments after the merge, since an agent reads the output of the others, and `hookfile` refuses it at all.
+- **Secrets are replaced before anything is kept or followed** (`hide.go` beside it): the values of the file in `Hook.Variables`, and those of variables whose names have `KEY`, `TOKEN`, `SECRET` or `PASSWORD` in them. It finds exact copies of at least 6 bytes and nothing else. `Hooks.Tidy` takes `Variables` only at the moments after the merge, since an agent reads the output of the others, and `hookfile` refuses it at all.
 
 | Outcome | When | What it says of the work |
 |---|---|---|
