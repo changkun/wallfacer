@@ -92,3 +92,44 @@ func (c workingCopy) Abandon(ctx context.Context) error { return gitbranch.Aband
 
 // Author implements [place.Landing].
 func (c workingCopy) Author(ctx context.Context) string { return gitbranch.Person(ctx, c.at.Dir) }
+
+// Messages implements [place.Landing].
+func (c workingCopy) Messages(ctx context.Context, base, published string) ([]string, error) {
+	if c.Plain() {
+		return nil, nil
+	}
+	others, err := c.others(ctx, base, published)
+	if err != nil {
+		return nil, err
+	}
+	return gitbranch.Messages(ctx, c.at.Dir, others)
+}
+
+// Reword implements [place.Landing].
+func (c workingCopy) Reword(ctx context.Context, base, published string, messages []string) (string, error) {
+	if c.Plain() {
+		return gitref.Tip(ctx, c.at.Dir, "HEAD")
+	}
+	others, err := c.others(ctx, base, published)
+	if err != nil {
+		return "", err
+	}
+	if err := gitbranch.Reword(ctx, c.at.Dir, others, messages); err != nil {
+		return "", err
+	}
+	return c.Deliver(ctx)
+}
+
+// others returns the commits whose history others have: the base, and the branch of this name at the
+// remote when it is there.
+func (c workingCopy) others(ctx context.Context, base, published string) ([]string, error) {
+	others := []string{base}
+	if published == "" {
+		return others, nil
+	}
+	tip, err := gitref.Tip(ctx, c.at.Folder, gitbranch.Remote(published))
+	if tip != "" {
+		others = append(others, tip)
+	}
+	return others, err
+}

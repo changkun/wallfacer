@@ -137,6 +137,9 @@ func named(err error) error {
 	if gone, ok := errors.AsType[*gitbranch.Gone](err); ok {
 		return &place.NoBranch{Folder: gone.Repo, Branch: gone.Branch}
 	}
+	if conflict, ok := errors.AsType[*gitbranch.Conflict](err); ok {
+		return &place.Conflict{Files: conflict.Files}
+	}
 	if errors.Is(err, gitbranch.ErrMoved) {
 		return place.ErrMoved
 	}

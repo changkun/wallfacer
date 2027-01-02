@@ -37,7 +37,7 @@ const removedPrefix = ".removed-"
 
 // Copy implements [place.Copies].
 func (c computer) Copy(folder, dir string) place.Copy {
-	return workingCopy{workcopy.Copy{Folder: folder, Dir: dir}}
+	return workingCopy{workcopy.Copy{Folder: folder, Dir: dir}, c.temporary}
 }
 
 // Plan implements [place.Copies]. Folders that share their last name are told apart by a number, and

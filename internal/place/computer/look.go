@@ -28,7 +28,7 @@ import (
 // LookAt reads a copy whose files are away from what it has put away of them.
 func (w work) LookAt(ctx context.Context, folder, since string, paths look.Paths) ([]look.File, error) {
 	c := workcopy.Copy{Folder: folder, Dir: w.task.WorktreePaths[folder]}
-	stands := workingCopy{c}.Stands(ctx)
+	stands := workingCopy{at: c}.Stands(ctx)
 	if stands == place.Missing || len(paths) == 0 {
 		return nil, nil
 	}

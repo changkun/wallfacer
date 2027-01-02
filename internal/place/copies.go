@@ -105,7 +105,7 @@ type Copy interface {
 
 	// Deliver gives the last commit to the repository of the folder, with all that it builds on, and
 	// returns it. So another copy can begin there, and the folder can get it. No branch of the person
-	// changes. It is not asked of a plain copy.
+	// changes. A plain copy has nothing to give, and the commit is empty.
 	Deliver(ctx context.Context) (commit string, err error)
 	// Whole says why a commit would not have all of the work that is there: an [Unfinished] or a
 	// [Nested].

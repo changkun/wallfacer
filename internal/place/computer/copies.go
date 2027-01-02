@@ -24,7 +24,10 @@ import (
 
 // workingCopy is a working copy on this computer: a repository of its own when the folder is in one,
 // see [workcopy], and else a copy of its files, see [foldercopy].
-type workingCopy struct{ at workcopy.Copy }
+type workingCopy struct {
+	at        workcopy.Copy
+	temporary string // see [computer]
+}
 
 // Plain tells from what is beside a copy that it is one of a repository, which can be gone.
 func (c workingCopy) Plain() bool {
@@ -233,7 +236,12 @@ func (c workingCopy) Drop(ctx context.Context, branch string) error {
 	return problem
 }
 
-func (c workingCopy) Deliver(ctx context.Context) (string, error) { return c.at.Deliver(ctx) }
+func (c workingCopy) Deliver(ctx context.Context) (string, error) {
+	if c.Plain() {
+		return "", nil
+	}
+	return c.at.Deliver(ctx)
+}
 
 func (c workingCopy) Whole(ctx context.Context) error {
 	command, err := gitbranch.Unfinished(ctx, c.at.Dir)

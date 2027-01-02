@@ -158,7 +158,7 @@ func (w work) PutAway(ctx context.Context) (place.Leftover, error) {
 		if c.State() == workcopy.Away {
 			continue // not all of its files were written, and its repository has the rest
 		}
-		if err := (workingCopy{c}).Whole(ctx); err != nil {
+		if err := (workingCopy{at: c}).Whole(ctx); err != nil {
 			return "", err
 		}
 	}
