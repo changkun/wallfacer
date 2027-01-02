@@ -65,7 +65,6 @@ func (m Message) Said() string { return comments.Say(m.Content, m.Comments) }
 type ResumeInfo struct {
 	SessionID   string     `json:"session_id"`             // the conversation, as its harness calls it
 	Harness     harness.ID `json:"harness,omitempty"`      // the one that has it, empty without a conversation
-	LastActive  time.Time  `json:"last_active"`            // last interaction timestamp
 	FocusedSpec string     `json:"focused_spec,omitempty"` // last focused spec path (spec-mode)
 	FocusedTask string     `json:"focused_task,omitempty"` // last focused task ID (task-mode)
 	// Told is what the session was told beside the messages. A session without it is told

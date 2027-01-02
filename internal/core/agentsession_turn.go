@@ -314,7 +314,6 @@ func (t agentTurn) saveSession(id string, told agentsession.Told) {
 	info, err := t.conversation.LoadSession()
 	if err == nil {
 		info.SessionID, info.Harness, info.Told = id, t.on.Harness, told
-		info.LastActive = time.Now().UTC()
 		info.Steps = "" // it was told of them
 		if t.focusedSpec != "" {
 			info.FocusedSpec = t.focusedSpec

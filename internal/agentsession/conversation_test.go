@@ -109,7 +109,7 @@ func TestConversationStore_Clear(t *testing.T) {
 	cs := newTestStore(t)
 
 	_ = cs.AppendMessage(Message{Role: "user", Content: "a", Timestamp: time.Now()})
-	_ = cs.SaveSession(ResumeInfo{SessionID: "s1", LastActive: time.Now()})
+	_ = cs.SaveSession(ResumeInfo{SessionID: "s1"})
 
 	if err := cs.Clear(); err != nil {
 		t.Fatalf("Clear: %v", err)
