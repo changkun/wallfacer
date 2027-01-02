@@ -825,6 +825,10 @@ See [Signing in](https://github.com/changkun/wallfacer/blob/main/docs/guide/gett
 - **Messages between tasks come only from the folder of the task.** When an agent had replaced its
   folder for messages with a link to another folder, the files there were sent and then deleted.
 
+- **What a task tells its agent is written only into the folder of the task.** When an agent had
+  replaced that folder, or the one for messages to it, with a link, `board.json` and the messages
+  were written into the other folder, and could replace files there.
+
 - **A message to another task is sent once, also when its file cannot be deleted.** Before, it was
   sent again every second, and after 20 times the agent could send nothing more in that turn.
 
