@@ -118,7 +118,7 @@ func (b *Board) send(ctx context.Context, id uuid.UUID, letter shipping.Letter, 
 		return works, err
 	}
 	turns := b.Record().TurnsAlone()
-	err = b.Work.GoOn(ctx, id, "", func(t *store.Task) bool {
+	err = b.Work.GoOn(ctx, id, func(t *store.Task) bool {
 		return t.Status == store.TaskStatusWaiting && !t.IsCutOff() && t.MayGoOnAlone(turns)
 	})
 	if work.IsRefusal(err) {

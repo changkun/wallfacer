@@ -113,17 +113,17 @@ func TestGoOn_WithWhatWaits(t *testing.T) {
 	b := newBench(t)
 	b.most = 0
 	id := b.task(store.TaskStatusWaiting)
-	b.refused(b.GoOn(t.Context(), id, "It goes on.", always), work.ErrChanged) // nothing waits
+	b.refused(b.GoOn(t.Context(), id, always), work.ErrChanged) // nothing waits
 	b.letter(id)
-	b.refused(b.GoOn(t.Context(), id, "It goes on.", never), work.ErrChanged)
-	must(t, b.GoOn(t.Context(), id, "It goes on.", always))
+	b.refused(b.GoOn(t.Context(), id, never), work.ErrChanged)
+	must(t, b.GoOn(t.Context(), id, always))
 	b.heard("waiting to in_progress by feedback", "runs")
-	b.wantHistory(id, "span_end feedback_waiting", "waiting to in_progress by feedback", "It goes on.")
-	b.refused(b.GoOn(t.Context(), uuid.New(), "", always), store.ErrTaskNotFound)
+	b.wantHistory(id, "span_end feedback_waiting", "waiting to in_progress by feedback")
+	b.refused(b.GoOn(t.Context(), uuid.New(), always), store.ErrTaskNotFound)
 	id = b.task(store.TaskStatusWaiting)
 	b.letter(id)
 	b.disk.fullAfter(0)
-	b.refused(b.GoOn(t.Context(), id, "", always), errFull)
+	b.refused(b.GoOn(t.Context(), id, always), errFull)
 }
 
 func TestGoOnWithRoom_WaitsForIt(t *testing.T) {

@@ -61,7 +61,7 @@ func (b *Board) goOnFirst(ctx context.Context) (comeFirst func() bool) {
 		return err
 	}
 	for _, id := range spoken {
-		_ = wentOn(id, b.Work.GoOn(ctx, id, "", (*store.Task).HasNews)) // the others go on all the same
+		_ = wentOn(id, b.Work.GoOn(ctx, id, (*store.Task).HasNews)) // the others go on all the same
 	}
 	limit, may := b.Record().TurnsAlone(), b.may(rules.Start)
 	// tried are those that could go on and do not start for a reason of their own, which do not

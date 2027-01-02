@@ -67,10 +67,9 @@ func (h held) tell(ctx context.Context, id uuid.UUID, word Word) (goesOn bool, e
 }
 
 // GoOn has a task that stands still go to work on the messages that wait for it, if a condition
-// holds. It needs no room, see [Work.Tell]. says is written into its history, unless it is
-// empty.
-func (w *Work) GoOn(ctx context.Context, id uuid.UUID, says string, when func(*store.Task) bool) error {
-	return w.alone(func(h held) error { return h.goOn(ctx, id, says, when) })
+// holds. It needs no room, see [Work.Tell].
+func (w *Work) GoOn(ctx context.Context, id uuid.UUID, when func(*store.Task) bool) error {
+	return w.alone(func(h held) error { return h.goOn(ctx, id, when) })
 }
 
 // GoOnWithRoom is GoOn for messages that no person has written, which have to wait until one
@@ -80,11 +79,11 @@ func (w *Work) GoOnWithRoom(ctx context.Context, id uuid.UUID, when func(*store.
 		if err := h.room(store.TriggerFeedback); err != nil {
 			return err
 		}
-		return h.goOn(ctx, id, "", when)
+		return h.goOn(ctx, id, when)
 	})
 }
 
-func (h held) goOn(ctx context.Context, id uuid.UUID, says string, when func(*store.Task) bool) error {
+func (h held) goOn(ctx context.Context, id uuid.UUID, when func(*store.Task) bool) error {
 	task, err := h.task(ctx, id)
 	if err != nil {
 		return err
@@ -96,7 +95,6 @@ func (h held) goOn(ctx context.Context, id uuid.UUID, says string, when func(*st
 	case !goesOn:
 		return ErrChanged
 	}
-	h.says(ctx, id, says)
 	h.goesOn(task)
 	return nil
 }
@@ -108,9 +106,7 @@ func (h held) goesOn(before *store.Task) {
 	h.w.server.agents.RunBackground(before.ID)
 }
 
-// says writes a sentence into the history of a task, unless it is empty.
+// says writes a sentence into the history of a task.
 func (h held) says(ctx context.Context, id uuid.UUID, sentence string) {
-	if sentence != "" {
-		h.w.ws.Record(ctx, id, store.EventTypeSystem, map[string]string{"result": sentence})
-	}
+	h.w.ws.Record(ctx, id, store.EventTypeSystem, map[string]string{"result": sentence})
 }
