@@ -425,7 +425,7 @@ func (h *Handler) OpenTeamBoard(w http.ResponseWriter, r *http.Request) {
 	}
 	board := boards[i]
 	for _, folder := range req.Folders {
-		if !slices.Contains(board.Repositories, h.RepositoryOf(workspace.FromHome(folder))) {
+		if !slices.Contains(board.Repositories, h.RepositoryOf(folder)) {
 			failWith(w, r, failTeamFolderOther, nil, map[string]any{"folder": folder})
 			return
 		}

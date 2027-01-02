@@ -69,6 +69,11 @@ type mate struct {
 func newOffice(t *testing.T) *office {
 	t.Helper()
 	t.Parallel()
+	return openOffice(t)
+}
+
+func openOffice(t *testing.T) *office {
+	t.Helper()
 	team, ada := servertest.New(t)
 	o := &office{Team: team, host: testrepo.New(t, "a.md", "A")}
 	o.hers = o.mate(t, ada)
@@ -380,6 +385,24 @@ func TestTeamBoard_Open(t *testing.T) {
 	}
 	wantReply(t, bob.do(http.MethodPost, path, ""), http.StatusOK, ws.ID)
 	wantReply(t, bob.do(http.MethodGet, "/api/team/boards", ""), http.StatusOK, `"workspace":"`+ws.ID+`","missing":[]`)
+}
+
+// The folder of a board can be written with "~" for the home folder, when it is opened and later.
+func TestTeamBoard_OpenFromHome(t *testing.T) {
+	folder := filepath.Join(home(t), "app")
+	o := openOffice(t)
+	id := o.share()
+	o.his.proves()
+	wantReply(t, o.his.do(http.MethodDelete, "/api/workspaces/"+o.his.ws, ""), http.StatusOK, "")
+	must(t, os.Rename(o.his.folder, folder))
+	written := toJSON(t, map[string]any{"folders": []string{"~/app"}})
+	rec := o.his.do(http.MethodPost, "/api/team/boards/"+id+"/open", written)
+	wantReply(t, rec, http.StatusCreated, `"name":"App"`)
+	ws := decode[workspaceReply](t, rec)
+	if !slices.Equal(ws.Folders, []string{folder}) {
+		t.Errorf("the folders are %v, want %s", ws.Folders, folder)
+	}
+	wantReply(t, o.his.do(http.MethodPut, "/api/workspaces/"+ws.ID, written), http.StatusOK, "")
 }
 
 // Somebody takes a task that another has written, and both see how it goes.

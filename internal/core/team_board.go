@@ -211,9 +211,10 @@ func (b *Board) byFolder(work []teamboard.Work) map[string]teamboard.Work {
 }
 
 // RepositoryOf returns the repository that a folder is checked out from, as coordinator.RepoKey names
-// it. It is empty for a folder without an address at a host.
+// it. It is empty for a folder without an address at a host. A person can have written the folder, with
+// "~" for the one of their home.
 func (a *App) RepositoryOf(folder string) string {
-	return coordinator.RepoKey(a.place.Repository(folder))
+	return coordinator.RepoKey(a.place.Repository(workspace.FromHome(folder)))
 }
 
 // RepositoriesOf returns the folders by the repository that they are checked out from. One
