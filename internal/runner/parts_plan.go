@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
-	"os"
 	"strings"
 
 	"github.com/google/uuid"
@@ -21,7 +20,6 @@ import (
 	"latere.ai/x/wallfacer/internal/parts"
 	"latere.ai/x/wallfacer/internal/pkg/marked"
 	"latere.ai/x/wallfacer/internal/pkg/sentence"
-	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -126,8 +124,6 @@ func (x *taskRun) takePlan(ctx context.Context) (wrong string, err error) {
 	return "", nil
 }
 
-func (x *taskRun) plan() string { return x.r.folderOf(x.id).parts().plan() }
-
 func (x *taskRun) readPlan() (content string, found bool, err error) {
 	read, err := x.r.folderOf(x.id).Read(planFile, mostPlanFile)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -137,7 +133,7 @@ func (x *taskRun) readPlan() (content string, found bool, err error) {
 }
 
 func (x *taskRun) removePlan() {
-	if err := os.Remove(x.plan()); err != nil {
+	if err := x.r.folderOf(x.id).Remove(planFile); err != nil {
 		logger.Runner.Warn("a plan that was read stays in the folder of its task", "task", x.id, "error", err)
 	}
 }
@@ -150,7 +146,7 @@ func (x *taskRun) refuse(mistakes ...string) string {
 	x.removePlan()
 	x.note(planNotUsed + "\n\n- " + strings.Join(mistakes, "\n- "))
 	return fmt.Sprintf("Your plan cannot be used, and nothing of it was done:\n\n- %s\n\nWrite all of it again to %s, or do the work yourself and end your turn without it.",
-		strings.Join(mistakes, "\n- "), x.plan())
+		strings.Join(mistakes, "\n- "), x.r.folderOf(x.id).Path(planFile))
 }
 
 // partPlan takes the plan out of an answer and puts it where an agent writes it that can.
@@ -162,7 +158,7 @@ func (x *taskRun) partPlan(answer string) (rest string) {
 	if !found {
 		return answer
 	}
-	if err := errors.Join(x.r.folderOf(x.id).parts().make(), wholefile.Write(x.plan(), []byte(plan), 0o644)); err != nil {
+	if err := x.r.folderOf(x.id).put(planFile, []byte(plan)); err != nil {
 		logger.Runner.Warn("a plan stays in the answer of an agent", "task", x.id, "error", err)
 		return answer
 	}
@@ -175,7 +171,7 @@ func (x *taskRun) openParts() {
 	if !x.maySplit() {
 		return
 	}
-	if err := x.r.folderOf(x.id).parts().make(); err != nil {
+	if err := x.r.folderOf(x.id).Make(partsFolder); err != nil {
 		logger.Runner.Warn("an agent has no folder for its plan", "task", x.id, "error", err)
 	}
 }

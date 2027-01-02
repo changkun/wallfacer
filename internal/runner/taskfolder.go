@@ -16,7 +16,6 @@ import (
 	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/comments"
 	"latere.ai/x/wallfacer/internal/evidence"
-	"latere.ai/x/wallfacer/internal/parts"
 	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -31,6 +30,7 @@ import (
 //	budget.md    how much of the budget is used, when the task has one
 //	hooks/       what the hooks that failed have printed, one file each
 //	evidence/    what its agent shows for each requirement
+//	parts/       how its work is split, and what the parts have come to
 type taskFolder struct{ place.TaskFolder }
 
 // The names in the folder of a task.
@@ -42,7 +42,6 @@ const (
 	budgetFile     = "budget.md"
 	hooksFolder    = "hooks"
 	evidenceFolder = "evidence"
-	planFile       = "parts/" + parts.FileName
 	evidenceFile   = evidenceFolder + "/" + evidence.FileName
 )
 

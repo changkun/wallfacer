@@ -5,8 +5,6 @@ package runner
 
 import (
 	"context"
-	"errors"
-	"os"
 	"slices"
 	"time"
 
@@ -162,13 +160,6 @@ func (r *Runner) collectTask(t taskRecord) {
 	}
 	logger.Runner.Info("removing the worktrees of a finished task", "task", t.id, "status", task.Status)
 	r.cleanupWorktrees(t, task.WorktreePaths, task.BranchName)
-}
-
-// onDisk reports whether path is there. A path that cannot be looked at counts
-// as there, so that nobody takes its content for lost.
-func onDisk(path string) bool {
-	_, err := os.Stat(path)
-	return !errors.Is(err, os.ErrNotExist)
 }
 
 // StartWorktreeGC collects worktrees and puts idle files away once a day, or at the interval that

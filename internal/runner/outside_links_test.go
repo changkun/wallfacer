@@ -7,6 +7,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/runner"
@@ -102,4 +103,19 @@ func TestEdge_NothingIsWrittenThroughALink(t *testing.T) {
 	if got := files(); !maps.Equal(got, theirs) {
 		t.Errorf("the folder behind that of the task has %q", got)
 	}
+}
+
+// A plan behind a link is not that of the agent. It is not read, and stays.
+func TestEdge_NoPlanComesThroughALink(t *testing.T) {
+	t.Parallel()
+	b := newBench(t, []string{runner.NewRepo(t)}, among(rule{Match: "", Replies: slices.Repeat([]reply{says("done")}, 4)}), splits(t))
+	task := b.run(b.addSplitTask())
+	theirs := map[string]string{"plan.json": lookers}
+	files := b.leadOut(task, "parts", theirs)
+	b.tell(task, "go on")
+	wantIn(t, "what the agent hears", b.told(2), "Your plan cannot be used", "The file cannot be read")
+	if got := files(); !maps.Equal(got, theirs) {
+		t.Errorf("the folder behind that of the parts has %q", got)
+	}
+	b.wantParts(task, "")
 }

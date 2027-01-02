@@ -8,7 +8,7 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"maps"
-	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"time"
@@ -17,45 +17,30 @@ import (
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/parts"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
-	"latere.ai/x/wallfacer/internal/pkg/wholefile"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// A partsFolder is in the folder of a task whose work is split. The agent of the task, the lead,
+// The folder for parts is in that of a task whose work is split. The agent of the task, the lead,
 // writes the plan there and finds what the parts have come to. The agents of the parts read it.
 //
-//	plan.json           how the lead wants its work split, until the server takes it
-//	task.md             the whole task
-//	state.json          the parts, how far they are and where the files of each are
-//	<name>/answer.md    what the agent of a part has ended its last turn with
+//	plan.json            how the lead wants its work split, until the server takes it
+//	task.md              the whole task
+//	state.json           the parts, how far they are and where the files of each are
+//	<name>/answer.md     what the agent of a part has ended its last turn with
 //	<name>/evidence.json what it has shown
-//	<name>/against.md   what keeps its work from being merged
-type partsFolder string
+//	<name>/against.md    what keeps its work from being merged
+const (
+	partsFolder   = "parts"
+	planFile      = partsFolder + "/" + parts.FileName
+	wholeTaskFile = partsFolder + "/task.md"
+	stateFile     = partsFolder + "/state.json"
+	answerPart    = "answer.md"
+	againstPart   = "against.md"
+)
 
-const againstPart = "against.md"
-
-func (f taskFolder) parts() partsFolder { return partsFolder(f.Path("parts")) }
-
-func (f partsFolder) make() error {
-	if err := os.MkdirAll(string(f), 0o755); err != nil {
-		return fmt.Errorf("make the folder for the parts: %w", err)
-	}
-	return nil
-}
-
-func (f partsFolder) plan() string  { return filepath.Join(string(f), parts.FileName) }
-func (f partsFolder) task() string  { return filepath.Join(string(f), "task.md") }
-func (f partsFolder) state() string { return filepath.Join(string(f), "state.json") }
-
-func (f partsFolder) answer(part string) string { return filepath.Join(string(f), part, "answer.md") }
-
-func (f partsFolder) evidence(part string) string {
-	return filepath.Join(string(f), part, evidence.FileName)
-}
-
-func (f partsFolder) against(part string) string {
-	return filepath.Join(string(f), part, againstPart)
-}
+// partFile names a file about a part.
+func partFile(part, file string) string { return path.Join(partsFolder, part, file) }
 
 // partState is what the agents read about a part.
 type partState struct {
@@ -90,44 +75,44 @@ func (r *Runner) writeParts(lead taskRecord) error {
 	if len(all) == 0 {
 		return nil
 	}
-	folder := r.folderOf(lead.id).parts()
-	if err := folder.make(); err != nil {
-		return err
-	}
+	folder := r.folderOf(lead.id)
 	whole := paragraphs(lead.store.FilesOf(lead.id).Tell(task.Prompt, task.Files), task.Criteria)
-	if err := wholefile.Write(folder.task(), []byte(whole+"\n"), 0o644); err != nil {
-		return err
-	}
-	states := make([]partState, len(all))
+	files := []place.TaskFile{{Name: wholeTaskFile, Content: []byte(whole + "\n")}}
+	states, folders := make([]partState, len(all)), make([]string, len(all))
 	for i := range all {
-		if states[i], err = writePart(lead, folder, &all[i], partNames(all)); err != nil {
+		of, err := tellOfPart(lead, folder, &all[i], partNames(all), &states[i])
+		if err != nil {
 			return fmt.Errorf("the part %q: %w", all[i].Part.Name, err)
 		}
+		files = append(files, of...)
+		folders[i] = path.Join(partsFolder, all[i].Part.Name)
 	}
 	content, err := json.Marshal(map[string][]partState{"parts": states}, jsonopt.Write, jsontext.WithIndent("  "))
 	if err != nil {
 		return err
 	}
-	return wholefile.Write(folder.state(), content, 0o644)
+	if err := folder.Make(folders...); err != nil { // one for each part, also before it has come to something
+		return err
+	}
+	return folder.Write(append(files, place.TaskFile{Name: stateFile, Content: content})...)
 }
 
-// writePart writes what one part has come to, and returns what is said of it.
-func writePart(lead taskRecord, folder partsFolder, part *store.Task, names map[string]string) (partState, error) {
-	is := partState{
+// tellOfPart fills in what is said of a part, and returns the files with what it has come to.
+func tellOfPart(lead taskRecord, folder taskFolder, part *store.Task, names map[string]string, is *partState) (files []place.TaskFile, err error) {
+	*is = partState{
 		Name: part.Part.Name, State: sayState(lead.store, part), Reads: part.Part.Reads, Since: part.UpdatedAt,
 		Minutes: int(time.Duration(part.WorkedMS) * time.Millisecond / time.Minute), CostUSD: part.Usage.CostUSD,
 	}
-	if err := os.MkdirAll(filepath.Join(string(folder), is.Name), 0o755); err != nil {
-		return is, err
+	file := func(name string, content []byte) (at string) {
+		name = partFile(is.Name, name)
+		files = append(files, place.TaskFile{Name: name, Content: content})
+		return folder.Path(name)
 	}
 	for _, id := range part.DependsOn {
 		is.After = append(is.After, names[id])
 	}
 	if part.Result != nil && *part.Result != "" {
-		is.Answer = folder.answer(is.Name)
-		if err := wholefile.Write(is.Answer, []byte(*part.Result+"\n"), 0o644); err != nil {
-			return is, err
-		}
+		is.Answer = file(answerPart, []byte(*part.Result+"\n"))
 	}
 	if !part.Status.IsFinished() {
 		is.Copies = slices.Sorted(maps.Values(part.WorktreePaths))
@@ -135,14 +120,11 @@ func writePart(lead taskRecord, folder partsFolder, part *store.Task, names map[
 		is.Commits = slices.Sorted(maps.Values(part.CommitHashes))
 	}
 	if against := whatIsAgainst(part); against != "" {
-		is.Against = folder.against(is.Name)
-		if err := wholefile.Write(is.Against, []byte(against+"\n"), 0o644); err != nil {
-			return is, err
-		}
+		is.Against = file(againstPart, []byte(against+"\n"))
 	}
 	shown, err := lead.store.Evidence(part.ID)
 	if err != nil || len(shown) == 0 {
-		return is, err
+		return files, err
 	}
 	for i := range shown {
 		if shown[i].File != "" {
@@ -151,10 +133,10 @@ func writePart(lead taskRecord, folder partsFolder, part *store.Task, names map[
 	}
 	content, err := evidence.Write(shown)
 	if err != nil {
-		return is, err
+		return nil, err
 	}
-	is.Evidence = folder.evidence(is.Name)
-	return is, wholefile.Write(is.Evidence, content, 0o644)
+	is.Evidence = file(evidence.FileName, content)
+	return files, nil
 }
 
 // whatIsAgainst returns what a part has been told last about its work and has not answered to.

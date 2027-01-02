@@ -23,7 +23,7 @@ import (
 func (x *taskRun) briefPart(given []store.Message, folder attachment.Folder) {
 	work := prompts.Default.Part(prompts.PartData{
 		Name: x.task.Part.Name, Do: x.task.Prompt, Reads: x.onlyReads(), Lead: parts.NameOfLead, Mark: letterMark,
-		Task: x.leadsParts().task(), State: x.leadsParts().state(), Outbox: x.r.folderOf(x.id).Path(outboxFolder),
+		Task: x.leadsFolder().Path(wholeTaskFile), State: x.leadsFolder().Path(stateFile), Outbox: x.r.folderOf(x.id).Path(outboxFolder),
 	})
 	x.first.news, x.first.all = promptsFor(x.task, work, "", x.sayPartSoFar(), sayToPart(given, folder), asksForAnswers(given))
 	x.others = x.first
@@ -37,8 +37,8 @@ func sayToPart(given []store.Message, folder attachment.Folder) string {
 	return paragraphs(sayMessages(given, folder), "End your turn with what the lead has to know of all your work. It reads only your last answer.")
 }
 
-// leadsParts returns the folder that the agents of all parts of a task read.
-func (x *taskRun) leadsParts() partsFolder { return x.r.folderOf(x.leadID()).parts() }
+// leadsFolder returns the folder in which the agents of all parts of a task read.
+func (x *taskRun) leadsFolder() taskFolder { return x.r.folderOf(x.leadID()) }
 
 // leadID returns the task that a part is of, and for any other task its own ID.
 func (x *taskRun) leadID() uuid.UUID {
@@ -60,8 +60,8 @@ func (x *taskRun) sayPartSoFar() string {
 	if last != "" {
 		said += " Its last turn ended with:\n\n" + last
 	}
-	if shown := x.leadsParts().evidence(x.task.Part.Name); onDisk(shown) {
-		said = paragraphs(said, "What it has shown stands in "+shown+".")
+	if shown := partFile(x.task.Part.Name, evidence.FileName); x.leadsFolder().has(shown) {
+		said = paragraphs(said, "What it has shown stands in "+x.leadsFolder().Path(shown)+".")
 	}
 	return said
 }
@@ -72,9 +72,9 @@ func (x *taskRun) sayParts() string {
 	if !x.maySplit() {
 		return ""
 	}
-	folder := x.r.folderOf(x.id).parts()
+	folder := x.r.folderOf(x.id)
 	return prompts.Default.Parts(prompts.PartsData{
-		File: folder.plan(), Mark: parts.Mark, Folder: string(folder), State: folder.state(), Places: x.places(), Most: parts.Most, Reviews: sayReviews(),
+		File: folder.Path(planFile), Mark: parts.Mark, Folder: folder.Path(partsFolder), State: folder.Path(stateFile), Places: x.places(), Most: parts.Most, Reviews: sayReviews(),
 	})
 }
 
@@ -92,7 +92,7 @@ func (x *taskRun) sayWhereParts(given []store.Message) string {
 	if !slices.ContainsFunc(given, func(m store.Message) bool { return m.About == store.AboutParts || m.From.Part != "" }) {
 		return ""
 	}
-	folder := x.r.folderOf(x.id).parts()
+	folder := x.r.folderOf(x.id)
 	return fmt.Sprintf("%s has all parts of your task, and %s/<name>/ what each has come to: answer.md, %s when it was to show something, and %s when something is against its work.",
-		folder.state(), folder, evidence.FileName, againstPart)
+		folder.Path(stateFile), folder.Path(partsFolder), evidence.FileName, againstPart)
 }
