@@ -15,7 +15,6 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
-	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workcopy"
 )
@@ -125,7 +124,7 @@ func (m *partMerge) open(ctx context.Context) error {
 		if err := errors.Join(m.r.readyCopy(m.lead, m.task, folder), m.r.readyCopy(m.taskRecord, m.part, folder)); err != nil {
 			return err
 		}
-		if err := gitbranch.Abandon(ctx, dir); err != nil { // half a rebase of this
+		if err := m.r.place.Copy(folder, dir).Abandon(ctx); err != nil { // half a rebase of this
 			return err
 		}
 	}
@@ -202,11 +201,12 @@ func (m *partMerge) apply(p *share) error {
 	if err := p.changes.Apply(); err != nil {
 		return err
 	}
-	change, err := stageWorktree(m.ctx, p.folder, m.ofLead(p).Dir)
-	if err != nil || change == nil {
+	ofLead := m.r.place.Copy(p.folder, m.ofLead(p).Dir)
+	stat, err := ofLead.Pending(m.ctx)
+	if err != nil || stat == "" {
 		return err
 	}
-	return change.commit(m.ctx, m.part.Label())
+	return ofLead.Save(m.ctx, m.part.Label(), true)
 }
 
 // end stores that the work of the part is with that of the lead, and removes its copies.

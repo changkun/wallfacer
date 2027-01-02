@@ -590,7 +590,7 @@ func (l *landing) putOnBase(ctx context.Context, task *store.Task, p *share) err
 	if p.empty || p.published {
 		return nil
 	}
-	if err := returnToBranch(ctx, p.folder, p.worktree, task.BranchName); err != nil {
+	if err := l.r.place.Copy(p.folder, p.worktree).ReturnTo(ctx, task.BranchName); err != nil {
 		return l.sentBack(err, p, task.BranchName)
 	}
 	there := l.onto(ctx, l.r.place, task, p.folder, p.base)

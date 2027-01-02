@@ -167,7 +167,7 @@ func theCoreSignsNobodyIn(t *testing.T, all map[string][]string) {
 var besidePlaces = map[string][]string{
 	"handler": {"pkg/gitbranch", "pkg/gitremote"},
 	"runner": {
-		"cmdexec", "pkg/gitbranch", "pkg/gitchanges", "pkg/gitcommit", "pkg/gitfolder", "pkg/gitorigin",
+		"cmdexec", "pkg/gitbranch", "pkg/gitcommit", "pkg/gitfolder", "pkg/gitorigin",
 		"pkg/gitref", "pkg/gitremote", "place/computer", "workcopy",
 	},
 }

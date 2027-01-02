@@ -8,25 +8,16 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 
-	"latere.ai/x/pkg/cmdexec"
-
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
-	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
-	"latere.ai/x/wallfacer/internal/pkg/gitchanges"
-	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
-	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 // errNoMessage is a commit for which the agent has written no message.
@@ -80,7 +71,7 @@ func (l *landing) putInOrder(ctx context.Context, task *store.Task, p *share) er
 	if before := task.Landing.Step; before != "" && before != store.StepCommit {
 		// All of the work was committed by then. What is there besides is half a
 		// rebase of the landing or what the check was writing.
-		if err := gitbranch.Abandon(ctx, p.worktree); err != nil {
+		if err := copied.Abandon(ctx); err != nil {
 			return err
 		}
 		return copied.PutBack(ctx, "HEAD", "")
@@ -116,7 +107,7 @@ func whatToFinish(err error, worktree, name, branch string) (text, note string) 
 				worktree, strings.Join(own.Inside, ", ")),
 			fmt.Sprintf("The agent has left repositories of their own in %s: %s.", name, few(own.Inside))
 	}
-	if errors.Is(err, errLeftBranch) {
+	if errors.Is(err, place.ErrLeftBranch) {
 		return fmt.Sprintf("%s is not on the branch %s, and that branch has commits which your working copy does not have. "+
 				"Only this branch is merged. Bring all of your work onto it and check it out.", worktree, branch),
 			fmt.Sprintf("The agent has left the branch of the task in %s.", name)
@@ -132,11 +123,10 @@ func commits(n int) string {
 	return fmt.Sprintf("%d commits", n)
 }
 
-// stagedChange is a worktree whose changes are staged and wait for a commit.
-type stagedChange struct {
-	repo     string
-	worktree string
-	diffStat string
+// pending is a working copy whose changes are ready for a commit.
+type pending struct {
+	repo, worktree string
+	stat           string // what has changed
 }
 
 // commitRefused is a commit that git does not make, such as when a hook of the
@@ -156,31 +146,31 @@ func (r *Runner) commitWorktrees(ctx context.Context, task *store.Task, worktree
 	repos := slices.Sorted(maps.Keys(worktrees))
 	var errs []error
 	for _, repo := range repos {
-		errs = append(errs, checkWorktree(ctx, repo, worktrees[repo]))
+		errs = append(errs, r.checkWorktree(ctx, repo, worktrees[repo]))
 	}
 	if err := errors.Join(errs...); err != nil {
 		return err
 	}
 
-	var staged []stagedChange
+	var changes []pending
 	for _, repo := range repos {
-		change, err := stageWorktree(ctx, repo, worktrees[repo])
+		stat, err := r.place.Copy(repo, worktrees[repo]).Pending(ctx)
 		if err != nil {
 			errs = append(errs, err)
-		} else if change != nil {
-			staged = append(staged, *change)
+		} else if stat != "" {
+			changes = append(changes, pending{repo, worktrees[repo], stat})
 		}
 	}
 	if err := errors.Join(errs...); err != nil {
 		return fmt.Errorf("staging failed: %w", err)
 	}
-	if len(staged) == 0 {
+	if len(changes) == 0 {
 		return nil
 	}
 
 	if msg == "" {
 		var err error
-		stats, logs := describeChanges(ctx, staged)
+		stats, logs := r.describeChanges(ctx, changes)
 		if msg, err = r.generateCommitMessage(ctx, task, stats, logs); err != nil {
 			return err
 		}
@@ -190,23 +180,10 @@ func (r *Runner) commitWorktrees(ctx context.Context, task *store.Task, worktree
 		logger.Runner.Warn("save commit message", "task", task.ID, "error", err)
 	}
 
-	for _, c := range staged {
-		if err := c.commit(ctx, msg); err != nil {
-			return err
+	for _, c := range changes {
+		if err := r.place.Copy(c.repo, c.worktree).Save(ctx, msg, true); err != nil {
+			return &commitRefused{c.repo, err}
 		}
-	}
-	return nil
-}
-
-// commit commits the change. The error is a [*commitRefused].
-func (c *stagedChange) commit(ctx context.Context, msg string) error {
-	from := c.worktree
-	if foldercopy.Is(from) { // which has a made-up name, in case that the person has none
-		from = c.repo
-	}
-	args := append(append([]string{"-C", c.worktree}, workcopy.Identity(ctx, from)...), "commit", "-m", msg)
-	if out, err := cmdexec.New("git", args...).WithContext(ctx).Combined(); err != nil {
-		return &commitRefused{c.repo, gitFailure("git commit", c.repo, err, out)}
 	}
 	return nil
 }
@@ -229,9 +206,10 @@ func (r *Runner) commitAll(ctx context.Context, task *store.Task, msg string) er
 	copies := task.WorktreePaths
 	for _, folder := range slices.Sorted(maps.Keys(copies)) {
 		dir := copies[folder]
-		err := r.place.Copy(folder, dir).Whole(ctx)
-		if err == nil && !foldercopy.Is(dir) {
-			err = returnToBranch(ctx, folder, dir, task.BranchName)
+		copied := r.place.Copy(folder, dir)
+		err := copied.Whole(ctx)
+		if err == nil {
+			err = copied.ReturnTo(ctx, task.BranchName)
 		}
 		if text, note := whatToFinish(err, dir, filepath.Base(folder), task.BranchName); text != "" {
 			return &unready{text, note}
@@ -256,74 +234,35 @@ func (r *Runner) commitAll(ctx context.Context, task *store.Task, msg string) er
 	return r.captureTaskCommits(ctx, task.ID, task.Turns)
 }
 
-// checkWorktree reports a worktree that is not there, or that is no checkout
-// of its own. Git answers for the nearest repository above a folder, so a
-// folder that lost its link must not be taken for one.
-func checkWorktree(ctx context.Context, repo, worktree string) error {
-	if _, err := os.Stat(worktree); err != nil {
-		return fmt.Errorf("the worktree of %s is missing: %w", repo, err)
-	}
-	if !gitfolder.IsTop(ctx, worktree) {
+// checkWorktree reports a working copy that is not there, or that has lost its repository.
+func (r *Runner) checkWorktree(ctx context.Context, repo, worktree string) error {
+	switch r.place.Copy(repo, worktree).Stands(ctx) {
+	case place.InOrder:
+		return nil
+	case place.Damaged:
 		return fmt.Errorf("the worktree of %s is no longer linked to its repository: %s", repo, worktree)
+	default:
+		return fmt.Errorf("the worktree of %s is missing: %s", repo, worktree)
 	}
-	return nil
-}
-
-// stageWorktree stages everything in worktree. It returns nil when there is
-// nothing to commit.
-func stageWorktree(ctx context.Context, repo, worktree string) (*stagedChange, error) {
-	const all = "--ignore-submodules=none"
-	changed, err := gitchanges.Any(ctx, worktree, all) // first, because most work is committed by its agent
-	if err != nil {
-		return nil, gitFailure("git status", repo, err, "")
-	}
-	if !changed {
-		return nil, nil
-	}
-	git := func(args ...string) (string, error) {
-		out, err := cmdexec.Git(worktree, args...).WithContext(ctx).Combined()
-		if err != nil {
-			return "", gitFailure("git "+args[0], repo, err, out)
-		}
-		return out, nil
-	}
-	if err := gitchanges.Stage(worktree, git); err != nil {
-		return nil, err
-	}
-	stat, err := cmdexec.Git(worktree, "diff", "--cached", "--stat", all).WithContext(ctx).Output()
-	if err != nil {
-		return nil, gitFailure("git diff", repo, err, "")
-	}
-	if stat == "" { // such as other ends of the lines, which are not in a commit
-		return nil, nil
-	}
-	return &stagedChange{repo: repo, worktree: worktree, diffStat: stat}, nil
 }
 
 // describeChanges joins the diff stats and the recent subjects of all changes,
 // each under its repository when there are several.
-func describeChanges(ctx context.Context, changes []stagedChange) (stats, logs string) {
+func (r *Runner) describeChanges(ctx context.Context, changes []pending) (stats, logs string) {
 	var s, l strings.Builder
 	for _, c := range changes {
 		if len(changes) > 1 {
 			s.WriteString("Repository: " + c.repo + "\n")
 			l.WriteString("Repository: " + c.repo + "\n")
 		}
-		s.WriteString(c.diffStat + "\n")
+		s.WriteString(c.stat + "\n")
 		// It only shows the agent how the messages look here.
-		if recent, _ := cmdexec.Git(c.worktree, "log", "--format=%s", "-5").WithContext(ctx).Output(); recent != "" {
-			l.WriteString(recent + "\n")
+		recent, _ := r.place.Repository(c.worktree).Log(ctx, place.Which{Most: 5})
+		for _, commit := range recent {
+			l.WriteString(commit.Subject + "\n")
 		}
 	}
 	return s.String(), l.String()
-}
-
-// gitFailure is a git command that failed in a repository, with its output.
-func gitFailure(command, repo string, err error, output string) error {
-	if output = strings.TrimSpace(output); output != "" {
-		return fmt.Errorf("%s in %s: %w: %s", command, repo, err, output)
-	}
-	return fmt.Errorf("%s in %s: %w", command, repo, err)
 }
 
 // GenerateCommitMessage has an agent write the message for a change that belongs to no
@@ -434,25 +373,4 @@ func (r *Runner) generateCommitMessage(ctx context.Context, task *store.Task, di
 		return "", fmt.Errorf("%w: %w", errNoMessage, err)
 	}
 	return res.Parsed.(string), nil //nolint:errcheck // parseCommitMessage returns nothing else
-}
-
-// errLeftBranch is a worktree whose agent has left the branch of the task, and
-// commits on it that the worktree does not have.
-var errLeftBranch = errors.New("the worktree has left its branch, which has other commits")
-
-// returnToBranch puts the task's branch on the commit the worktree is at. An
-// agent may have left it for a branch of its own or for none, and only the
-// task's branch is merged. A branch with commits that the worktree does not
-// have is left alone.
-func returnToBranch(ctx context.Context, repo, worktree, branch string) error {
-	if current, err := gitref.Branch(ctx, worktree); err == nil && current == branch {
-		return nil
-	}
-	if err := cmdexec.Git(worktree, "merge-base", "--is-ancestor", branch, "HEAD").WithContext(ctx).Run(); err != nil {
-		return fmt.Errorf("%w: %s in %s", errLeftBranch, branch, repo)
-	}
-	if out, err := cmdexec.Git(worktree, "checkout", "-B", branch).WithContext(ctx).Combined(); err != nil {
-		return gitFailure("git checkout -B "+branch, repo, err, out)
-	}
-	return nil
 }

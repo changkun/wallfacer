@@ -83,7 +83,7 @@ func (l *landing) keeps(ctx context.Context, task *store.Task, p *share) *record
 	kept := record.For(task.ID, shipping.TitleOf(task))
 	kept.By = record.Automation
 	if !task.Landing.ByAutomation {
-		kept.By = cmp.Or(gitbranch.Person(ctx, p.worktree), "a person")
+		kept.By = cmp.Or(l.r.place.Copy(p.folder, p.worktree).Author(ctx), "a person")
 	}
 	kept.Tested, kept.Reviewed, kept.LookedAt = testedBy(p.commands()), reviewedBy(task), lookedAt(task, p.folder)
 	for _, e := range task.Exceptions {

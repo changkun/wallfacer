@@ -236,12 +236,13 @@ func (x *taskRun) prepareWorktrees() error {
 	x.worktrees = x.task.WorktreePaths
 	ready := len(x.worktrees) > 0
 	for repo, worktree := range x.worktrees {
-		if x.r.place.Copy(repo, worktree).Stands(x.ctx) == place.Away {
-			ready = false // on purpose
-		} else if err := checkWorktree(x.ctx, repo, worktree); err != nil {
-			logger.Runner.Warn("worktree needs repair", "task", x.id, "error", err)
-			ready = false
+		switch stands := x.r.place.Copy(repo, worktree).Stands(x.ctx); stands {
+		case place.InOrder:
+			continue
+		case place.Missing, place.Damaged:
+			logger.Runner.Warn("worktree needs repair", "task", x.id, "folder", repo, "worktree", worktree, "stands", stands)
 		}
+		ready = false
 	}
 	if ready {
 		for repo := range x.worktrees {

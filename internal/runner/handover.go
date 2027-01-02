@@ -12,7 +12,6 @@ import (
 	"slices"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/cmdexec"
 
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
@@ -22,7 +21,6 @@ import (
 	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/teamboard"
-	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 // Work that has begun gets from one computer to another by way of the remote of its
@@ -68,24 +66,21 @@ func (r *Runner) HandOver(ctx context.Context, task *store.Task) (map[string]tea
 // check work that is finished.
 func (r *Runner) commitSoFar(ctx context.Context, task *store.Task, folder string) error {
 	worktree := task.WorktreePaths[folder]
-	if err := checkWorktree(ctx, folder, worktree); err != nil {
+	if err := r.checkWorktree(ctx, folder, worktree); err != nil {
 		return err
 	}
 	if err := r.refreshCopy(r.record(task.ID), task, folder); err != nil {
 		return err
 	}
-	if err := r.place.Copy(folder, worktree).Whole(ctx); err != nil {
+	copied := r.place.Copy(folder, worktree)
+	if err := copied.Whole(ctx); err != nil {
 		return err
 	}
-	change, err := stageWorktree(ctx, folder, worktree)
-	if err != nil || change == nil {
+	stat, err := copied.Pending(ctx)
+	if err != nil || stat == "" {
 		return err
 	}
-	args := append(append([]string{"-C", worktree}, workcopy.Identity(ctx, worktree)...), "commit", "--no-verify", "-m", "Work so far: "+task.Label())
-	if out, err := cmdexec.New("git", args...).WithContext(ctx).Combined(); err != nil {
-		return gitFailure("git commit", folder, err, out)
-	}
-	return nil
+	return copied.Save(ctx, "Work so far: "+task.Label(), false)
 }
 
 // pushWork pushes the commits that a task has made in a folder. Without one, there is no

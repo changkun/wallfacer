@@ -70,6 +70,7 @@ type Leftover string
 // Unless it says otherwise, nothing may work in the copy while a method changes it.
 type Copy interface {
 	CopiedFiles
+	Landing
 
 	// Plain reports whether the work is, or would be, in a copy of the files of a folder without a
 	// history. The commits of such a copy mean nothing anywhere else.
