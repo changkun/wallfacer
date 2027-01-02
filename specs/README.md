@@ -50,7 +50,7 @@ Desktop experience and developer workflow improvements. No cloud dependency. Shi
 | Spec | Status | Delivers |
 |------|--------|----------|
 | [task-prompt-attachments.md](local/task-prompt-attachments.md) | **Complete** | Files and pictures that a person gives with a task, a message or a chat: kept with the task, never in its working copy, and named in the prompt. |
-| [internal-consolidation.md](local/internal-consolidation.md) | Drafted | Refactors that change no behavior: one place each for logic that was copied. More than half of what it asks for is in the code; the spec says under each item what is left. |
+| [internal-consolidation.md](local/internal-consolidation.md) | Drafted | Two refactors that change no behavior: one table for the names of the prompts, and the key of a workspace made in the package of the workspaces. Unbuilt. |
 | [commands-in-tasks.md](local/commands-in-tasks.md) | Complete | `/` in the field of a task puts a text into it that people write often, which the person then changes. |
 | [budgets.md](local/budgets.md) | Complete | What a task may take is told to its agent, which can look at any time how much is used. Nothing is stopped by it, and no organization limits money. |
 | [host-mounts.md](local/host-mounts.md) | Drafted | Paths on the machine that a task may read, named in its first prompt. Nothing is copied, and read-only is a request to the agent. Unbuilt. |
@@ -198,7 +198,8 @@ Shipping needs the landing queue and is the frame for GitHub and for production.
 - Remote control is designed on the coordination connection and unbuilt. What [places.md](shared/places.md) leaves of it follows the core on the server.
 
 **Within local product:**
-- Two feature specs (host-mounts, terminal-ui) are designed and unbuilt. One refactor spec (internal-consolidation) is built in part. None is scheduled; each is dispatchable after validation.
+- Two feature specs (host-mounts, terminal-ui) are designed and unbuilt. One refactor spec
+  (internal-consolidation) is unbuilt too. None is scheduled; each is dispatchable after validation.
 - Agents and workflows are in use. Fleets are gone since [agents-and-workflows](shared/agents-and-workflows.md).
 
 **Within cloud platform:**
