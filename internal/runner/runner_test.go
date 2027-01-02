@@ -46,7 +46,7 @@ func setupTestRunner(t *testing.T, workspaces []string) (*store.Store, *Runner) 
 	}
 
 	runner := NewRunner(s, RunnerConfig{
-		Code:         computer.With(nil, worktreesDir),
+		Code:         computer.With(nil, worktreesDir, ""),
 		EnvFile:      "",
 		Workspaces:   workspaces,
 		WorktreesDir: worktreesDir,

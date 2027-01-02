@@ -271,7 +271,7 @@ func newBench(t *testing.T, workspaces []string, rules []rule, configure ...func
 	b.cfg.Code = computer.With(executor.NewHostBackend(executor.HostBackendConfig{
 		Binaries: b.cfg.Binaries, EnvFile: b.cfg.EnvFile, AgentNice: -1, MaxAgents: b.cfg.MaxAgents,
 		Sessions: filepath.Join(root, "sessions"), Temporary: b.cfg.TmpDir,
-	}), b.cfg.WorktreesDir)
+	}), b.cfg.WorktreesDir, b.cfg.TmpDir)
 	for _, dir := range []string{b.cfg.WorktreesDir, b.cfg.TmpDir} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)

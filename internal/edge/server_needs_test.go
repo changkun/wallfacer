@@ -36,7 +36,7 @@ func muxWithoutFolder(t *testing.T) *http.ServeMux {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := runner.NewRunner(s, runner.RunnerConfig{Code: computer.With(nil, filepath.Join(dir, "worktrees")), EnvFile: filepath.Join(dir, ".env"), WorktreesDir: filepath.Join(dir, "worktrees")})
+	r := runner.NewRunner(s, runner.RunnerConfig{Code: computer.With(nil, filepath.Join(dir, "worktrees"), ""), EnvFile: filepath.Join(dir, ".env"), WorktreesDir: filepath.Join(dir, "worktrees")})
 	app := newApp(t, workspacetest.One(t, dir, s), r, dir)
 	e := New(app, emptyBook(t))
 	return e.Routes(metrics.NewRegistry(), IndexViewData{}, edgetest.Docs(), nil)

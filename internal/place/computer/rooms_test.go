@@ -26,7 +26,7 @@ import (
 func rooms(t *testing.T) (place.Place, string) {
 	t.Helper()
 	dir := t.TempDir()
-	return computer.With(nil, dir), dir
+	return computer.With(nil, dir, ""), dir
 }
 
 // read returns the content of a file, and nothing when it is not there.
@@ -171,7 +171,7 @@ func TestCopies_WhereAProgramStillWorks(t *testing.T) {
 func TestCopies_WhatIsInTheRooms(t *testing.T) {
 	t.Parallel()
 	here, root := rooms(t)
-	if kept, err := computer.With(nil, filepath.Join(root, "none")).Kept(t.Context()); err != nil || len(kept) > 0 {
+	if kept, err := computer.With(nil, filepath.Join(root, "none"), "").Kept(t.Context()); err != nil || len(kept) > 0 {
 		t.Errorf("a folder that is not there has %v (%v)", kept, err)
 	}
 	a, b := uuid.New(), uuid.New()
@@ -196,7 +196,7 @@ func TestCopies_WhatIsInTheRooms(t *testing.T) {
 	if _, _, err := here.Sizes(ended); !errors.Is(err, context.Canceled) {
 		t.Errorf("who has gone gets the sizes: %v", err)
 	}
-	file := computer.With(nil, filepath.Join(root, "a file"))
+	file := computer.With(nil, filepath.Join(root, "a file"), "")
 	if _, _, err := file.Sizes(t.Context()); err == nil {
 		t.Error("a file in the place of the folder has sizes")
 	}

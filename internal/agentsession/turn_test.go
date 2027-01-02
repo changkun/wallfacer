@@ -66,7 +66,7 @@ func (b *backend) Launch(context.Context, executor.Spec) (executor.Handle, error
 
 func newStarted(t *testing.T, b executor.Backend) *Runtime {
 	t.Helper()
-	return started(Config{Code: computer.With(b, ""), Fingerprint: "abc123def456789"})
+	return started(Config{Code: computer.With(b, "", ""), Fingerprint: "abc123def456789"})
 }
 
 func started(c Config) *Runtime {
@@ -200,7 +200,7 @@ func TestRunThatDoesNotStart(t *testing.T) {
 	stopped := newStarted(t, &backend{})
 	stopped.Stop()
 	for name, p := range map[string]*Runtime{
-		"not started":     New(Config{Code: computer.With(&backend{}, "")}),
+		"not started":     New(Config{Code: computer.With(&backend{}, "", "")}),
 		"stopped":         stopped,
 		"no place":        started(Config{}),
 		"no agents there": started(Config{Code: computer.New()}),

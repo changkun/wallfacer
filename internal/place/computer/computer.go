@@ -18,8 +18,9 @@ import (
 
 // computer can be compared, as a place is part of what names a spec.
 type computer struct {
-	agents *agents
-	rooms  string // the folder that the rooms of working copies are in; empty for none
+	agents    *agents
+	rooms     string // the folder that the rooms of working copies are in; empty for none
+	temporary string // the folder for what is needed during one call; empty for that of the system
 }
 
 // New returns this computer for whoever only asks for code: no agent works there, and it gets no new
@@ -28,9 +29,10 @@ func New() place.Place { return computer{} }
 
 // With returns this computer with agents whose programs this backend starts, and with the working
 // copies that are in a folder. A server has one, because the backend counts the agents that work at the
-// same time. Without a backend no agent works there.
-func With(programs executor.Backend, copies string) place.Place {
-	c := computer{rooms: copies}
+// same time. Without a backend no agent works there. The folder temporary is for what is needed
+// during one call, and empty for that of the system.
+func With(programs executor.Backend, copies, temporary string) place.Place {
+	c := computer{rooms: copies, temporary: temporary}
 	if programs != nil {
 		c.agents = &agents{programs}
 	}
@@ -38,7 +40,9 @@ func With(programs executor.Backend, copies string) place.Place {
 }
 
 // Repository implements [place.Place].
-func (computer) Repository(folder string) place.Repository { return repository(folder) }
+func (c computer) Repository(folder string) place.Repository {
+	return syncing{repository(folder), c.temporary}
+}
 
 // Work implements [place.Place].
 func (c computer) Work(task *store.Task) place.Work { return work{task, c.rooms} }

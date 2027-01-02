@@ -448,7 +448,7 @@ func buildAPI(t *testing.T, s *store.Store, folders []string) *api {
 
 func (a *api) start(t *testing.T, workspaces *workspace.Manager) {
 	t.Helper()
-	workspaces.Code = computer.With(&a.agents, "")
+	workspaces.Code = computer.With(&a.agents, "", "")
 	a.m, a.r.workspaces = workspaces, workspaces
 	a.env = filepath.Join(t.TempDir(), ".env")
 	must(t, os.WriteFile(a.env, nil, 0o600))

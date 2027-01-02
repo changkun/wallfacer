@@ -27,7 +27,7 @@ func newAgentTestRunner(t *testing.T) (*Runner, *MockSandboxBackend, *store.Stor
 	t.Cleanup(func() { s.Close() })
 
 	backend := &MockSandboxBackend{}
-	r := NewRunner(s, RunnerConfig{Code: computer.With(backend, ""), AgentsDir: t.TempDir(), FlowsDir: t.TempDir()})
+	r := NewRunner(s, RunnerConfig{Code: computer.With(backend, "", ""), AgentsDir: t.TempDir(), FlowsDir: t.TempDir()})
 	t.Cleanup(r.Shutdown)
 	return r, backend, s
 }

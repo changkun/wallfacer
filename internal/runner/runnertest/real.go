@@ -31,7 +31,7 @@ func Real(t testing.TB) (*store.Store, *runner.Runner) {
 	}
 	t.Cleanup(s.WaitCompaction)
 	r := runner.NewRunner(s, runner.RunnerConfig{
-		Code:         computer.With(executor.NewHostBackend(executor.HostBackendConfig{EnvFile: settings, Binaries: Programs()}), worktrees),
+		Code:         computer.With(executor.NewHostBackend(executor.HostBackendConfig{EnvFile: settings, Binaries: Programs()}), worktrees, ""),
 		WorktreesDir: worktrees, EnvFile: settings, Binaries: Programs(),
 	})
 	t.Cleanup(r.Shutdown)

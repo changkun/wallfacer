@@ -301,7 +301,7 @@ func TestTaskFolder_SomethingIsInTheWay(t *testing.T) {
 	write(t, root, "t2", "a file")
 	write(t, root, "file", "a file")
 	for what, folder := range map[string]place.TaskFolder{
-		"the folder": here.Beside("t1"), "the room": here.Beside("t2"), "the folder of all rooms": computer.With(nil, filepath.Join(root, "file")).Beside("t1"),
+		"the folder": here.Beside("t1"), "the room": here.Beside("t2"), "the folder of all rooms": computer.With(nil, filepath.Join(root, "file"), "").Beside("t1"),
 	} {
 		if err := folder.Make("inbox"); err == nil {
 			t.Errorf("%s is a file, and there is an inbox", what)

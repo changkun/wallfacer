@@ -113,7 +113,7 @@ func edgeOver(t *testing.T, folder string) *Edge {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := runner.NewRunner(s, runner.RunnerConfig{Code: computer.With(nil, filepath.Join(dir, "worktrees")), EnvFile: filepath.Join(dir, ".env"), WorktreesDir: filepath.Join(dir, "worktrees")})
+	r := runner.NewRunner(s, runner.RunnerConfig{Code: computer.With(nil, filepath.Join(dir, "worktrees"), ""), EnvFile: filepath.Join(dir, ".env"), WorktreesDir: filepath.Join(dir, "worktrees")})
 	return New(newApp(t, workspacetest.One(t, dir, s, folder), r, dir), emptyBook(t))
 }
 

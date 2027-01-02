@@ -37,7 +37,7 @@ func TestContractRoutes_AllRegisteredInMux(t *testing.T) {
 	defer s.Close()
 
 	r := runner.NewRunner(s, runner.RunnerConfig{
-		Code:         computer.With(nil, worktrees),
+		Code:         computer.With(nil, worktrees, ""),
 		EnvFile:      filepath.Join(workdir, ".env"),
 		WorktreesDir: worktrees,
 		Workspaces:   []string{workdir},
