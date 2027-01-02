@@ -47,7 +47,11 @@ func (c workingCopy) PutBack(ctx context.Context, commit, snapshot string) error
 	}
 	for _, args := range steps {
 		if out, err := cmdexec.Git(c.at.Dir, args...).WithContext(ctx).Combined(); err != nil {
-			return fmt.Errorf("git %s in %s: %w: %s", args[0], c.at.Dir, err, strings.TrimSpace(out))
+			err = fmt.Errorf("git %s in %s: %w", args[0], c.at.Dir, err)
+			if out = strings.TrimSpace(out); out != "" {
+				err = fmt.Errorf("%w: %s", err, out)
+			}
+			return err
 		}
 	}
 	return nil

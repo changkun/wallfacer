@@ -4,6 +4,7 @@
 package computer_test
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"slices"
@@ -95,6 +96,11 @@ func TestCopy_PutBack(t *testing.T) {
 	}
 	if err := copied.PutBack(t.Context(), strings.Repeat("1", 40), ""); err == nil || !strings.HasPrefix(err.Error(), "git reset in "+dir+": ") {
 		t.Errorf("the error is %v", err)
+	}
+	over, cancel := context.WithCancel(t.Context())
+	cancel()
+	if err := copied.PutBack(over, "HEAD", ""); err == nil || err.Error() != "git reset in "+dir+": context canceled" {
+		t.Errorf("the error of a git that says nothing is %v", err)
 	}
 }
 
