@@ -153,7 +153,28 @@ type Copies interface {
 
 // A Copy is a folder of the person once more, for somebody to work in. It is made, opened, mended
 // and removed. Its files can be named as they are at a moment, compared, and put back.
-type Copy interface{ … }
+type Copy interface {
+	Landing
+	…
+}
+
+// Landing is what is done to a copy whose work is to go somewhere else. Each step that only the
+// code decides is one call.
+type Landing interface {
+	// Pending and Save commit what is there.
+	…
+	// Fit puts the work on a base. The error is a Conflict, or a Clash in a folder without git.
+	Fit(ctx context.Context, onto Onto) (Changes, error)
+	// Messages and Reword read and write the messages of the commits that nobody else has yet.
+	…
+	// Marked, Resolved and Besides say what somebody has made of a conflict. Undo takes work back.
+	…
+	// Land gives the folder of the person the work, and CanLand says whether that would work.
+	CanLand(ctx context.Context, home Home) error
+	Land(ctx context.Context, home Home) error
+	// Receive is Land for the copy of a lead that gets the work of a part.
+	Receive(ctx context.Context, part Part) error
+}
 
 // A Run is a piece of work for an agent: the prompt, the folder, the model, what the agent may do,
 // and the task that it is for, if any.
@@ -174,8 +195,14 @@ type Told struct {
 // switches, fetches and pushes.
 type Repository interface {
 	Versions
+	Targets
 	…
 }
+
+// Targets are the branches that work goes onto: where they are, which commit work is put on for
+// each way to land, and getting a commit from the remote or to it. It brings a branch of the person
+// together with that of the remote.
+type Targets interface{ … }
 
 // Versions are the commits of a folder, and the files in them: the log, a text as it was, such as
 // the hooks that a repository brings, and what is not committed. It saves files in a commit and
@@ -202,7 +229,7 @@ type Files interface {
 	WritesFiles
 }
 
-// Work is what was done for one task, and what is done next.
+// Work is what was done for one task.
 type Work interface {
 	// Patches are the changes in each folder, whether its files are there, are away or have landed.
 	Patches(ctx context.Context) ([]Patch, error)
@@ -216,13 +243,9 @@ type Work interface {
 	// PutAway takes the files from the disk until Copy.Open is asked for them. What was not
 	// committed is kept.
 	PutAway(ctx context.Context) (Leftover, error)
-
-	// The rest is what is done next, and is in internal/runner until its subject has moved.
-
-	// Push commits what is there and brings it to the branch of the task at the git host.
-	Push(ctx context.Context, message string) (commit string, err error)
-	// Land brings the work to the target, as a merge at the git host or a push.
-	Land(ctx context.Context, how Landing) (Landed, error)
+	// OnTarget, Incoming, OnlyMerged and LookAt say what a landing asks of the work: whether it is
+	// there already, what it gets from the target, and which changes a person has to see.
+	…
 }
 ```
 
@@ -230,9 +253,9 @@ Nobody opens a place or a folder first. A question finds its answer whether the 
 copy are there, are put away or are on a machine that sleeps. Who is about to work in a copy opens
 it, which writes the files when they are away, and otherwise changes nothing.
 
-There are two of them. **This computer** is what `runner`, `workcopy` and `executor` do today. **The
-cloud** does the same on a machine. Another computer is no third one: its own core leads the work,
-and its own place does it.
+There are two of them. **This computer** is `internal/place/computer`, which works with `workcopy`
+and `executor`. **The cloud** does the same on a machine. Another computer is no third one: its own
+core leads the work, and its own place does it.
 
 What is in a repository, such as specs, hooks and the instructions for agents, belongs to the code.
 The core asks a place for it, and the server has none of it.
@@ -401,7 +424,7 @@ Step 1 moves code and changes no behavior. Each row can land alone:
 | Chats and specs | The commits of specs: what a chat has written (`internal/agentsession`), its undo, the archive, and the repository for specs that are kept in the app (`internal/spec`, `internal/specplace`). It is built: a `spec.Place` has the place of its folder, and asks it |
 | Agents | `Ask`: the start of an agent, for a task, a chat or anything else, and what it does until it ends. It is built: the choice of the model, what a failure means, retries and the limit for an agent that is silent stay with the caller |
 | Checks | `Check`: the commands of [hooks](task-hooks.md), and the file with which a repository brings its own. It is built: which hooks run, how long one may take, how many run at once and what follows from how one ends stay with the caller |
-| Landing | `Push` and `Land`: the steps of a landing. Whose turn it is and what follows is decided in the core |
+| Landing | `Landing` of a copy, `Targets` of a repository and what `Work` says of them: every step between accepted work and its branch, here and at the remote. Syncing a branch or a working copy, merging a part, handing work over and taking it back use the same steps. It is built: whose turn it is, hooks, pull requests, who hears of a problem and what is stored stay with the caller, see [why it is several calls](#decisions) |
 | Working copies | `Copies`, `Copy` and what `Work` tells of them: what makes, puts away, repairs and removes them, and the files and commits in them. It is built: when a task needs its copies, who may change them at a time and how long files stay is decided by the caller. Which hooks a copy has had is noted in it |
 | The folder of a task | `TaskFolder`: what the agents of a task are given to read, and what they write for others, beside the working copies. It is built: what is in the files, when they are written and what follows from them stay with `internal/runner` |
 | The files of a folder | `Files`: what the explorer shows, saves, renames and deletes, the lines under comments, the files that a prompt can name, and the texts of specs. It is built: who may see a folder, what a name may be, whether a file has changed since it was opened, and what a change to specs is stay with the caller. The long texts of a prompt are files as well, and `internal/material` still writes these itself |
@@ -410,10 +433,9 @@ Step 1 moves code and changes no behavior. Each row can land alone:
 | The address and the keys of a repository | Where the remote of a folder is, which says what repository at a host it belongs to, and the keys that show who can read one: those of [shared boards](../cloud/local-edge-and-server/shared-board.md) and of the [comments on specs](../cloud/local-edge-and-server/comment-keys.md). It is built (`Address`, `Keys`): the form in which two computers name the same repository stays with `internal/coordinator`, and what a key is for, how long it is used and what a server keeps of it stay with `internal/boardkey` |
 | Other commands of a project | The programs of a [preview](../../docs/internals/preview.md), and the command that reads the [faults of production](../intent/production.md). It is built (`Serve`, `Print`, `FreePorts`): the phases of a preview, its log, its limits and the search for its page stay with the caller, and so does what the end of a command means |
 
-`TestParts` in `internal/cli` lists every package that reaches git, starts an agent or runs a
-command line beside the border. A package leaves the list when its subject has moved, and none is
-added. The test also fails when `internal/core`, `internal/handler`, `internal/spec` or
-`internal/specplace` opens a file itself. The exceptions are in it with a reason each.
+`TestParts` in `internal/cli` fails when a package above the border reaches git, starts an agent or
+runs a command line itself. It also fails when `internal/core`, `internal/handler`, `internal/spec`
+or `internal/specplace` opens a file itself. The exceptions are in it with a reason each.
 
 ## Tests
 
@@ -469,6 +491,14 @@ permission. A sandbox runs any program, and Wallfacer can already read these.
 | A computer of the person fetches the branch and lands it | The landing that exists is used as it is | Work waits until a computer is on, although it was given to the cloud so that it does not have to |
 | The server has a clone and lands there | One way for every repository | The server would have code |
 | **The git host merges, or the machine of the task pushes to the target** | It lands with every computer off, and the server has no code | Needs a repository at a host, and a credential there that the server may use |
+
+**A landing is several calls and not one.**
+
+| Way | What speaks for it | Why not |
+|---|---|---|
+| One call lands the work | The core knows nothing of bases, conflicts and branches | Between two steps somebody else decides: a hook checks the work on its new base, an agent resolves a conflict, a person looks at changes that they have not seen or answers a question about the branch. The place would have to ask the core for each of them, and to know again where it was when a server starts anew |
+| A call for each command of git | The place is thin | The core would know refs and the order of commands, a machine far away would be asked dozens of times, and a folder without git would need a second way |
+| **A call for each step after which the core decides or stores something** | The core has the order and what follows, and the place everything that only the code decides. A landing that was cut off asks again and goes on | The interface has more calls |
 
 **What is passed on is encrypted.**
 

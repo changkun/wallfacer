@@ -99,9 +99,10 @@ Beside this server, the same program contains one for several people, who sign i
 
 | Asked through the border | Still beside it |
 |---|---|
-| The branches and the remote of a folder, and who changed a line last | Bringing a branch and that of the remote together, in `runner` |
-| What a task has changed and committed, where that begins, the branch that it goes onto, whether its files are there, are put away or have landed, and what would be lost with them | Landing and syncing working copies, in `runner` |
-| Which working copies are lost or in conflict, and how far they are behind | Writing the long texts of a prompt into a folder of their own, in `material` |
+| The branches and the remote of a folder, who changed a line last, and [bringing a branch and that of the remote together](git-worktrees.md#syncing-a-branch) | Writing the long texts of a prompt into a folder of their own, in `material` |
+| What a task has changed and committed, where that begins, the branch that it goes onto, whether its files are there, are put away or have landed, and what would be lost with them | |
+| Which working copies are lost or in conflict, and how far they are behind | |
+| Each step of a [landing](git-worktrees.md#commit-pipeline): committing, finding the base, putting the work onto it, publishing it and moving the branch of the person. Syncing a working copy and merging a part use the same steps | |
 | Making a working copy, repairing it, putting its files away and removing it ([Creating a Working Copy](git-worktrees.md#creating-a-working-copy)) | |
 | The files of a working copy as they were at a moment, what differs since, and putting them back | |
 | Switching a branch, committing a file that was saved in the explorer, and pushing a branch | |
@@ -116,7 +117,7 @@ Beside this server, the same program contains one for several people, who sign i
 | The files of a folder (`Files`): what the explorer shows, saves, renames and deletes, the lines under comments, the files that a prompt can name, and the texts of specs | |
 | The [folder of a task](task-lifecycle.md#the-folder-of-a-task) beside its working copies (`TaskFolder`): what its agents are given to read, and what they write for others | |
 
-Where the work of a task begins is answered in one file, `internal/place/computer/begins.go`, of which a landing in `runner` uses functions as well. `TestParts` has the list of what is beside the border, by package. Take out of it what has moved, and add nothing. It also fails when `core`, `handler`, `spec` or `specplace` opens a file itself, apart from three sources that the test names with a reason each.
+Where the work of a task begins is answered in one file, `internal/place/computer/begins.go`. `TestParts` fails when a package above the border runs git, starts an agent or runs a command line itself. It also fails when `core`, `handler`, `spec` or `specplace` opens a file itself, apart from three sources that the test names with a reason each.
 
 ## A Task From the First Click to the Merge
 
@@ -186,6 +187,7 @@ The board does not ask again and again for tasks. `shell/useLiveTasks.ts` opens 
 | a field of a task | `internal/store/models.go`, then `go generate ./internal/store/`; another form of what is stored needs a [step that converts it](data-and-storage.md#what-earlier-versions-have-stored) |
 | what a person or the automation does to a task | `internal/work`, and `workOfBoard` in `internal/core/task_work.go` for what the board does at each change |
 | what a run does | `Run` and `takeTurns` in `internal/runner/execute.go` |
+| a landing | `internal/runner/landing.go` for the order of the steps and who hears of a problem, `internal/place/landing.go` for what each step does to the code |
 | the commit | `internal/runner/commit.go` |
 | how an agent is started | `runOn` in `internal/runner/agent.go`, `Ask` in `internal/place/computer/agents.go`, `internal/executor/host.go` |
 | the automation | [Adding a Watcher](automation.md#adding-a-watcher) |

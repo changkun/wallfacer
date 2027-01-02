@@ -67,7 +67,7 @@ The ledger limits nothing. What it adds up is shown to the members and the owner
 
 ## Files to Look At
 
-`look.Paths` are patterns as in a `.gitignore` file, of the workspace and of the rules together. `look.Read` lists the changed files of a task that they name, each with a print of its change. A person who accepts sends the prints of what they were shown. The landing compares them with what is there when it is the turn of the task (`look.Missing`), and a change that was not shown goes back to the person: one that an agent made on the way, for example after a conflict.
+`look.Paths` are patterns as in a `.gitignore` file, of the workspace and of the rules together. `LookAt` of `place.Work` lists the changed files of a task that they name, each with a print of its change. A person who accepts sends the prints of what they were shown. The landing compares them with what is there when it is the turn of the task (`look.Missing`), and a change that was not shown goes back to the person: one that an agent made on the way, for example after a conflict.
 
 ## The Record
 

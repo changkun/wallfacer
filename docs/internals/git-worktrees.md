@@ -16,7 +16,7 @@ graph LR
     Worktree -->|"rebase, deliver the commits, move the branch forward"| Main
 ```
 
-The copies themselves are made, opened, put away and removed by `internal/workcopy`, which knows no tasks. Wallfacer asks for them through [the border to the code](architecture.md#the-border-to-the-code), where `place.Copies` has the folders of all tasks and `place.Copy` is one copy. `internal/place/computer` does it on this computer: `rooms.go` (the folder of each task, and what is left in it), `copies.go` (make, open, repair and remove one copy), `snapshots.go` (its files as they were at a moment, and putting them back) and `copied.go` (put the files of a task away, and find what would be lost with its copies). When a task needs its copies is in `internal/runner`: `worktree.go` (before a run), `files.go` (put files away, and what they take), `line.go` (whose turn it is to land), `landing.go` (one landing), `sync.go` (bring a working copy up to date) and `worktree_gc.go` (repair and removal in the background). The branch that the work belongs on and where the work begins are in `begins.go` of `internal/place/computer`, and what it has changed and committed in `history.go`. The git commands are in `internal/pkg/gitbranch` (branches and rebases), `internal/pkg/gitfolder` (which repository a folder is in), `internal/pkg/gitref` (what a branch is at, read from the files of git), `internal/pkg/gitchanges` (which files the work has changed), `internal/pkg/gitorigin` (whether there is a remote, and where) and `internal/pkg/gitremote` (fetch and push).
+The copies themselves are made, opened, put away and removed by `internal/workcopy`, which knows no tasks. Wallfacer asks for them through [the border to the code](architecture.md#the-border-to-the-code), where `place.Copies` has the folders of all tasks and `place.Copy` is one copy. `internal/place/computer` does it on this computer: `rooms.go` (the folder of each task, and what is left in it), `copies.go` (make, open, repair and remove one copy), `snapshots.go` (its files as they were at a moment, and putting them back), `copied.go` (put the files of a task away, and find what would be lost with its copies), `commits.go` (commit what is in a copy, and the messages of its commits), `fit.go` (put the work onto its base), `conflicts.go` (what is left of a conflict, and undoing work) and `land.go` (bring the work to the folder of the person, or to the copy of a lead). When a task needs its copies is in `internal/runner`: `worktree.go` (before a run), `files.go` (put files away, and what they take), `line.go` (whose turn it is to land), `landing.go` (one landing), `sync.go` (bring a working copy up to date) and `worktree_gc.go` (repair and removal in the background). The branch that the work belongs on and where the work begins are in `begins.go` of `internal/place/computer`, and what it has changed and committed in `history.go`. Which commit work is put onto for each way to land is in `targets.go`, and `sync.go` brings a branch and that of its remote together. The git commands are in `internal/pkg/gitbranch` (branches and rebases), `internal/pkg/gitfolder` (which repository a folder is in), `internal/pkg/gitref` (what a branch is at, read from the files of git), `internal/pkg/gitchanges` (which files the work has changed), `internal/pkg/gitorigin` (whether there is a remote, and where) and `internal/pkg/gitremote` (fetch and push).
 
 The start of git takes most of the time of a short question, above all on Windows. So three packages save it: `gitref` reads the refs from their files, `internal/pkg/gitsettings` lists the settings again only when one of their files has another content, and `internal/pkg/gitpast` keeps what follows from the hashes of commits alone. Each asks git where the files do not say enough: refs in another format, settings with conditions, or a history that was cloned with a limit. Where the number of starts matters, a test counts them with `testrepo.Starts`.
 
@@ -119,7 +119,7 @@ When the pull request was merged or closed, the task enters the line once more, 
 - **Merged without the last commits**: the task goes to its person. Accepted again, what is left is put on the target and gets a pull request of its own.
 - **Closed**: the task goes to its person.
 
-A branch that was pushed is never rewritten, so that no push overwrites a commit of others and a review keeps its place. What is new on the target is therefore merged into it (`grow`) and not rebased. If the agent has rewritten its commits, they replace the earlier ones as a commit on top.
+A branch that was pushed is never rewritten, so that no push overwrites a commit of others and a review keeps its place. What is new on the target is therefore merged into it (`grow` in `fit.go`) and not rebased. If the agent has rewritten its commits, they replace the earlier ones as a commit on top.
 
 [Shipping and GitHub](shipping.md) describes who notices that a pull request has ended, and the ones that merge themselves.
 
@@ -147,12 +147,12 @@ The working copies and the branch stay until every target has the work.
 
 ### The User's Folder
 
-Uncommitted changes are only touched when the person asks for a commit of them. There is no stash and no checkout. `gitbranch.Forward` moves the target like this:
+Uncommitted changes are only touched when the person asks for a commit of them. There is no stash and no checkout. `place.Copy.Land` moves the target like this:
 
 - If the target is checked out, git moves it and changes only the files that the work has changed. If one of them has uncommitted changes, git refuses.
 - If it is not checked out, only the branch moves, and only from the commit where it was found.
 
-If git refuses and the work was pushed, the task is done and its timeline says that the branch on this computer stayed behind. If the work lands on this computer, the task goes to its person with the names of the files. This is found out for all repositories before the first one is published.
+If git refuses and the work was pushed, the task is done and its timeline says that the branch on this computer stayed behind. If the work lands on this computer, the task goes to its person with the names of the files. `CanLand` finds this out for all repositories before the first one is published.
 
 The commits, the commits before them and the diffs of folders without git are stored on the task, because the diff view needs them after the working copies are gone.
 
@@ -170,7 +170,7 @@ A sync is refused while a rebase, merge, cherry-pick or revert is unfinished in 
 
 ## Syncing a Branch
 
-`POST …/git/sync` brings a branch of the person and that of its remote together. `SyncBranch` does what git can do alone: fetch, rebase, push. The person's folder changes only at the end, and not at all when their uncommitted changes are in the way. Work that lands on the same branch is waited for, at most `SyncWaitsForLanding`.
+`POST …/git/sync` brings a branch of the person and that of its remote together. `SyncBranch` has the repository do what git can do alone: fetch, rebase, push. The person's folder changes only at the end, and not at all when their uncommitted changes are in the way. Work that lands on the same branch is waited for, at most `SyncWaitsForLanding`.
 
 When the two sides conflict, `handOver` makes a task. Its work are the commits that only this computer has, in a copy that begins where they do, and `Task.Syncs` names the folder, the branch, its last commit here and the ref of the remote. The task is accepted from its start, so it lands like all others: the conflict goes to its agent as a message, and the same hooks have to pass. Then the branch here moves from the commit in `Syncs` to the work, and what a person has committed in the meantime goes on top. A second press finds the task that is at work and leads to it. A cancelled one leaves the branch as it was.
 
@@ -184,7 +184,7 @@ A [part](task-lifecycle.md#parts) of a task works in a copy of its own, which be
 
 1. What the lead has left without a commit is committed, for example when the server stopped in its turn. If that is refused, the lead gets a message about `merge`, and all parts wait for it.
 2. In every folder, the work of the part is rebased onto the last commit of the lead, in the copy of the part. `Deliver` brings the commits of each copy into the repository of the person, without a ref, where the other one finds them. A folder without git is compared, as in a landing.
-3. When all folders fit, `workcopy.Copy.Forward` moves the copy of the lead to the last commit of the part. The commits are recorded on the part first, so that a merge that was cut short is done again without harm. For a folder without git, the changed files are written and committed there with the name of the part.
+3. When all folders fit, `place.Copy.Receive` moves the copy of the lead to the last commit of the part. The commits are recorded on the part first, so that a merge that was cut short is done again without harm. For a folder without git, the changed files are written and committed there with the name of the part.
 4. The evidence of the lead counts as from before a change, its count of turns without its person starts again, and the copy of the part is removed.
 
 The history stays one line, and the task lands with all commits of its parts. The repository of the person has no branch of a part at any time.

@@ -108,7 +108,7 @@ If the repository wants the newest commit of the branch in each pull request, `S
 
 ### Closing It
 
-**On GitHub** the commits say it. `shipping.Closing` compares the repository of the issue with the one that the work lands in, and the branch with the default branch there. For a pull request the line is in its text (`PullText`). For any other way `finishMessages` puts it into the last commit, after the work was put on the newest commit of the branch and before the hooks of the workspace run, so what they see is what lands. If a commit of the work has the line already, nothing is changed. A landing that is tried again therefore writes it once. Work in one repository does not mention an issue of another, because those who read the first may not be allowed to know the second.
+**On GitHub** the commits say it. `shipping.Closing` compares the repository of the issue with the one that the work lands in, and the branch with the default branch there. For a pull request the line is in its text (`PullText`). For any other way `finish` in `landing_message.go` puts it into the last commit, after the work was put on the newest commit of the branch and before the hooks of the workspace run, so what they see is what lands. If a commit of the work has the line already, nothing is changed. A landing that is tried again therefore writes it once. Work in one repository does not mention an issue of another, because those who read the first may not be allowed to know the second.
 
 **In Linear** the watcher `issues` (`internal/core/automation_issues.go`) does it, once for each landing.
 
@@ -121,7 +121,7 @@ GitHub answers the question for issues with pull requests among them, and with 4
 
 ## Taking Work Back
 
-`Runner.TakeBack` builds the inverse of what a task has changed on the present tip of the branch, in the working copy of a new task. `gitbranch.Undo` makes one commit that leads from the end of its work back to the state before it, and picks that onto the tip. This gives the same result for one commit, for many, and for a merge.
+`Runner.TakeBack` builds the inverse of what a task has changed on the present tip of the branch, in the working copy of a new task. `place.Copy.Undo` makes one commit that leads from the end of its work back to the state before it, and picks that onto the tip. This gives the same result for one commit, for many, and for a merge.
 
 - **No conflict**: the new task is accepted at once and never starts an agent.
 - **A conflict**: its agent gets the files, and the person sees the result before it lands.

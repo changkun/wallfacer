@@ -310,7 +310,7 @@ finds its way back to the folder. Wallfacer then commits in the copy of the lead
 
 | What happens | What follows |
 |---|---|
-| The work does not fit | Its copy is as before, and nothing has moved in that of the lead. The agent of the part gets the message that a landing sends (`conflictMessage`), with "the work of the lead" in place of the branch. Then evidence and review again. After 3 returns the part is blocked |
+| The work does not fit | Its copy is as before, and nothing has moved in that of the lead. The agent of the part gets the message that a landing sends (`conflictOf`), with "the work of the lead" in place of the branch. Then evidence and review again. After 3 returns the part is blocked |
 | The lead has changed the same files | The same. Its changes are committed, so nothing of it can be overwritten |
 | The lead has files that no commit holds, because the server stopped in its turn | They are committed before the merge. Git would refuse it otherwise, without losing any |
 | A commit hook refuses the part | Its agent gets the output, as at a landing |
