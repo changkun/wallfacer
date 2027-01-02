@@ -16,11 +16,14 @@ import (
 
 	"latere.ai/x/wallfacer/internal/automation"
 	"latere.ai/x/wallfacer/internal/core"
+	"latere.ai/x/wallfacer/internal/github"
+	"latere.ai/x/wallfacer/internal/github/githubtest"
 	"latere.ai/x/wallfacer/internal/linear/lineartest"
 	"latere.ai/x/wallfacer/internal/notice"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
@@ -271,5 +274,34 @@ func TestInboxEvents_AnIssueThatNobodyReads(t *testing.T) {
 	next.connectLinear(t, there)
 	if e := next.waitingEvent(t).Event; e.Proposal != nil {
 		t.Errorf("the event is %+v", e)
+	}
+}
+
+// The repository that an issue is from is the first one that the agent hears of.
+func TestInboxEvents_BeginsWithTheRepositoryOfTheIssue(t *testing.T) {
+	t.Parallel()
+	above := t.TempDir()
+	folders := []string{filepath.Join(above, "site"), filepath.Join(above, "tally")}
+	for _, folder := range folders {
+		must(t, os.MkdirAll(folder, 0o755))
+		testrepo.Init(t, folder)
+		git(t, folder, "commit", "-q", "--allow-empty", "-m", "begin")
+	}
+	gh := githubtest.New(t)
+	testrepo.Configure(t, folders[1], "remote.origin.url", gh.URL+"/acme/tally.git")
+	before := newManagedAPI(t, folders...)
+	must(t, before.m.SetInbox(before.ws, automation.Inbox{GitHub: automation.Source{Takes: automation.Ask, Label: "agent"}}))
+	a := before.restart(t)
+	a.app.SetGitHub(github.NewConnection(func() github.App { return gh.App }, &githubtest.Kept{}))
+	a.project(t, "Memory", "")
+	heard := a.answers(aTask, nil)
+	must(t, a.kept(t).Put(automation.Event{
+		About: store.About{Kind: store.AboutIssue, Tracker: store.TrackerGitHub, Source: "acme/tally", ID: "7", Title: "It is slow"}, Prompt: "It is slow", At: time.Now(),
+	}))
+	a.automate(t)
+	testwait.Until(t, func() bool { return len(heard()) > 0 }, "the agent is asked")
+	prompt := heard()[0]
+	if main, other := strings.Index(prompt, "The files of tally"), strings.Index(prompt, "The files of site"); main < 0 || other < main {
+		t.Errorf("the repository of the issue is at %d, and the other one at %d:\n%s", main, other, prompt)
 	}
 }
