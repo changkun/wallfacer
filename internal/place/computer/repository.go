@@ -5,6 +5,7 @@ package computer
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	"latere.ai/x/pkg/cmdexec"
@@ -106,4 +107,13 @@ func (r repository) Push(ctx context.Context) error {
 		return nil //nolint:nilerr // a folder without a branch or a remote has nothing to push
 	}
 	return gitremote.Push(ctx, folder, "HEAD:refs/heads/"+gitbranch.Upstream(ctx, folder, branch))
+}
+
+// refused makes a [*place.Refused] of what a remote says when it does not take something. Any other error
+// stays as it is.
+func refused(err error) error {
+	if said, ok := errors.AsType[*gitremote.Refused](err); ok {
+		return &place.Refused{Moved: said.Moved, Output: said.Output, Err: said}
+	}
+	return err
 }

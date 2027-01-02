@@ -38,6 +38,7 @@ type Repository interface {
 	Versions
 	Past
 	Releases
+	Keys
 
 	// Exists reports whether the folder is in a repository at all, which git works with.
 	Exists() bool
@@ -91,7 +92,10 @@ type State struct {
 // Refused is what git said when it did not do what a person asked for.
 type Refused struct {
 	Output string // all that it printed
-	Err    error
+	// Moved reports that the remote has something else by now than what was known of it here. Another try
+	// can succeed once that was looked at.
+	Moved bool
+	Err   error
 }
 
 func (r *Refused) Error() string { return r.Err.Error() }

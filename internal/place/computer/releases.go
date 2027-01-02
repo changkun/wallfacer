@@ -202,12 +202,9 @@ func (r repository) MakeTag(ctx context.Context, tag, commit, message string) er
 		return fmt.Errorf("read the tag %s: %w", tag, err)
 	}
 	if err := gitremote.Push(ctx, string(r), ref); err != nil {
-		if refused, ok := errors.AsType[*gitremote.Refused](err); ok {
-			err = &place.Refused{Output: refused.Output, Err: refused}
-		}
 		// Also when ctx has ended. If the remote took the tag and only the answer
 		// was lost, the next fetch brings it back.
-		return errors.Join(err, r.git(context.WithoutCancel(ctx), "update-ref", "-d", ref, made))
+		return errors.Join(refused(err), r.git(context.WithoutCancel(ctx), "update-ref", "-d", ref, made))
 	}
 	return nil
 }
