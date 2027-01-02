@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
@@ -81,24 +82,25 @@ func TestCommitted(t *testing.T) {
 			t.Errorf("%s has %v", path, err)
 		}
 	}
-	// From a folder below the top an entry is found as from the top, and the others are of that folder.
-	sub := computer.New().Repository(filepath.Join(folder, "sub"))
-	if all, err := sub.All(ctx, first); err != nil || !slices.Equal(all, []string{"größe.txt", "more/c.txt"}) {
-		t.Errorf("below the files are %q (%v)", all, err)
-	}
-	if found, err := sub.Find(ctx, first, "c"); err != nil || !slices.Equal(found, []string{"more/c.txt:1:c"}) {
-		t.Errorf("below the lines are %q (%v)", found, err)
-	}
-	if c, err := sub.Entry(ctx, first, "sub/more/c.txt"); err != nil || string(c.Text) != "c\n" {
-		t.Errorf("from below the file is %+v (%v)", c, err)
-	}
-	if all, err := repo.All(ctx, first); err != nil || !slices.Equal(all, []string{"a.txt", "bin", "inside", "sub/größe.txt", "sub/more/c.txt"}) {
-		t.Errorf("the files are %q (%v)", all, err)
+	// A folder below the top has the same, so that whoever reads finds a file by the path that they were shown.
+	for _, repo := range []place.Committed{repo, computer.New().Repository(filepath.Join(folder, "sub"))} {
+		if all, err := repo.All(ctx, first); err != nil || !slices.Equal(all, []string{"a.txt", "bin", "inside", "sub/größe.txt", "sub/more/c.txt"}) {
+			t.Errorf("the files are %q (%v)", all, err)
+		}
+		if found, err := repo.Find(ctx, first, "one"); err != nil || !slices.Equal(found, []string{"a.txt:1:one.", "a.txt:2:one!", "sub/größe.txt:1:one. \uFFFD"}) {
+			t.Errorf("the lines are %q (%v)", found, err)
+		}
+		if more, err := repo.Entry(ctx, first, "sub/more"); err != nil || !slices.Equal(more.Names, []string{"c.txt"}) {
+			t.Errorf("below there is %+v (%v)", more, err)
+		}
+		if c, err := repo.Entry(ctx, first, "sub/more/c.txt"); err != nil || string(c.Text) != "c\n" {
+			t.Errorf("the file is %+v (%v)", c, err)
+		}
 	}
 
 	// Words are no pattern, no option, and not found in what is no text.
 	found, err := repo.Find(ctx, first, "one.")
-	if err != nil || len(found) != 2 || found[0] != "a.txt:1:one." || !strings.HasSuffix(found[1], ".txt\":1:one. \uFFFD") {
+	if err != nil || !slices.Equal(found, []string{"a.txt:1:one.", "sub/größe.txt:1:one. \uFFFD"}) {
 		t.Errorf("the lines are %q (%v)", found, err)
 	}
 	if found, err := repo.Find(ctx, first, "--all"); err != nil || len(found) != 0 {

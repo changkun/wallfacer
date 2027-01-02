@@ -28,7 +28,7 @@ func (r repository) Entry(ctx context.Context, commit, path string) (place.Entry
 	}
 	switch kind {
 	case "tree":
-		names, err := cmdexec.Git(string(r), "ls-tree", "--name-only", "-z", object).WithContext(ctx).OutputBytes()
+		names, err := cmdexec.Git(string(r), "ls-tree", "--full-tree", "--name-only", "-z", object).WithContext(ctx).OutputBytes()
 		if err != nil {
 			return place.Entry{}, fmt.Errorf("list %s: %w", path, err)
 		}
@@ -44,11 +44,12 @@ func (r repository) Entry(ctx context.Context, commit, path string) (place.Entry
 }
 
 func (r repository) All(ctx context.Context, commit string) ([]string, error) {
-	return r.names(ctx, "ls-tree", "-r", "--name-only", "-z", commit)
+	return r.names(ctx, "ls-tree", "-r", "--full-tree", "--name-only", "-z", commit)
 }
 
 func (r repository) Find(ctx context.Context, commit, words string) ([]string, error) {
-	out, err := cmdexec.Git(string(r), "grep", "--no-color", "-I", "-n", "-F", "-e", words, commit, "--").WithContext(ctx).OutputBytes()
+	// Without the setting git writes a name that is not ASCII in a form of its own, and nobody finds the file by that.
+	out, err := cmdexec.Git(string(r), "-c", "core.quotePath=false", "grep", "--no-color", "-I", "-n", "-F", "--full-name", "-e", words, commit, "--", ":/").WithContext(ctx).OutputBytes()
 	if gitrun.SaidNo(ctx, err) {
 		return nil, nil // nothing has them
 	}
