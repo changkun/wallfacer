@@ -65,15 +65,10 @@ func (t *Timer) look(c Clock) {
 	t.f()
 }
 
-// Stop keeps the timer from calling its function. It reports whether it did: false
-// when the function was called already or the timer was stopped before.
-func (t *Timer) Stop() bool {
+// Stop keeps the timer from calling its function, unless it has called it already.
+func (t *Timer) Stop() {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if t.over {
-		return false
-	}
 	t.over = true
 	t.timer.Stop()
-	return true
 }
