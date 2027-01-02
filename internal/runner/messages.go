@@ -88,7 +88,7 @@ asks: yes
 <your message>
 
 Write "asks: yes" only when you cannot go on without the answer, and then end your turn: the answer starts the next one. If you cannot write to the folder, put the same lines at the end of your last answer, after a line that says only %q. Write only what another task needs to know, and never to thank or to confirm.`,
-		r.folderOf(t.id), listed, letterMark)
+		r.folderOf(t.id).Path("."), listed, letterMark)
 }
 
 // tellOfSpecs tells the agent of a task where the specs of a repository are when that is not the

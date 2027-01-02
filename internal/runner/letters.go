@@ -6,11 +6,9 @@ package runner
 import (
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
+	"path"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/sanitize"
@@ -19,7 +17,7 @@ import (
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/parts"
-	"latere.ai/x/wallfacer/internal/pkg/folderlist"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -96,22 +94,16 @@ func splitAnswer(text string) (answer string, letters []string) {
 type office struct {
 	taskRecord
 	folder taskFolder
-	asked  []store.Message  // by other tasks; the agent has read it and has not answered
-	sent   int              // in this turn
-	seen   map[string]stamp // the files of the outbox at the last look
-	failed []string         // what was not sent, and why, until the agent is told
-	crew   []flow.Step      // the agents of the task that can get work from the one that writes
-	handed []flow.Answer    // the work for them
-}
-
-// stamp is what tells whether a file has changed.
-type stamp struct {
-	size int64
-	at   time.Time
+	asked  []store.Message        // by other tasks; the agent has read it and has not answered
+	sent   int                    // in this turn
+	seen   map[string]place.Found // the files of the outbox at the last look
+	failed []string               // what was not sent, and why, until the agent is told
+	crew   []flow.Step            // the agents of the task that can get work from the one that writes
+	handed []flow.Answer          // the work for them
 }
 
 func (r *Runner) officeOf(t taskRecord, given []store.Message) *office {
-	o := &office{taskRecord: t, folder: r.folderOf(t.id), seen: map[string]stamp{}}
+	o := &office{taskRecord: t, folder: r.folderOf(t.id), seen: map[string]place.Found{}}
 	for _, m := range given {
 		if m.Asks && m.Turn > 0 && m.From.Kind == store.FromTask {
 			o.asked = append(o.asked, m)
@@ -123,22 +115,20 @@ func (r *Runner) officeOf(t taskRecord, given []store.Message) *office {
 // take sends what lies in the outbox. While the agent works, a file that it may
 // still be writing stays until the next look; at the end all of them go.
 func (o *office) take(end bool) {
-	entries, err := folderlist.Read(o.folder.outbox())
+	files, err := o.folder.List(outboxFolder)
 	if err != nil {
 		logger.Runner.Warn("read the outbox of a task", "task", o.id, "error", err)
 	}
-	for _, entry := range entries {
-		info, err := entry.Info()
-		if err != nil || !info.Mode().IsRegular() || strings.HasPrefix(entry.Name(), ".") {
-			continue // gone meanwhile, or nothing that is meant to be sent
+	for _, file := range files {
+		if strings.HasPrefix(file.Name, ".") {
+			continue // nothing that is meant to be sent
 		}
-		now := stamp{info.Size(), info.ModTime()}
-		if !end && o.seen[entry.Name()] != now {
-			o.seen[entry.Name()] = now
+		if !end && o.seen[file.Name] != file {
+			o.seen[file.Name] = file
 			continue
 		}
-		if err := o.takeFile(entry.Name(), now); err != nil {
-			logger.Runner.Error("a message to another task is not sent and stays in the outbox", "task", o.id, "file", entry.Name(), "error", err)
+		if err := o.takeFile(file); err != nil {
+			logger.Runner.Error("a message to another task is not sent and stays in the outbox", "task", o.id, "file", file.Name, "error", err)
 		}
 	}
 	o.sayWhatFailed()
@@ -146,22 +136,22 @@ func (o *office) take(end bool) {
 
 // takeFile sends one file and removes it. The name, the time and the content make
 // the ID, so that the same file is not a second message after a restart.
-func (o *office) takeFile(name string, at stamp) error {
-	path := filepath.Join(o.folder.outbox(), name)
+func (o *office) takeFile(file place.Found) error {
+	name := path.Join(outboxFolder, file.Name)
 	var err error = tooLong
-	if at.size < 2*constants.MaxLetterBytes {
-		content, readErr := os.ReadFile(path)
+	if file.Size < 2*constants.MaxLetterBytes {
+		content, readErr := o.folder.Read(name, 2*constants.MaxLetterBytes)
 		if readErr != nil {
 			return readErr
 		}
-		err = o.send(uuid.NewSHA1(o.id, fmt.Appendf(nil, "%s\x00%d\x00%s", name, at.at.UnixNano(), content)), string(content))
+		err = o.send(uuid.NewSHA1(o.id, fmt.Appendf(nil, "%s\x00%d\x00%s", file.Name, file.At.UnixNano(), content)), string(content))
 	}
 	if why, refused := errors.AsType[notSent](err); refused {
-		o.failed = append(o.failed, name+": "+string(why))
+		o.failed = append(o.failed, file.Name+": "+string(why))
 	} else if err != nil {
 		return err
 	}
-	if err := os.Remove(path); err != nil {
+	if err := o.folder.Remove(name); err != nil {
 		return fmt.Errorf("remove what was sent: %w", err)
 	}
 	return nil

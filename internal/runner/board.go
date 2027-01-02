@@ -357,7 +357,7 @@ func boardEnv(f taskFolder, siblings map[string]map[string]string) map[string]st
 		return env
 	}
 	env["WALLFACER_BOARD_JSON"] = f.board()
-	manifest, err := writeSiblingManifest(string(f), siblings)
+	manifest, err := writeSiblingManifest(f.Path("."), siblings)
 	if err != nil {
 		logger.Runner.Warn("write the list of sibling worktrees", "error", err)
 	}

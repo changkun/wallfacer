@@ -322,8 +322,8 @@ func (x *taskRun) connect(opts *runAgentOpts) {
 	opts.Env = boardEnv(folder, x.writeBoard())
 	x.r.layOutParts(x.r.recordIn(x.store, x.leadID()))
 	if x.mail != nil {
-		opts.Env["WALLFACER_TASK_DIR"] = string(folder)
-		opts.Writable = append(opts.Writable, string(folder))
+		opts.Env["WALLFACER_TASK_DIR"] = folder.Path(".")
+		opts.Writable = append(opts.Writable, folder.Path("."))
 	}
 	pages := page.Of(x.store.DataDir())
 	if err := pages.Make(); err != nil {
@@ -343,7 +343,7 @@ func (x *taskRun) writeBoard() (siblings map[string]map[string]string) {
 	}
 	board, siblings, err := x.r.generateBoardContextAndMounts(x.r.homeOf(x.id), x.id, x.task.MountWorktrees)
 	if err == nil {
-		err = x.r.folderOf(x.id).writeBoard(board)
+		err = x.r.folderOf(x.id).put(boardFile, board)
 	}
 	if err != nil {
 		logger.Runner.Warn("describe the board", "task", x.id, "error", err)

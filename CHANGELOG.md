@@ -822,6 +822,9 @@ See [Signing in](https://github.com/changkun/wallfacer/blob/main/docs/guide/gett
 - **A commit that you took out of your branch does not come back** with the merge of a task
   that began on it.
 
+- **Messages between tasks come only from the folder of the task.** When an agent had replaced its
+  folder for messages with a link to another folder, the files there were sent and then deleted.
+
 ### The first start after this update
 
 - **What Wallfacer keeps is in `~/.latere` now**, and no longer in `~/.wallfacer`. The first start

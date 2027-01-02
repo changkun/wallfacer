@@ -177,7 +177,7 @@ func (x *taskRun) sayHanding(w *worker, to []flow.Step) string {
 	how := fmt.Sprintf("To hand on work, end your answer with a line that says only %q and, after it, these lines:", letterMark)
 	if bindingFor(w.role).Workspace {
 		how = fmt.Sprintf("To hand on work, write a file such as %s/outbox/%s.md with these lines. If you cannot write there, put them at the end of your answer, after a line that says only %q:",
-			x.r.folderOf(x.id), to[0].AgentSlug, letterMark)
+			x.r.folderOf(x.id).Path("."), to[0].AgentSlug, letterMark)
 	}
 	return fmt.Sprintf(`These agents work on the task with you, and only on what you hand to them:
 %s

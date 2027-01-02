@@ -23,7 +23,7 @@ import (
 func (x *taskRun) briefPart(given []store.Message, folder attachment.Folder) {
 	work := prompts.Default.Part(prompts.PartData{
 		Name: x.task.Part.Name, Do: x.task.Prompt, Reads: x.onlyReads(), Lead: parts.NameOfLead, Mark: letterMark,
-		Task: x.leadsParts().task(), State: x.leadsParts().state(), Outbox: x.r.folderOf(x.id).outbox(),
+		Task: x.leadsParts().task(), State: x.leadsParts().state(), Outbox: x.r.folderOf(x.id).Path(outboxFolder),
 	})
 	x.first.news, x.first.all = promptsFor(x.task, work, "", x.sayPartSoFar(), sayToPart(given, folder), asksForAnswers(given))
 	x.others = x.first

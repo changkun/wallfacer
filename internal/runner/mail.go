@@ -5,9 +5,6 @@ package runner
 
 import (
 	"context"
-	"errors"
-	"io/fs"
-	"os"
 	"sync"
 	"time"
 
@@ -24,7 +21,7 @@ type mail struct {
 	x    *taskRun
 	mu   sync.Mutex // guards what follows
 	desk *office
-	// inbox has an entry for every message that has a file, with its path as long as
+	// inbox has an entry for every message that has a file, with its name as long as
 	// the message waits.
 	inbox map[uuid.UUID]string
 }
@@ -33,7 +30,7 @@ type mail struct {
 // agent can still write at the end of its answer.
 func (x *taskRun) openMail(ctx context.Context) (closeMail func()) {
 	x.mail = &mail{x: x, desk: x.r.officeOf(x.taskRecord, x.given), inbox: map[uuid.UUID]string{}}
-	if err := x.mail.desk.folder.make(); err != nil {
+	if err := x.mail.desk.folder.Make(inboxFolder, outboxFolder, evidenceFolder); err != nil {
 		logger.Runner.Warn("a task has no folder for messages", "task", x.id, "error", err)
 	}
 	x.mail.fillInbox()
@@ -100,7 +97,7 @@ func (m *mail) fillInbox() {
 		}
 		m.inbox[message.ID] = ""
 		if message.Turn == 0 {
-			m.inbox[message.ID] = m.desk.folder.message(message)
+			m.inbox[message.ID] = messageFile(message)
 		}
 	}
 	for id, file := range m.inbox {
@@ -108,7 +105,7 @@ func (m *mail) fillInbox() {
 			continue
 		}
 		// Windows keeps a file that the agent reads at that moment. It goes the next time.
-		if err := os.Remove(file); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if err := m.desk.folder.Remove(file); err != nil {
 			logger.Runner.Warn("remove the file of a message", "task", m.x.id, "error", err)
 			continue
 		}

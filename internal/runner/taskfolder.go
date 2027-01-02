@@ -4,9 +4,10 @@
 package runner
 
 import (
+	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
+	"io/fs"
+	"path"
 	"strings"
 	"time"
 
@@ -14,7 +15,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/comments"
-	"latere.ai/x/wallfacer/internal/pkg/wholefile"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -28,39 +29,41 @@ import (
 //	budget.md    how much of the budget is used, when the task has one
 //	hooks/       what the hooks that failed have printed, one file each
 //	evidence/    what its agent shows for each requirement
-type taskFolder string
+type taskFolder struct{ place.TaskFolder }
+
+// The names in the folder of a task.
+const (
+	boardFile      = "board.json"
+	inboxFolder    = "inbox"
+	outboxFolder   = "outbox"
+	budgetFile     = "budget.md"
+	hooksFolder    = "hooks"
+	evidenceFolder = "evidence"
+)
 
 func (r *Runner) folderOf(task uuid.UUID) taskFolder {
-	return taskFolder(r.place.Beside(task.String()).Path("."))
+	return taskFolder{r.place.Beside(task.String())}
 }
 
-func (f taskFolder) board() string  { return filepath.Join(string(f), "board.json") }
-func (f taskFolder) inbox() string  { return filepath.Join(string(f), "inbox") }
-func (f taskFolder) outbox() string { return filepath.Join(string(f), "outbox") }
-func (f taskFolder) budget() string { return filepath.Join(string(f), "budget.md") }
-func (f taskFolder) hooks() string  { return filepath.Join(string(f), "hooks") }
+func (f taskFolder) board() string    { return f.Path(boardFile) }
+func (f taskFolder) budget() string   { return f.Path(budgetFile) }
+func (f taskFolder) hooks() string    { return f.Path(hooksFolder) }
+func (f taskFolder) evidence() string { return f.Path(evidenceFolder) }
 
-func (f taskFolder) evidence() string { return filepath.Join(string(f), "evidence") }
-
-func (f taskFolder) make() error {
-	for _, dir := range []string{f.inbox(), f.outbox(), f.evidence()} {
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return fmt.Errorf("make the folder of the task: %w", err)
-		}
-	}
-	return nil
+// put writes one file.
+func (f taskFolder) put(name string, content []byte) error {
+	return f.Write(place.TaskFile{Name: name, Content: content})
 }
 
-// writeBoard replaces the board. An agent may be reading it.
-func (f taskFolder) writeBoard(board []byte) error {
-	if err := os.MkdirAll(string(f), 0o755); err != nil {
-		return err
-	}
-	return wholefile.Write(f.board(), board, 0o644)
+// has reports whether a file is there. One that cannot be looked at counts as there.
+func (f taskFolder) has(name string) bool {
+	_, err := f.Look(name)
+	return !errors.Is(err, fs.ErrNotExist)
 }
 
-func (f taskFolder) message(m store.Message) string {
-	return filepath.Join(f.inbox(), fmt.Sprintf("%s-%s.md", m.Sent.UTC().Format("20060102-150405"), m.ID.String()[:8]))
+// messageFile is the name of the file of a message.
+func messageFile(m store.Message) string {
+	return path.Join(inboxFolder, fmt.Sprintf("%s-%s.md", m.Sent.UTC().Format("20060102-150405"), m.ID.String()[:8]))
 }
 
 // writeMessage puts a message into the inbox. What came with it stays in files.
@@ -73,5 +76,5 @@ func (f taskFolder) writeMessage(m store.Message, files attachment.Folder) error
 	if len(m.Comments) > 0 {
 		text = paragraphs(text, comments.HowToAnswerInTask)
 	}
-	return wholefile.Write(f.message(m), []byte(head+"\n"+text+"\n"), 0o644)
+	return f.put(messageFile(m), []byte(head+"\n"+text+"\n"))
 }

@@ -34,7 +34,7 @@ type partsFolder string
 
 const againstPart = "against.md"
 
-func (f taskFolder) parts() partsFolder { return partsFolder(filepath.Join(string(f), "parts")) }
+func (f taskFolder) parts() partsFolder { return partsFolder(f.Path("parts")) }
 
 func (f partsFolder) make() error {
 	if err := os.MkdirAll(string(f), 0o755); err != nil {
