@@ -16,9 +16,8 @@ import (
 // Plan-Round trailer. Sanitizes the agent output because in practice the
 // commit agent sometimes ignores the "no prose, no fences" instruction and
 // wraps the real message in explanation — without this the preamble would
-// end up glued to the subject line (see `buildPlanCommitMessage_Sanitizes*`
-// tests). If the agent forgot the `(plan)` scope, ensurePlanScope splices
-// it in.
+// end up glued to the subject line. If the agent forgot the `(plan)` scope,
+// ensurePlanScope splices it in.
 func buildPlanCommitMessage(agentMsg, agentSummary, primary string, n int, threadID string) string {
 	agentMsg = sanitizeAgentCommitMessage(agentMsg)
 

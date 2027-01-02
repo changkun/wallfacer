@@ -20,11 +20,11 @@ import (
 )
 
 // InsertEvent appends a new event to the task's audit trail. When ctx
-// carries a *Principal (via WithActorPrincipal), the resulting event
+// carries a caller (see [WithActorPrincipal]), the resulting event
 // is stamped with the caller's ActorSub and ActorType so downstream
 // consumers (the task event trace, the audit-log spec) can attribute
-// mutations. An empty context produces an event with both fields
-// empty, which matches pre-Phase-2 records.
+// mutations. A context without a caller produces an event with both
+// fields empty.
 //
 // A long text of an error or of the system is kept without its middle. Programs print such
 // texts. What a person or an agent has said is kept whole.

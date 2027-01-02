@@ -364,7 +364,6 @@ func Set(path string, values map[string]string) error {
 }
 
 // updateFile reads the env file at path and applies the given updates map.
-// It delegates to updateRawWithUpdates after reading the file contents.
 func updateFile(path string, updates map[string]*string) error {
 	envMu.Lock()
 	defer envMu.Unlock()

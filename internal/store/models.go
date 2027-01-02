@@ -175,7 +175,7 @@ var SandboxActivities = []SandboxActivity{
 // TaskStatus represents the lifecycle state of a task.
 type TaskStatus string
 
-// TaskStatus constants. See allowedTransitions for the full state machine.
+// TaskStatus constants. See [TaskMachine] for the full state machine.
 const (
 	TaskStatusBacklog    TaskStatus = "backlog"     // initial state; not yet started
 	TaskStatusInProgress TaskStatus = "in_progress" // an agent works on it
@@ -473,9 +473,9 @@ type Task struct {
 	AutoRetryCount int `json:"auto_retry_count,omitzero"`
 
 	// Routine fields — only set when Kind == TaskKindRoutine. A routine card is
-	// a schedule template, not an executable task; the scheduler engine in
-	// internal/routine fires it at RoutineNextRun and spawns a fresh instance
-	// task with the routine's prompt.
+	// a schedule template, not an executable task; the engine in
+	// internal/core/routines_engine.go fires it at RoutineNextRun and spawns a
+	// fresh instance task with the routine's prompt.
 
 	// RoutineIntervalSeconds is the fixed interval between scheduled fires.
 	// Zero means the routine is paused. Must be >= 60 when set via the API.

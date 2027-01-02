@@ -156,8 +156,8 @@ type heading struct {
 // lines inside fenced code blocks. Fences matter: spec bodies embed code blocks
 // containing literal '#' lines (struct field comments, shell snippets), and a
 // naive "starts with #" scan would inject phantom headings into the section
-// path. The same parser is used by ComputeAnchor (build the trail) and
-// Reposition (locate the section) so the two never disagree.
+// path. The same parser is used by [AnchorOf] (build the trail) and [Find]
+// (locate the section) so the two never disagree.
 func parseHeadings(lines []string) []heading {
 	var out []heading
 	inFence := false

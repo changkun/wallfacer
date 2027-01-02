@@ -8,8 +8,8 @@ import (
 	"io"
 )
 
-// ID identifies a harness implementation. String values match the
-// existing sandbox.Type values for forward compatibility.
+// ID identifies a harness implementation. The string values are kept in
+// the files of tasks and must not change.
 //
 //ts:export HarnessID
 type ID string

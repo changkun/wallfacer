@@ -465,7 +465,7 @@ func (l *landing) bring(task *store.Task, shares []*share) error {
 
 // findHooks finds the commands that run before the work of a share is published. The file of
 // the repository counts as it is in the base, and never as the work has it. For the
-// instructions see [landing.followInstructions].
+// instructions see [landing.askAgents].
 func (l *landing) findHooks(ctx context.Context, p *share) error {
 	p.made, p.hooks = nil, nil
 	if p.empty || p.published || p.merged {

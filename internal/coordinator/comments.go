@@ -203,10 +203,8 @@ func (s *CommentService) setResolved(ctx context.Context, from Instance, ev spec
 
 // setOutdated files a thread away as no-longer-relevant: a terminal verdict,
 // distinct from resolve (which is reversible by reopen). The thread leaves the
-// triage list and every spec highlight — repositionThread short-circuits a
-// StatusOutdated thread to a non-orphaned, non-inline result — but it is
-// retained, not hard-deleted. Reachable from the triage list. Gated by the same
-// tenant boundary as resolve.
+// triage list and every spec highlight, but it is retained, not hard-deleted.
+// Reachable from the triage list. Gated by the same tenant boundary as resolve.
 func (s *CommentService) setOutdated(ctx context.Context, from Instance, ev speccomment.Event) error {
 	if ev.Thread == nil || ev.Thread.ID == "" {
 		return fmt.Errorf("%w: outdated needs a thread id", errInvalid)

@@ -212,9 +212,9 @@ func RenderSkeleton(title string, status Status, effort Effort, author string, n
 }
 
 // renderFrontmatter produces just the `---`-delimited YAML frontmatter block
-// (ending in "---\n", no trailing blank line). Shared by [RenderSkeleton] (new
-// specs) and [InjectFrontmatter] (migrating frontmatter-less files), so both
-// emit byte-identical frontmatter.
+// (ending in "---\n", no trailing blank line). Shared by [Scaffold] and
+// [RenderSkeleton] (new specs) and withHeader (plain documents), so that all of
+// them emit byte-identical frontmatter.
 func renderFrontmatter(title string, status Status, effort Effort, author string, now time.Time) string {
 	date := now.Format("2006-01-02")
 	var b strings.Builder
