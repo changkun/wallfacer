@@ -728,6 +728,7 @@ See [Signing in](https://github.com/changkun/wallfacer/blob/main/docs/guide/gett
 
 - **Agents no longer get the secrets of Wallfacer itself**, such as the key of the console.
   They still get your other variables, except a key for Claude or Codex that is not in use.
+  The command that makes a release does not get the secrets either.
 
 - **A diagram in a chat, a message, a comment or a review loads no pictures from other
   websites.** Their addresses could tell another server what an agent had read. Diagrams in

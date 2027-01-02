@@ -97,6 +97,25 @@ func TestRunStopsWhatTheCommandStarted(t *testing.T) {
 	}
 }
 
+// The settings of Wallfacer have keys, which a command of a project has no business with.
+func TestACommandGetsNoSettingsOfWallfacer(t *testing.T) {
+	t.Setenv("WALLFACER_SERVER_API_KEY", "ours")
+	t.Setenv("OF_THE_PERSON", "theirs")
+	show := `echo "[$WALLFACER_SERVER_API_KEY] $OF_THE_PERSON"`
+	if runtime.GOOS == "windows" {
+		show = "set WALLFACER_ & set OF_THE_PERSON"
+	}
+	out, err := shell.Run(t.Context(), t.TempDir(), show)
+	if err != nil || strings.Contains(out, "ours") || !strings.Contains(out, "theirs") {
+		t.Errorf("Run gives a command %q (%v)", out, err)
+	}
+	var printed, said bytes.Buffer
+	err = shell.Print(t.Context(), t.TempDir(), show, &printed, &said)
+	if out := printed.String() + said.String(); err != nil || strings.Contains(out, "ours") || !strings.Contains(out, "theirs") {
+		t.Errorf("Print gives a command %q (%v)", out, err)
+	}
+}
+
 func TestServePassesOnWhatIsPrintedAndSetsTheVariables(t *testing.T) {
 	line := `echo "$GREETING"; exit 3`
 	if runtime.GOOS == "windows" {

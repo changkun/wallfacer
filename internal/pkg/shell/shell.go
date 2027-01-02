@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 // Package shell runs a command line that a person wrote in the settings, such as
-// `make check`, as their terminal would.
+// `make check`, as their terminal would. It has the variables of [Environment].
 package shell
 
 import (
@@ -47,7 +47,7 @@ func Print(ctx context.Context, dir, line string, out, said io.Writer) error {
 	return err
 }
 
-// Serve runs line in dir with the variables env until it ends by itself or ctx does, and
+// Serve runs line in dir with the variables env, and no others, until it ends by itself or ctx does, and
 // writes what it prints to out. At the end of ctx the command and what it started are
 // asked to end, which gives them the time to put things away, and are stopped after
 // farewell. Nothing that the command started goes on after Serve has returned.
@@ -103,7 +103,7 @@ const farewell = 5 * time.Second
 
 func prepare(ctx context.Context, dir, line string, out io.Writer) *exec.Cmd {
 	cmd := command(ctx, line)
-	cmd.Dir = dir
+	cmd.Dir, cmd.Env = dir, Environment()
 	cmd.WaitDelay = farewell
 	cmd.Stdout, cmd.Stderr = out, out
 	return cmd
