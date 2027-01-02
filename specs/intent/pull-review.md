@@ -47,9 +47,9 @@ and no instruction:
   written. These are outside of the data.
 
 To see more it answers with what it wants: files with a range of lines, or words to search for. The server takes these
-out of the repository at the commit of the pull request (`git show`, `git grep`), and asks again with all of it. Git reads no file outside of the
-repository and follows no link, so nothing else of the computer can be reached. After six rounds the agent has to answer. It gets at most
-160 KB of the change and 200 KB of what it asks for.
+out of the repository at the commit of the pull request (`place.Committed`), and asks again with all of it. Git reads no
+file outside of the repository and follows no link, so nothing else of the computer can be reached. After six rounds the
+agent has to answer. It gets at most 160 KB of the change and 200 KB of what it asks for.
 
 This works in the same way with every program, because it needs nothing but a prompt and an answer.
 
@@ -112,7 +112,7 @@ they find no more goes, except when the person has edited it.
 
 ## Data
 
-`internal/pullreview` knows git, a prompt and an answer, and neither the board nor GitHub:
+`internal/pullreview` knows the commits of a repository, a prompt and an answer, and neither the board nor GitHub:
 
 ```go
 // A Reading is what agents have found in a pull request, or how far they are.

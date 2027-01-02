@@ -104,6 +104,7 @@ Beside this server, the same program contains one for several people, who sign i
 | Which working copies are lost or in conflict, and how far they are behind | What makes releases |
 | Switching a branch, committing a file that was saved in the explorer, and pushing a branch | Reading the files of a folder, for the explorer, comments and specs, in `core` and `handler` |
 | The versions of specs: what a chat has written, its commit and its undo, the archive, and the log of a folder (`Versions`) | Writing the files that an agent has to read, in `runner` |
+| What the commits of a [pull request](shipping.md) change, and what an agent without tools [asks to see](automation.md) of a commit (`Committed`) | |
 | Starting an agent, for a task, a chat or anything else, and following what it does ([Starting one](agents.md#starting-one)) | |
 | Running the command of a hook, and reading the hooks that a repository brings ([Hooks](hooks.md#how-a-command-runs)) | |
 | Running the programs of a [preview](preview.md) and finding free ports for them, and the command that prints the [faults of production](shipping.md#what-comes-back-from-production) | |

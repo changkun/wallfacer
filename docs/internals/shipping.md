@@ -6,7 +6,7 @@ How the server follows accepted work until its users have it: through a pull req
 |---|---|
 | `internal/shipping` | Puts together what git, the tasks and the host say. Decides what holds work up, what is sent to an agent and what may be merged. It starts nothing. |
 | `internal/github` | The connection of the person, one question about a whole branch, and single actions on pull requests and checks |
-| `internal/pullreview` | Has two agents read a pull request, and keeps what they found. It knows git and a prompt, and neither the board nor the host. |
+| `internal/pullreview` | Has two agents read a pull request, and keeps what they found. It asks the [place](architecture.md#the-border-to-the-code) what the commits change, knows a prompt, and knows neither the board nor the host. |
 | `internal/issues`, `internal/linear` | What a task needs of a place with issues, and Linear as one of them, see [A Task for an Issue](#a-task-for-an-issue) |
 | `internal/release` | Reads the releases from the tags, and makes one |
 | `internal/production` | Asks the sources of a workspace what is wrong in production, and keeps what they said. It knows no tasks. |

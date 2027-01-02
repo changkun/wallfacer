@@ -157,7 +157,15 @@ type Repository interface {
 // Versions are the commits of a folder, and the files in them: the log, a text as it was, such as
 // the hooks that a repository brings, and what is not committed. It saves files in a commit and
 // undoes one.
-type Versions interface{ … }
+type Versions interface {
+	Committed
+	…
+}
+
+// Committed is what the commits of a folder have, for somebody who reads it and is not to reach
+// anything else: a file or a folder at a commit, the names of all files, the lines with some words,
+// where two histories part, and the whole change between two commits.
+type Committed interface{ … }
 
 // Work is what was done for one task, and what is done next.
 type Work interface {
@@ -355,7 +363,7 @@ Step 1 moves code and changes no behavior. Each row can land alone:
 | Working copies | What makes, puts away, repairs and removes them: `Close`, and the work of `worktree_gc.go`. Which hooks a copy has had is noted in it |
 | The files of a folder | What the explorer, comments and the list of specs read. `internal/core` and `internal/handler` open these files themselves. Long texts that an agent is given to read are files as well, which `internal/runner` writes |
 | Releases | The commands of a release, its history, and what a commit says of who accepted it. `internal/release`, `internal/shipping` and `internal/record` ask git for it |
-| Reviews of pull requests | What the commits of a pull request change. `internal/pullreview` asks git for it |
+| Reviews of pull requests | What the commits of a pull request change, and the files and lines of a commit that an agent without tools asks for. It is built (`Committed`, a part of `Versions`): what an agent may ask for, how an answer is cut and the order of files stay with `internal/pullreview` and `internal/codebase` |
 | Other commands of a project | The programs of a [preview](../../docs/internals/preview.md), and the command that reads the [faults of production](../intent/production.md). It is built (`Serve`, `Print`, `FreePorts`): the phases of a preview, its log, its limits and the search for its page stay with the caller, and so does what the end of a command means |
 
 `TestParts` in `internal/cli` lists every package that reaches git, starts an agent or runs a
