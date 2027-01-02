@@ -7,7 +7,6 @@ import (
 	"net/http"
 
 	"latere.ai/x/wallfacer/internal/constants"
-	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/reply"
 )
 
@@ -27,7 +26,7 @@ func (b *Board) GetFiles(w http.ResponseWriter, _ *http.Request) {
 	files := make([]string, 0, 256)
 
 	for _, ws := range workspaces {
-		files = append(files, core.FilesIn(ws, constants.MaxFileListSize-len(files))...)
+		files = append(files, b.FilesIn(ws, constants.MaxFileListSize-len(files))...)
 	}
 
 	reply.JSON(w, http.StatusOK, filesFound{files})

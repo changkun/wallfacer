@@ -142,7 +142,7 @@ func (a *App) ProposedRepository(ctx context.Context, known []workspace.Workspac
 	if err != nil {
 		logger.Core.WarnContext(ctx, "the branch of the proposed folder is not known", "folder", folder, "error", err)
 	}
-	return &StartedIn{Folder: folder, Branch: branch, Code: hasCode(folder)}
+	return &StartedIn{Folder: folder, Branch: branch, Code: a.hasCode(folder)}
 }
 
 // ProposedPrograms returns how the repositories of the workspace say that they start.

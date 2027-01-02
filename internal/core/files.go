@@ -5,10 +5,12 @@ package core
 
 import (
 	"io/fs"
+	"path"
 	"path/filepath"
 	"strings"
 
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/place"
 )
 
 // skipDirs lists directory names that should never be traversed during file listing.
@@ -27,30 +29,26 @@ var skipDirs = map[string]bool{
 }
 
 // FilesIn returns the files of a folder, limit at most, with the name of the folder in front.
-func FilesIn(folder string, limit int) []string {
+func (a *App) FilesIn(folder string, limit int) []string {
 	var files []string
 	base := filepath.Base(folder)
-	err := filepath.WalkDir(folder, func(path string, d fs.DirEntry, err error) error {
+	err := place.Walk(a.place.Files(folder), ".", func(name string, d fs.DirEntry, err error) error {
 		switch {
 		case err != nil:
-			logger.Core.Warn("a folder is missing in the list of files", "path", path, "error", err)
+			logger.Core.Warn("a folder is missing in the list of files", "folder", folder, "path", name, "error", err)
 			if d != nil && d.IsDir() {
-				return filepath.SkipDir
+				return fs.SkipDir
 			}
 			return nil
 		case len(files) >= limit:
-			return filepath.SkipAll
+			return fs.SkipAll
 		case d.IsDir():
-			if path != folder && (strings.HasPrefix(d.Name(), ".") || skipDirs[d.Name()]) {
-				return filepath.SkipDir
+			if name != "." && (strings.HasPrefix(d.Name(), ".") || skipDirs[d.Name()]) {
+				return fs.SkipDir
 			}
 			return nil
 		}
-		rel, err := filepath.Rel(folder, path)
-		if err != nil {
-			return err
-		}
-		files = append(files, filepath.ToSlash(filepath.Join(base, rel)))
+		files = append(files, path.Join(base, name))
 		return nil
 	})
 	if err != nil {

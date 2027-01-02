@@ -25,7 +25,7 @@ func (b *Board) WhatIsThere(ctx context.Context) agentsession.Folders {
 	defer cancel()
 	var there agentsession.Folders
 	for _, folder := range b.Folders() {
-		there.Code = there.Code || hasCode(folder)
+		there.Code = there.Code || b.hasCode(folder)
 		changed, err := b.place.Repository(folder).Uncommitted(ctx)
 		if err != nil && !errors.Is(ctx.Err(), context.Canceled) { // the page that asked is still there
 			slog.Info("chat: what is not committed is not known", "folder", folder, "err", err)
@@ -39,8 +39,8 @@ func (b *Board) WhatIsThere(ctx context.Context) agentsession.Folders {
 }
 
 // hasCode reports whether a folder has a file of a program.
-func hasCode(folder string) bool {
-	return slices.ContainsFunc(FilesIn(folder, constants.MaxFileListSize), isCode)
+func (a *App) hasCode(folder string) bool {
+	return slices.ContainsFunc(a.FilesIn(folder, constants.MaxFileListSize), isCode)
 }
 
 // isCode tells a file of a program from what a new repository has: a readme, a licence, and
