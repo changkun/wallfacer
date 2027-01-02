@@ -378,7 +378,6 @@ type hostHandle struct {
 
 func (h *hostHandle) Stdout() io.ReadCloser { return h.stdout }
 func (h *hostHandle) Stderr() io.ReadCloser { return h.stderr }
-func (h *hostHandle) Name() string          { return h.name }
 
 // Wait returns the exit code once the process has ended. An exit code other
 // than 0 is no error.

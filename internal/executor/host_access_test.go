@@ -79,13 +79,7 @@ func TestWhatAnAgentGetsInWith(t *testing.T) {
 			}
 			b := NewHostBackend(HostBackendConfig{AgentNice: -1, EnvFile: path, Binaries: harness.Binaries{harness.Claude: bin, harness.Codex: bin}})
 			spec := Spec{Name: "access", Harness: c.on, Prompt: "hi", Cwd: t.TempDir()}
-			var said map[string]any
-			if c.on == harness.Codex {
-				lines, _ := launchCodexAndDrain(t, b, spec)
-				said = lines[0]
-			} else {
-				said = launchAndDrain(t, b, spec)
-			}
+			said := firstOf(launchAndDrain(t, b, spec))
 			got := map[string]string{}
 			echo, _ := said["env_echo"].(map[string]any)
 			for name, value := range echo {
@@ -112,8 +106,8 @@ func TestCodexGetsTheAddressOfTheSettings(t *testing.T) {
 		if err := os.WriteFile(path, []byte(settings), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		lines, _ := launchCodexAndDrain(t, b, Spec{Name: "address", Harness: harness.Codex, Prompt: "hi", Cwd: t.TempDir()})
-		if got := lines[0]["config"]; got != want {
+		said := firstOf(launchAndDrain(t, b, Spec{Name: "address", Harness: harness.Codex, Prompt: "hi", Cwd: t.TempDir()}))
+		if got := said["config"]; got != want {
 			t.Errorf("with %q codex gets the setting %q, want %q", settings, got, want)
 		}
 	}

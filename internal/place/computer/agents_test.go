@@ -44,7 +44,6 @@ func (p *program) Stdout() io.ReadCloser { return io.NopCloser(p.stdout) }
 func (p *program) Stderr() io.ReadCloser { return io.NopCloser(p.stderr) }
 func (p *program) Wait() (int, error)    { return p.exit, p.ended }
 func (p *program) Kill() error           { p.stops++; return nil }
-func (*program) Name() string            { return "a" }
 
 // broken gives a piece of output and then fails.
 type broken struct{ rest string }

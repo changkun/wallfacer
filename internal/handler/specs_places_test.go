@@ -64,7 +64,6 @@ func (f finished) Stdout() io.ReadCloser {
 func (finished) Stderr() io.ReadCloser { return io.NopCloser(strings.NewReader("")) }
 func (finished) Wait() (int, error)    { return 0, nil }
 func (finished) Kill() error           { return nil }
-func (finished) Name() string          { return "spec-writer" }
 
 // planner is a server whose chats are answered by a specWriter.
 type planner struct {

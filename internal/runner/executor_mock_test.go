@@ -50,7 +50,6 @@ func (m *MockSandboxBackend) Launch(_ context.Context, spec executor.Spec) (exec
 	}
 
 	return &mockSandboxHandle{
-		name:   spec.Name,
 		stdout: io.NopCloser(bytes.NewReader(resp.Stdout)),
 		stderr: io.NopCloser(bytes.NewReader(resp.Stderr)),
 		parent: m,
@@ -71,7 +70,6 @@ func (m *MockSandboxBackend) launched() []executor.Spec {
 
 // mockSandboxHandle is the handle returned by MockSandboxBackend.Launch.
 type mockSandboxHandle struct {
-	name   string
 	stdout io.ReadCloser
 	stderr io.ReadCloser
 	parent *MockSandboxBackend
@@ -81,4 +79,3 @@ func (h *mockSandboxHandle) Stdout() io.ReadCloser { return h.stdout }
 func (h *mockSandboxHandle) Stderr() io.ReadCloser { return h.stderr }
 func (h *mockSandboxHandle) Wait() (int, error)    { return 0, nil }
 func (h *mockSandboxHandle) Kill() error           { return nil }
-func (h *mockSandboxHandle) Name() string          { return h.name }

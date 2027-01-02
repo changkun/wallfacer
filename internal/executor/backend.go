@@ -26,8 +26,6 @@ type Handle interface {
 	Wait() (exitCode int, err error)
 	// Kill forcibly stops the agent.
 	Kill() error
-	// Name returns the name of the process.
-	Name() string
 }
 
 // Process describes a running agent.

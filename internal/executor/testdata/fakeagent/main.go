@@ -13,22 +13,10 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"strconv"
 	"strings"
-	"time"
 )
 
 func main() {
-	// Support --help probing for the --append-system-prompt flag.
-	if len(os.Args) >= 2 && os.Args[1] == "--help" {
-		helpText := "fakeagent\n  -p string   prompt\n  --model string\n  --resume string\n"
-		if os.Getenv("FAKEAGENT_NO_APPEND") != "1" {
-			helpText += "  --append-system-prompt string   path to a file whose content is appended to the system prompt\n"
-		}
-		fmt.Print(helpText)
-		return
-	}
-
 	// The question whether somebody is signed in, as claude and codex are asked it.
 	if len(os.Args) >= 2 && os.Args[len(os.Args)-1] == "status" {
 		fmt.Printf("{\"loggedIn\": %t, \"authMethod\": \"claude.ai\"}\n", os.Getenv("FAKEAGENT_SIGNED_IN") == "1")
@@ -51,7 +39,6 @@ func main() {
 	prompt := fs.String("p", "", "prompt")
 	model := fs.String("model", "", "model")
 	resume := fs.String("resume", "", "resume session id")
-	appendSys := fs.String("append-system-prompt", "", "append system prompt file")
 	verbose := fs.Bool("verbose", false, "verbose")
 	outputFormat := fs.String("output-format", "", "output format")
 	// Accept and ignore the claude-agent.sh wrapper's stability flag.
@@ -67,13 +54,6 @@ func main() {
 	_ = verbose
 	_ = outputFormat
 
-	// Optional sleep so Kill tests can catch a running process.
-	if s := os.Getenv("FAKEAGENT_SLEEP"); s != "" {
-		if secs, err := strconv.Atoi(s); err == nil && secs > 0 {
-			time.Sleep(time.Duration(secs) * time.Second)
-		}
-	}
-
 	cwd, _ := os.Getwd()
 
 	// Emit two NDJSON lines: an init-style record and a final result.
@@ -84,7 +64,6 @@ func main() {
 		"agent":    os.Getenv("WALLFACER_AGENT"),
 		"resume":   *resume,
 		"model":    *model,
-		"append":   *appendSys,
 		"prompt":   *prompt,
 		"env_echo": envEcho(),
 	}
@@ -107,10 +86,6 @@ func main() {
 		},
 	}
 	_ = enc.Encode(final)
-
-	if os.Getenv("FAKEAGENT_EXIT_1") == "1" {
-		os.Exit(1)
-	}
 }
 
 // envEcho returns a subset of env vars the tests care about, so they can
@@ -126,9 +101,6 @@ func envEcho() map[string]string {
 	}
 	return out
 }
-
-// Silence unused-import complaints when stripping flags in future edits.
-var _ = strings.TrimSpace
 
 // runFakeCodex mimics enough of `codex exec --json` for HostBackend tests:
 // parses --output-last-message / --model / --config / the trailing prompt,
@@ -166,12 +138,6 @@ func runFakeCodex() {
 		}
 	}
 
-	if s := os.Getenv("FAKEAGENT_SLEEP"); s != "" {
-		if secs, err := strconv.Atoi(s); err == nil && secs > 0 {
-			time.Sleep(time.Duration(secs) * time.Second)
-		}
-	}
-
 	// Emit a codex-style item event (ignored by HostBackend's event tracker
 	// but forwarded to the caller).
 	enc := json.NewEncoder(os.Stdout)
@@ -199,9 +165,5 @@ func runFakeCodex() {
 	// tests can assert that prompt wiring round-tripped.
 	if lastMsgFile != "" {
 		_ = os.WriteFile(lastMsgFile, []byte("fake codex replied to: "+prompt), 0o600)
-	}
-
-	if os.Getenv("FAKEAGENT_EXIT_1") == "1" {
-		os.Exit(1)
 	}
 }

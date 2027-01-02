@@ -18,9 +18,9 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
-// launchCodexAndDrain runs Launch for codex, drains both streams, and
-// returns (all NDJSON records, final synthesized Claude record).
-func launchCodexAndDrain(t *testing.T, b *HostBackend, spec Spec) ([]map[string]any, map[string]any) {
+// launchAndDrain runs Launch, drains both streams, and returns (all
+// NDJSON records, the last of them, which closes the turn).
+func launchAndDrain(t *testing.T, b *HostBackend, spec Spec) ([]map[string]any, map[string]any) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), patience)
 	defer cancel()
@@ -31,7 +31,7 @@ func launchCodexAndDrain(t *testing.T, b *HostBackend, spec Spec) ([]map[string]
 	}
 
 	// Drain stdout/stderr to EOF before Wait, matching the runner's order
-	// (agent.go). cmd.Wait closes the codex StdoutPipe the tee goroutine
+	// (agent.go). cmd.Wait closes the StdoutPipe the tee goroutine
 	// reads; calling it before the drain finishes truncates the tee'd
 	// output (os/exec StdoutPipe hazard).
 	var wg sync.WaitGroup
@@ -81,7 +81,7 @@ func TestHostBackend_LaunchCodex_WrapsResult(t *testing.T) {
 		Prompt:  "hello codex", Model: "gpt-5",
 		Cwd: t.TempDir(),
 	}
-	lines, final := launchCodexAndDrain(t, b, spec)
+	lines, final := launchAndDrain(t, b, spec)
 
 	// Expect at least: the codex events we emitted plus the synthesized
 	// Claude record (so >= 2 lines for our fake, but the claude record is

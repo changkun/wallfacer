@@ -6,19 +6,13 @@
 package executor
 
 import (
-	"bufio"
-	"context"
-	"encoding/json/v2"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"sync"
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/harness"
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // buildFakeOpenCode compiles testdata/fakeopencode into a temp binary and
@@ -37,58 +31,6 @@ func buildFakeOpenCode(t *testing.T) string {
 	return bin
 }
 
-// launchOpenCodeAndDrain runs Launch for opencode, drains both streams, and
-// returns (all NDJSON records, final synthesized result record).
-func launchOpenCodeAndDrain(t *testing.T, b *HostBackend, spec Spec) ([]map[string]any, map[string]any) {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), patience)
-	defer cancel()
-
-	h, err := b.Launch(ctx, spec)
-	if err != nil {
-		t.Fatalf("launch: %v", err)
-	}
-
-	var wg sync.WaitGroup
-	var stdoutBytes []byte
-	wg.Add(2)
-	go func() {
-		defer wg.Done()
-		stdoutBytes, _ = io.ReadAll(h.Stdout())
-	}()
-	go func() {
-		defer wg.Done()
-		_, _ = io.ReadAll(h.Stderr())
-	}()
-	// Drain to EOF before Wait, matching the runner (agent.go): cmd.Wait
-	// closes the opencode StdoutPipe the tee goroutine reads, so waiting
-	// before the drain finishes truncates the tee'd output.
-	wg.Wait()
-	if _, err := h.Wait(); err != nil {
-		t.Fatalf("wait: %v", err)
-	}
-
-	var lines []map[string]any
-	scanner := bufio.NewScanner(strings.NewReader(string(stdoutBytes)))
-	scanner.Buffer(make([]byte, 0, 64*1024), 1<<20)
-	for scanner.Scan() {
-		line := strings.TrimSpace(scanner.Text())
-		if line == "" {
-			continue
-		}
-		var m map[string]any
-		if err := json.Unmarshal([]byte(line), &m, jsonopt.Read); err != nil {
-			t.Logf("skipping non-JSON line: %q (%v)", line, err)
-			continue
-		}
-		lines = append(lines, m)
-	}
-	if len(lines) == 0 {
-		t.Fatalf("no NDJSON lines in stdout: %q", stdoutBytes)
-	}
-	return lines, lines[len(lines)-1]
-}
-
 func TestHostBackend_LaunchOpenCode_SynthesizesResult(t *testing.T) {
 	bin := buildFakeOpenCode(t)
 	b := NewHostBackend(HostBackendConfig{AgentNice: -1, Binaries: harness.Binaries{harness.Claude: bin, harness.OpenCode: bin}})
@@ -99,7 +41,7 @@ func TestHostBackend_LaunchOpenCode_SynthesizesResult(t *testing.T) {
 		Prompt:  "hello opencode", Model: "anthropic/claude-sonnet-4-6", Permission: harness.PermissionFull,
 		Cwd: t.TempDir(),
 	}
-	lines, final := launchOpenCodeAndDrain(t, b, spec)
+	lines, final := launchAndDrain(t, b, spec)
 
 	// The fake emits step_start/text/step_finish; the launcher appends the
 	// synthesized result, so the final line is always type:"result".
@@ -161,7 +103,7 @@ func TestHostBackend_LaunchOpenCode_ToolsOnlySuccess(t *testing.T) {
 		Prompt:  "x",
 		Cwd:     t.TempDir(),
 	}
-	_, final := launchOpenCodeAndDrain(t, b, spec)
+	_, final := launchAndDrain(t, b, spec)
 	if final["is_error"] != false {
 		t.Errorf("is_error = %v; want false (recognized events, just no final text)", final["is_error"])
 	}
@@ -190,7 +132,7 @@ func TestHostBackend_LaunchOpenCode_UnrecognizedOutputIsError(t *testing.T) {
 		Prompt:  "x",
 		Cwd:     t.TempDir(),
 	}
-	_, final := launchOpenCodeAndDrain(t, b, spec)
+	_, final := launchAndDrain(t, b, spec)
 	if final["type"] != "result" {
 		t.Fatalf("final type = %v; want result", final["type"])
 	}
@@ -216,7 +158,7 @@ func TestHostBackend_LaunchOpenCode_NonZeroExitWithResult(t *testing.T) {
 		Prompt:  "x",
 		Cwd:     t.TempDir(),
 	}
-	_, final := launchOpenCodeAndDrain(t, b, spec)
+	_, final := launchAndDrain(t, b, spec)
 	if final["type"] != "result" {
 		t.Errorf("final type = %v; want result", final["type"])
 	}

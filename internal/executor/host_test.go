@@ -6,10 +6,7 @@
 package executor
 
 import (
-	"context"
-	"encoding/json/v2"
 	"errors"
-	"io"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -19,7 +16,6 @@ import (
 	"time"
 
 	"latere.ai/x/wallfacer/internal/harness"
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // patience is how long a test waits for a program that it has just built. A computer with much to
@@ -59,38 +55,16 @@ func TestAProgramThatIsNotOnThisComputer(t *testing.T) {
 	}
 
 	t.Setenv("PATH", filepath.Dir(bin))
-	if got := launchAndDrain(t, b, Spec{Harness: harness.Claude, Prompt: "hi", Cwd: t.TempDir()}); got["prompt"] != "hi" {
+	if got := firstOf(launchAndDrain(t, b, Spec{Harness: harness.Claude, Prompt: "hi", Cwd: t.TempDir()})); got["prompt"] != "hi" {
 		t.Errorf("after it was installed: %v", got)
 	}
 }
 
 // Codex-mode tests live in host_codex_test.go.
 
-// launchAndDrain runs Launch with a minimal spec and returns the parsed NDJSON
-// init record the fakeagent emits. Useful for asserting argv / env wiring.
-func launchAndDrain(t *testing.T, b *HostBackend, spec Spec) map[string]any {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), patience)
-	defer cancel()
-
-	h, err := b.Launch(ctx, spec)
-	if err != nil {
-		t.Fatalf("launch: %v", err)
-	}
-	out, _ := io.ReadAll(h.Stdout())
-	_, _ = io.ReadAll(h.Stderr())
-	if _, err := h.Wait(); err != nil {
-		t.Fatalf("wait: %v", err)
-	}
-
-	// First NDJSON line is the init record.
-	line, _, _ := strings.Cut(strings.TrimSpace(string(out)), "\n")
-	var got map[string]any
-	if err := json.Unmarshal([]byte(line), &got, jsonopt.Read); err != nil {
-		t.Fatalf("decode init line: %v\nline: %s\nfull: %s", err, line, out)
-	}
-	return got
-}
+// firstOf returns the record with which the fakeagent says how it was started. Useful for
+// asserting argv / env wiring.
+func firstOf(lines []map[string]any, _ map[string]any) map[string]any { return lines[0] }
 
 func TestHostBackend_Launch_Argv(t *testing.T) {
 	bin := buildFakeAgent(t, "fakeagent")
@@ -102,7 +76,7 @@ func TestHostBackend_Launch_Argv(t *testing.T) {
 		Prompt:  "hello world", Model: "sonnet-4-6",
 		Cwd: t.TempDir(),
 	}
-	got := launchAndDrain(t, b, spec)
+	got := firstOf(launchAndDrain(t, b, spec))
 
 	if got["prompt"] != "hello world" {
 		t.Errorf("prompt = %q; want %q", got["prompt"], "hello world")
@@ -131,7 +105,7 @@ func TestHostBackend_Launch_EnvMerge(t *testing.T) {
 		Prompt:  "hi",
 		Cwd:     t.TempDir(),
 	}
-	got := launchAndDrain(t, b, spec)
+	got := firstOf(launchAndDrain(t, b, spec))
 
 	echo, _ := got["env_echo"].(map[string]any)
 	if echo["FAKEAGENT_A"] != "1" {
@@ -166,7 +140,7 @@ func TestHostBackend_Launch_WorkDirIsUsed(t *testing.T) {
 		Prompt:  "hi",
 		Cwd:     wd,
 	}
-	got := launchAndDrain(t, b, spec)
+	got := firstOf(launchAndDrain(t, b, spec))
 	cwd, _ := got["cwd"].(string)
 	resolvedCwd, _ := filepath.EvalSymlinks(cwd)
 	if resolvedCwd != resolved {
@@ -197,7 +171,7 @@ func TestAnAgentWithoutToolsWorksInAnEmptyFolder(t *testing.T) {
 	temporary, elsewhere := t.TempDir(), t.TempDir()
 	b := NewHostBackend(HostBackendConfig{AgentNice: -1, MaxAgents: 1, Temporary: temporary, Binaries: harness.Binaries{harness.Claude: buildFakeAgent(t, "fakeagent")}})
 	spec := Spec{Name: "answer", Harness: harness.Claude, Prompt: "hi", Cwd: elsewhere, Permission: harness.PermissionNone}
-	cwd, _ := launchAndDrain(t, b, spec)["cwd"].(string)
+	cwd, _ := firstOf(launchAndDrain(t, b, spec))["cwd"].(string)
 	in, err := filepath.EvalSymlinks(temporary)
 	if err != nil {
 		t.Fatal(err)
@@ -217,7 +191,7 @@ func TestAnAgentWithoutToolsWorksInAnEmptyFolder(t *testing.T) {
 		t.Errorf("without a folder it starts: %v", err)
 	}
 	spec.Permission = harness.PermissionReadOnly
-	if got := launchAndDrain(t, b, spec)["cwd"]; got == nil {
+	if got := firstOf(launchAndDrain(t, b, spec))["cwd"]; got == nil {
 		t.Error("the next agent did not start")
 	}
 }

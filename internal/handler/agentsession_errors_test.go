@@ -48,7 +48,6 @@ func (*errorSessionHandle) Stderr() io.ReadCloser {
 }
 func (h *errorSessionHandle) Wait() (int, error) { return h.code, nil }
 func (*errorSessionHandle) Kill() error          { return nil }
-func (*errorSessionHandle) Name() string         { return "test-error-session" }
 
 // failed reports whether events tell of an error.
 func failed(events []byte) bool {

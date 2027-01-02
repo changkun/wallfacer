@@ -37,7 +37,7 @@ func TestHostKeyringCredentialsRefreshBetweenLaunches(t *testing.T) {
 		if err := envconfig.Update(path, envconfig.Updates{APIKey: &token}); err != nil {
 			t.Fatal(err)
 		}
-		got := launchAndDrain(t, b, spec)
+		got := firstOf(launchAndDrain(t, b, spec))
 		echo, _ := got["env_echo"].(map[string]any)
 		if echo["ANTHROPIC_API_KEY"] != token {
 			t.Fatal("agent received stale or unresolved credentials")
@@ -123,7 +123,7 @@ func TestSettingsFileThatIsGone(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			b := NewHostBackend(HostBackendConfig{AgentNice: -1, EnvFile: c.file, DefaultEnvFile: c.usual, Binaries: harness.Binaries{harness.Claude: bin}})
-			said := launchAndDrain(t, b, Spec{Name: "settings", Harness: harness.Claude, Settings: c.entered, Prompt: "hi", Cwd: t.TempDir()})
+			said := firstOf(launchAndDrain(t, b, Spec{Name: "settings", Harness: harness.Claude, Settings: c.entered, Prompt: "hi", Cwd: t.TempDir()}))
 			echo, _ := said["env_echo"].(map[string]any)
 			if got := echo["FAKEAGENT_A"]; got != c.want {
 				t.Errorf("the agent has %v, want %v", got, c.want)
