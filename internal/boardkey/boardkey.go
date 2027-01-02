@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-// Package boardkey says what the keys are for that a repository has, and how long each is used: one
-// for each board that a team shares, and one for the comments on specs. Only those find them who
-// can read the code.
+// Package boardkey says what the keys are for that a repository has: one for each board that a team
+// shares, and one for the comments on specs, which it also says how long to use. Only those find
+// them who can read the code.
 //
 // The place of the code makes and keeps them. No clone has them, nobody sees them among the
 // branches, and the question which there are answers whether the person can read the repository
