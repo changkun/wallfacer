@@ -80,10 +80,7 @@ func (d *Desk) compare(ctx context.Context) (did bool, err error) {
 	if state != Here {
 		return false, nil
 	}
-	r, err := d.gather(ctx)
-	if err != nil {
-		return false, err
-	}
+	r := d.gather(ctx)
 	r.me, r.cards, r.told = view.You, cards, view
 	for _, step := range []func(context.Context) error{r.sameProjects, r.sameNotes, r.takeUp, r.goAlong, r.publish, r.order} {
 		if err := step(ctx); err != nil {
@@ -94,7 +91,7 @@ func (d *Desk) compare(ctx context.Context) (did bool, err error) {
 }
 
 // gather returns a round that knows the tasks here.
-func (d *Desk) gather(ctx context.Context) (*round, error) {
+func (d *Desk) gather(ctx context.Context) *round {
 	r := &round{Desk: d, mine: map[string]*store.Task{}, trash: map[string]*store.Task{}, left: map[string]*store.Task{}}
 	r.all = d.tasks.ListTasks(ctx, true)
 	for i := range r.all {
@@ -105,16 +102,13 @@ func (d *Desk) gather(ctx context.Context) (*round, error) {
 			r.left[t.Shared.ID] = t
 		}
 	}
-	deleted, err := d.tasks.ListDeletedTasks(ctx)
-	if err != nil {
-		return nil, err
-	}
+	deleted := d.tasks.ListDeletedTasks(ctx)
 	for i := range deleted {
 		if t := &deleted[i]; t.IsOn(d.board) {
 			r.trash[t.Shared.ID] = t
 		}
 	}
-	return r, nil
+	return r
 }
 
 // try does something about one task, project or note. A server that does not go along with it

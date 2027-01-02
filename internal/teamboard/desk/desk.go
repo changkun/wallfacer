@@ -183,10 +183,7 @@ func (d *Desk) GiveBack(ctx context.Context, id, to string) error {
 	d.step.Lock()
 	defer d.step.Unlock()
 	change := teamboard.OwnerChange{Do: teamboard.GiveBack, To: to}
-	r, err := d.gather(ctx)
-	if err != nil {
-		return err
-	}
+	r := d.gather(ctx)
 	t := r.mine[id]
 	if t == nil { // no work has begun
 		return r.goesToOthers(ctx, id, change)
@@ -245,10 +242,7 @@ func (d *Desk) Move(ctx context.Context, t, after *store.Task) error {
 func (d *Desk) Leave(ctx context.Context) error {
 	d.step.Lock()
 	defer d.step.Unlock()
-	r, err := d.gather(ctx)
-	if err != nil {
-		return err
-	}
+	r := d.gather(ctx)
 	if err := r.resign(ctx); err != nil {
 		return err
 	}

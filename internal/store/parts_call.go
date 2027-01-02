@@ -31,7 +31,7 @@ func (s *Store) call(lead *Task) (changed bool) {
 	var before Message
 	if waits >= 0 {
 		before = lead.Inbox[waits]
-		lead.untell(before)
+		lead.isNewsAgain(before)
 	}
 	text, news := s.newsOfParts(lead, before)
 	switch {
@@ -44,11 +44,6 @@ func (s *Store) call(lead *Task) (changed bool) {
 	}
 	lead.dropWaiting(AboutParts)
 	return waits >= 0
-}
-
-// untell makes what a message tells of news again.
-func (t *Task) untell(m Message) {
-	t.Told = slices.DeleteFunc(t.Told, func(name string) bool { return slices.Contains(m.News, name) })
 }
 
 // newsOfParts returns what a lead has to hear of its parts now, and the names of that. Both are

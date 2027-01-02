@@ -116,9 +116,7 @@ func TestParts_NoListHasThem(t *testing.T) {
 		t.Errorf("there are %d summaries (%v), want that of the task", len(summaries), err)
 	}
 	must(t, s.DeleteTask(ctx, s.lead, ""))
-	deleted, err := s.ListDeletedTasks(ctx)
-	must(t, err)
-	same("ListDeletedTasks", deleted, s.lead)
+	same("ListDeletedTasks", s.ListDeletedTasks(ctx), s.lead)
 	if trash := s.DeletedTasks(ctx); len(trash) != 1 {
 		t.Errorf("the trash has %d tasks, want 1", len(trash))
 	}

@@ -496,7 +496,7 @@ func (t *Task) startOver(newPrompt string, freshStart bool) {
 	// given up. What has become of the parts is told again.
 	for _, m := range t.Inbox {
 		if m.About == AboutParts {
-			t.untell(m)
+			t.isNewsAgain(m)
 		}
 	}
 	t.Inbox = slices.DeleteFunc(t.Inbox, func(m Message) bool { return !m.waits() || m.From.Kind == FromWallfacer })

@@ -77,10 +77,7 @@ func TestComputeSpans_TwoAgentTurns(t *testing.T) {
 		makeSpanEvt(EventTypeSpanStart, "agent_turn", "agent_turn_2", t0.Add(40*time.Millisecond)),
 		makeSpanEvt(EventTypeSpanEnd, "agent_turn", "agent_turn_2", t0.Add(50*time.Millisecond)),
 	}
-	spans, err := ComputeSpans(events)
-	if err != nil {
-		t.Fatalf("ComputeSpans returned error: %v", err)
-	}
+	spans := ComputeSpans(events)
 	if len(spans) != 3 {
 		t.Fatalf("expected 3 spans, got %d", len(spans))
 	}
@@ -115,10 +112,7 @@ func TestComputeSpans_UnclosedSpanIncluded(t *testing.T) {
 		makeSpanEvt(EventTypeSpanStart, "agent_turn", "agent_turn_1", t0),
 		// no matching span_end
 	}
-	spans, err := ComputeSpans(events)
-	if err != nil {
-		t.Fatalf("ComputeSpans returned error: %v", err)
-	}
+	spans := ComputeSpans(events)
 	if len(spans) != 1 {
 		t.Fatalf("expected 1 span for unclosed start, got %d", len(spans))
 	}
@@ -838,7 +832,7 @@ func TestComputeSpans_InvalidSpanData(t *testing.T) {
 	events := []TaskEvent{
 		{EventType: EventTypeSpanStart, Data: jsontext.Value(`bad`), CreatedAt: time.Now()},
 	}
-	spans, _ := ComputeSpans(events)
+	spans := ComputeSpans(events)
 	if len(spans) != 0 {
 		t.Errorf("expected 0 spans, got %d", len(spans))
 	}

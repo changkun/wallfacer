@@ -194,7 +194,7 @@ type SpanResult struct {
 // returns a []SpanResult sorted by StartedAt. Unclosed spans are included
 // with a zero EndedAt and DurationMS=0. When a phase+label key has multiple
 // span_start events before a span_end, the most recent start wins.
-func ComputeSpans(events []TaskEvent) ([]SpanResult, error) {
+func ComputeSpans(events []TaskEvent) []SpanResult {
 	type spanKey struct {
 		phase string
 		label string
@@ -244,7 +244,7 @@ func ComputeSpans(events []TaskEvent) ([]SpanResult, error) {
 		return a.StartedAt.Compare(b.StartedAt)
 	})
 
-	return spans, nil
+	return spans
 }
 
 // parseNumberedTraceFile extracts the sequence number from the name of a file with one

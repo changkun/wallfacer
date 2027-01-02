@@ -36,7 +36,7 @@ func (b *Board) GetTaskSpans(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		return
 	}
 
-	spans, _ := store.ComputeSpans(events)
+	spans := store.ComputeSpans(events)
 	if spans == nil {
 		spans = []store.SpanResult{}
 	}

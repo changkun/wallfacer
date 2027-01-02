@@ -361,19 +361,13 @@ func TestListDeletedTasks_ReturnsDeepCloneForNestedFields(t *testing.T) {
 	want := deepCloneTask(s.deleted[task.ID])
 	s.mu.RUnlock()
 
-	deleted, err := s.ListDeletedTasks(bg())
-	if err != nil {
-		t.Fatalf("ListDeletedTasks: %v", err)
-	}
+	deleted := s.ListDeletedTasks(bg())
 	if len(deleted) != 1 {
 		t.Fatalf("expected 1 deleted task, got %d", len(deleted))
 	}
 	mutateTaskCloneForIsolation(&deleted[0])
 
-	deleted2, err := s.ListDeletedTasks(bg())
-	if err != nil {
-		t.Fatalf("ListDeletedTasks after mutation: %v", err)
-	}
+	deleted2 := s.ListDeletedTasks(bg())
 	if len(deleted2) != 1 {
 		t.Fatalf("expected 1 deleted task on reread, got %d", len(deleted2))
 	}
@@ -998,10 +992,7 @@ func TestSoftDelete(t *testing.T) {
 	}
 
 	// Must appear in ListDeletedTasks.
-	deleted, err := s.ListDeletedTasks(bg())
-	if err != nil {
-		t.Fatalf("ListDeletedTasks: %v", err)
-	}
+	deleted := s.ListDeletedTasks(bg())
 	found := false
 	for _, tsk := range deleted {
 		if tsk.ID == task.ID {
@@ -1043,7 +1034,7 @@ func TestRestoreRoundtrip(t *testing.T) {
 	}
 
 	// Must not be in ListDeletedTasks.
-	deleted, _ := s.ListDeletedTasks(bg())
+	deleted := s.ListDeletedTasks(bg())
 	for _, tsk := range deleted {
 		if tsk.ID == task.ID {
 			t.Error("restored task still appears in ListDeletedTasks")
@@ -1100,7 +1091,7 @@ func TestPurgeExpired(t *testing.T) {
 	}
 
 	// Recent task must still be in ListDeletedTasks.
-	deleted, _ := s.ListDeletedTasks(bg())
+	deleted := s.ListDeletedTasks(bg())
 	foundRecent := false
 	for _, tsk := range deleted {
 		if tsk.ID == old.ID {
@@ -1139,10 +1130,7 @@ func TestStorePersistsTombstone(t *testing.T) {
 	}
 
 	// Task must be in deleted map.
-	deleted, err := s2.ListDeletedTasks(bg())
-	if err != nil {
-		t.Fatalf("ListDeletedTasks after reload: %v", err)
-	}
+	deleted := s2.ListDeletedTasks(bg())
 	found := false
 	for _, tsk := range deleted {
 		if tsk.ID == task.ID {
@@ -1207,10 +1195,7 @@ func TestListDeletedTasks_SortsByUpdatedAtDesc(t *testing.T) {
 	s.DeleteTask(bg(), task1.ID, "first")  //nolint:errcheck
 	s.DeleteTask(bg(), task2.ID, "second") //nolint:errcheck
 
-	deleted, err := s.ListDeletedTasks(bg())
-	if err != nil {
-		t.Fatalf("ListDeletedTasks: %v", err)
-	}
+	deleted := s.ListDeletedTasks(bg())
 	if len(deleted) != 2 {
 		t.Fatalf("expected 2 deleted tasks, got %d", len(deleted))
 	}

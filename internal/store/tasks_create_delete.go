@@ -429,8 +429,8 @@ func (s *Store) CancelTask(ctx context.Context, id uuid.UUID) error {
 
 // ListDeletedTasks returns all soft-deleted (tombstoned) tasks sorted by UpdatedAt DESC,
 // without their parts.
-func (s *Store) ListDeletedTasks(ctx context.Context) ([]Task, error) {
-	return slices.DeleteFunc(s.ListDeletedWork(ctx), func(t Task) bool { return t.IsPart() }), nil
+func (s *Store) ListDeletedTasks(ctx context.Context) []Task {
+	return slices.DeleteFunc(s.ListDeletedWork(ctx), func(t Task) bool { return t.IsPart() })
 }
 
 // ListDeletedWork is ListDeletedTasks with the parts of the tasks.

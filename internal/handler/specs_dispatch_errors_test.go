@@ -83,8 +83,8 @@ func (f *dispatchFixture) assertNoTasks(t *testing.T) {
 	if tasks := f.tasks(t); len(tasks) != 0 {
 		t.Errorf("%d tasks are on the board, want none", len(tasks))
 	}
-	if deleted, err := f.store.ListDeletedTasks(t.Context()); err != nil || len(deleted) != 0 {
-		t.Errorf("%d tasks are in the trash (%v), want none", len(deleted), err)
+	if deleted := f.store.ListDeletedTasks(t.Context()); len(deleted) != 0 {
+		t.Errorf("%d tasks are in the trash, want none", len(deleted))
 	}
 }
 

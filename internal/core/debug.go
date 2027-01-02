@@ -115,7 +115,7 @@ func (b *Board) Timings(ctx context.Context, days int) *Timings {
 		if err != nil {
 			logger.Core.Warn("the timings leave out the phases of a task", "task", t.ID, "error", err)
 		}
-		spans, _ := store.ComputeSpans(events)
+		spans := store.ComputeSpans(events)
 		for _, sr := range spans {
 			if !period.Includes(sr.StartedAt) {
 				continue
