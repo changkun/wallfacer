@@ -13,14 +13,8 @@ import (
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
-func git(t *testing.T, dir string, args ...string) string {
-	t.Helper()
-	out, err := exec.CommandContext(t.Context(), "git", append([]string{"-C", dir}, args...)...).CombinedOutput()
-	if err != nil {
-		t.Fatalf("git %v: %v\n%s", args, err, out)
-	}
-	return strings.TrimSpace(string(out))
-}
+// git runs git in a folder and returns what it prints.
+var git = testrepo.Git
 
 // A copy is a repository of its own, and git starts nothing in it that outlives
 // the command.

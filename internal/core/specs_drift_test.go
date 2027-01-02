@@ -14,6 +14,7 @@ import (
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
 type stubTester struct {
@@ -31,8 +32,8 @@ func runDriftHook(t *testing.T, tester spec.DriftTester, sourceRel string, seed 
 	t.Helper()
 	ws := spectest.Repo(t)
 	seed(ws)
-	spectest.Git(t, ws, "add", "specs/")
-	spectest.Git(t, ws, "commit", "-m", "seed specs")
+	testrepo.Git(t, ws, "add", "specs/")
+	testrepo.Git(t, ws, "commit", "-m", "seed specs")
 
 	hook := SpecCompletionHook(
 		func() []spec.Place { return spectest.In(ws) },
@@ -159,8 +160,8 @@ func TestDriftPipeline_ThroughRunnerAdapter(t *testing.T) {
 	t.Setenv("WALLFACER_DRIFT_TESTER", "1")
 	ws := spectest.Repo(t)
 	spectest.WriteSpec(t, ws, "source.md", "validated", "Source", nil, []string{"internal/x/"})
-	spectest.Git(t, ws, "add", "specs/")
-	spectest.Git(t, ws, "commit", "-m", "seed")
+	testrepo.Git(t, ws, "add", "specs/")
+	testrepo.Git(t, ws, "commit", "-m", "seed")
 
 	mock := &runnertest.MockRunner{
 		AssessDriftFn: func(context.Context, spec.DriftTestInput) (spec.DriftVerdict, error) {

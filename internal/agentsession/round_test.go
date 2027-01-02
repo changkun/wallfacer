@@ -17,6 +17,7 @@ import (
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/spec/spectest"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
 // commitRound commits every spec that is not committed as one round, like after
@@ -79,7 +80,7 @@ func TestCommitRound_DirtySpecs(t *testing.T) {
 		t.Errorf("top commit subject = %q, want %q", subjects[0], want)
 	}
 
-	msg := spectest.Git(t, ws, "log", "-1", "--format=%B")
+	msg := testrepo.Git(t, ws, "log", "-1", "--format=%B")
 	if !strings.Contains(msg, "\nPlan-Round: 1") {
 		t.Errorf("commit body missing Plan-Round trailer:\n%s", msg)
 	}
@@ -155,7 +156,7 @@ func TestCommitRound_RoundNumbering(t *testing.T) {
 	if subjects[0] != want {
 		t.Errorf("top subject = %q, want %q\nfull log: %v", subjects[0], want, subjects)
 	}
-	if msg := spectest.Git(t, ws, "log", "-1", "--format=%B"); !strings.Contains(msg, "\nPlan-Round: 3") {
+	if msg := testrepo.Git(t, ws, "log", "-1", "--format=%B"); !strings.Contains(msg, "\nPlan-Round: 3") {
 		t.Errorf("round-3 commit missing trailer:\n%s", msg)
 	}
 }
@@ -299,7 +300,7 @@ func TestCommitRound_AgentGeneratedMessage(t *testing.T) {
 	if round != 1 {
 		t.Errorf("round = %d, want 1", round)
 	}
-	msg := spectest.Git(t, ws, "log", "-1", "--format=%B")
+	msg := testrepo.Git(t, ws, "log", "-1", "--format=%B")
 	wantSubject := "specs/local/auth(plan): add OAuth flow breakdown"
 	if !strings.HasPrefix(msg, wantSubject+"\n") {
 		t.Errorf("top of commit message = %q, want subject %q", msg, wantSubject)
@@ -373,7 +374,7 @@ func TestCommitRound_SanitizesAgentFencedOutput(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	msg := spectest.Git(t, ws, "log", "-1", "--format=%B")
+	msg := testrepo.Git(t, ws, "log", "-1", "--format=%B")
 	wantSubject := "specs/local/spec-coordination/spec-planning-ux(plan): expand codex compatibility spec"
 	if !strings.HasPrefix(msg, wantSubject+"\n") {
 		t.Errorf("subject = first line of %q, want %q", msg, wantSubject)
@@ -509,8 +510,8 @@ func TestCommitRound_IsFromThePersonOfTheRepository(t *testing.T) {
 	t.Setenv("GIT_CONFIG_GLOBAL", account)
 	ws := spectest.Repo(t)
 	name := func(name, email string) {
-		spectest.Git(t, ws, "config", "user.name", name)
-		spectest.Git(t, ws, "config", "user.email", email)
+		testrepo.Git(t, ws, "config", "user.name", name)
+		testrepo.Git(t, ws, "config", "user.email", email)
 	}
 	name("Ada", "ada@example.com")
 
@@ -521,7 +522,7 @@ func TestCommitRound_IsFromThePersonOfTheRepository(t *testing.T) {
 		t.Fatalf("round %d, %v", n, err)
 	}
 	for _, format := range []string{"--format=%an <%ae>", "--format=%cn <%ce>"} {
-		if got := spectest.Git(t, ws, "log", "-1", format); strings.TrimSpace(got) != "Ada <ada@example.com>" {
+		if got := testrepo.Git(t, ws, "log", "-1", format); strings.TrimSpace(got) != "Ada <ada@example.com>" {
 			t.Errorf("the commit is from %q (%s)", got, format)
 		}
 	}
@@ -535,8 +536,8 @@ func TestCommitRound_FansOutStale(t *testing.T) {
 	spectest.WriteSpec(t, ws, "b.md", "validated", "b", []string{"specs/a.md"}, nil)
 	spectest.WriteSpec(t, ws, "c.md", "validated", "c", nil, []string{"internal/x/sub/file.go"})
 	spectest.WriteSpec(t, ws, "d.md", "validated", "d", nil, []string{"internal/other/"})
-	spectest.Git(t, ws, "add", "specs/")
-	spectest.Git(t, ws, "commit", "-m", "seed specs")
+	testrepo.Git(t, ws, "add", "specs/")
+	testrepo.Git(t, ws, "commit", "-m", "seed specs")
 
 	// A real semantic edit to A's body.
 	spectest.WriteSpec(t, ws, "a.md", "validated", "EDITED", nil, []string{"internal/x/"})
@@ -578,18 +579,18 @@ func TestCommitRound_StaleRows(t *testing.T) {
 	spectest.WriteSpec(t, ws, "b.md", "validated", "b", []string{"specs/a.md"}, nil)
 	const roadmap = "| Spec | Status |\n|---|---|\n| [a](a.md) | Validated |\n| [b](b.md) | Validated |\n"
 	spectest.Write(t, ws, "specs/README.md", roadmap)
-	spectest.Git(t, ws, "add", "specs/")
-	spectest.Git(t, ws, "commit", "-m", "seed specs")
+	testrepo.Git(t, ws, "add", "specs/")
+	testrepo.Git(t, ws, "commit", "-m", "seed specs")
 
 	spectest.WriteSpec(t, ws, "a.md", "validated", "another body", nil, nil)
 	if _, err := commitRound(t.Context(), t, ws, "edit A", "edited A", nil); err != nil {
 		t.Fatalf("commitRound: %v", err)
 	}
 	want := strings.Replace(roadmap, "(b.md) | Validated", "(b.md) | Stale", 1)
-	if got := spectest.Git(t, ws, "show", "HEAD:specs/README.md"); got != strings.TrimSpace(want) {
+	if got := testrepo.Git(t, ws, "show", "HEAD:specs/README.md"); got != strings.TrimSpace(want) {
 		t.Errorf("the committed roadmap is\n%s\nwant\n%s", got, want)
 	}
-	if got := spectest.Git(t, ws, "status", "--porcelain"); got != "" {
+	if got := testrepo.Git(t, ws, "status", "--porcelain"); got != "" {
 		t.Errorf("status = %q, want nothing to commit", got)
 	}
 }
@@ -602,8 +603,8 @@ func TestCommitRound_LeavesTheEditsOfTheUser(t *testing.T) {
 	spectest.WriteSpec(t, ws, "a.md", "validated", "body", nil, nil)
 	spectest.WriteSpec(t, ws, "b.md", "validated", "b", []string{"specs/a.md"}, nil)
 	spectest.Write(t, ws, "specs/README.md", "| Spec | Status |\n|---|---|\n| [b](b.md) | Validated |\n")
-	spectest.Git(t, ws, "add", "specs/")
-	spectest.Git(t, ws, "commit", "-m", "seed specs")
+	testrepo.Git(t, ws, "add", "specs/")
+	testrepo.Git(t, ws, "commit", "-m", "seed specs")
 	for _, file := range []string{"specs/b.md", "specs/README.md"} {
 		spectest.Write(t, ws, file, spectest.Read(t, ws, file)+edit)
 	}
@@ -614,7 +615,7 @@ func TestCommitRound_LeavesTheEditsOfTheUser(t *testing.T) {
 		t.Fatal(err)
 	}
 	for file, want := range map[string]string{"specs/b.md": "status: stale", "specs/README.md": "| [b](b.md) | Stale |"} {
-		committed, here := spectest.Git(t, ws, "show", "HEAD:"+file), spectest.Read(t, ws, file)
+		committed, here := testrepo.Git(t, ws, "show", "HEAD:"+file), spectest.Read(t, ws, file)
 		if !strings.Contains(committed, want) || strings.Contains(committed, "the user") {
 			t.Errorf("%s is committed as\n%s\nwant %q and no edit of the user", file, committed, want)
 		}
@@ -622,7 +623,7 @@ func TestCommitRound_LeavesTheEditsOfTheUser(t *testing.T) {
 			t.Errorf("%s is\n%s\nwant %q and the edit of the user", file, here, want)
 		}
 	}
-	if got := spectest.Git(t, ws, "status", "--porcelain"); got != "M specs/README.md\n M specs/b.md" {
+	if got := testrepo.Git(t, ws, "status", "--porcelain"); got != "M specs/README.md\n M specs/b.md" {
 		t.Errorf("status = %q, want the edits of the user", got)
 	}
 }
@@ -631,8 +632,8 @@ func TestCommitRound_UpdatedOnlyBumpNoFanout(t *testing.T) {
 	ws := spectest.Repo(t)
 	spectest.WriteSpec(t, ws, "a.md", "validated", "body", nil, []string{"internal/x/"})
 	spectest.WriteSpec(t, ws, "b.md", "validated", "b", []string{"specs/a.md"}, nil)
-	spectest.Git(t, ws, "add", "specs/")
-	spectest.Git(t, ws, "commit", "-m", "seed specs")
+	testrepo.Git(t, ws, "add", "specs/")
+	testrepo.Git(t, ws, "commit", "-m", "seed specs")
 
 	// Bump only A's updated timestamp — no body or semantic frontmatter change.
 	a := filepath.Join(ws, "specs/a.md")

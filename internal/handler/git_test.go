@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -52,16 +51,8 @@ func jsonObj(kvs ...string) string {
 	return string(b)
 }
 
-// gitRun runs a git command in dir and fails the test on error.
-func gitRun(t *testing.T, dir string, args ...string) string {
-	t.Helper()
-	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("git %v in %s: %v\n%s", args, dir, err, out)
-	}
-	return strings.TrimSpace(string(out))
-}
+// gitRun runs git in a folder and returns what it prints.
+var gitRun = testrepo.Git
 
 // setupRepo creates a temporary git repo with an initial commit on "main".
 func setupRepo(t *testing.T) string {

@@ -6,7 +6,6 @@ package boardkey_test
 import (
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -20,14 +19,8 @@ import (
 
 const commentsRef = "refs/wallfacer/access/comments"
 
-func git(t *testing.T, dir string, args ...string) string {
-	t.Helper()
-	out, err := exec.CommandContext(t.Context(), "git", append([]string{"-C", dir}, args...)...).CombinedOutput()
-	if err != nil {
-		t.Fatalf("git %v: %v\n%s", args, err, out)
-	}
-	return strings.TrimSpace(string(out))
-}
+// git runs git in a folder and returns what it prints.
+var git = testrepo.Git
 
 func renew(t *testing.T, folder, was string) boardkey.Comments {
 	t.Helper()

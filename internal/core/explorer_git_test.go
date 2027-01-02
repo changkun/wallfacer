@@ -14,6 +14,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/spec/spectest"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
 // gitHeadFiles returns the file paths changed by the commit at HEAD.
@@ -53,10 +54,10 @@ func TestCommitExplorerEdit_NewFile(t *testing.T) {
 		t.Fatalf("commitExplorerEdit: %v", err)
 	}
 
-	if got := spectest.Git(t, ws, "log", "-1", "--format=%s"); got != "specs/foo.md(edit): update foo.md" {
+	if got := testrepo.Git(t, ws, "log", "-1", "--format=%s"); got != "specs/foo.md(edit): update foo.md" {
 		t.Fatalf("unexpected HEAD subject %q", got)
 	}
-	msg := spectest.Git(t, ws, "log", "-1", "--format=%B")
+	msg := testrepo.Git(t, ws, "log", "-1", "--format=%B")
 	if !strings.Contains(msg, "\nEdit-Source: explorer") {
 		t.Fatalf("missing Edit-Source trailer in:\n%s", msg)
 	}
@@ -94,7 +95,7 @@ func TestCommitExplorerEdit_IsolatesUnrelatedChanges(t *testing.T) {
 
 	// An unrelated change staged in the index, plus an unrelated dirty file.
 	spectest.Write(t, ws, "specs/staged.md", "staged\n")
-	spectest.Git(t, ws, "add", "specs/staged.md")
+	testrepo.Git(t, ws, "add", "specs/staged.md")
 	spectest.Write(t, ws, "specs/dirty.md", "dirty\n")
 
 	// The explorer save.
@@ -137,13 +138,13 @@ func TestCommitExplorerEdit_IdenticalContentNoOp(t *testing.T) {
 	if err := commitExplorerEdit(context.Background(), computer.New().Repository(ws), "specs/foo.md"); err != nil {
 		t.Fatalf("first commit: %v", err)
 	}
-	before := spectest.Git(t, ws, "rev-parse", "HEAD")
+	before := testrepo.Git(t, ws, "rev-parse", "HEAD")
 
 	// Re-save identical content: no change, so no new commit.
 	if err := commitExplorerEdit(context.Background(), computer.New().Repository(ws), "specs/foo.md"); err != nil {
 		t.Fatalf("no-op commit: %v", err)
 	}
-	if after := spectest.Git(t, ws, "rev-parse", "HEAD"); after != before {
+	if after := testrepo.Git(t, ws, "rev-parse", "HEAD"); after != before {
 		t.Fatalf("identical re-save produced a commit: before=%s after=%s", before, after)
 	}
 }
@@ -157,7 +158,7 @@ func TestCommitExplorerEdit_LiteralPathspec(t *testing.T) {
 			}
 			ws := spectest.Repo(t)
 			spectest.Write(t, ws, "a.md", "staged\n")
-			spectest.Git(t, ws, "add", "a.md")
+			testrepo.Git(t, ws, "add", "a.md")
 			spectest.Write(t, ws, "b.md", "unstaged\n")
 			spectest.Write(t, ws, saved, "saved\n")
 			if err := commitExplorerEdit(context.Background(), computer.New().Repository(ws), saved); err != nil {
@@ -176,11 +177,11 @@ func TestCommitExplorerEdit_LiteralPathspec(t *testing.T) {
 			if strings.TrimSpace(string(got)) != "" {
 				t.Errorf("unrelated untracked file became tracked: %q", got)
 			}
-			before := spectest.Git(t, ws, "log", "-1", "--format=%B")
+			before := testrepo.Git(t, ws, "log", "-1", "--format=%B")
 			if err := commitExplorerEdit(context.Background(), computer.New().Repository(ws), saved); err != nil {
 				t.Fatalf("identical re-save: %v", err)
 			}
-			if after := spectest.Git(t, ws, "log", "-1", "--format=%B"); after != before {
+			if after := testrepo.Git(t, ws, "log", "-1", "--format=%B"); after != before {
 				t.Errorf("identical re-save created a commit: %q", after)
 			}
 		})

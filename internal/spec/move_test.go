@@ -15,6 +15,7 @@ import (
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/specplace"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
 // kept has two specs and a roadmap of a repository in the app.
@@ -75,28 +76,28 @@ func TestMove(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{"docs/specs/.archive/local/b.md", "docs/specs/README.md", "docs/specs/local/a.md"}
-	if got := spectest.Git(t, repo, "log", "-1", "--format=%s"); got != "docs/specs: add 2 specs" {
+	if got := testrepo.Git(t, repo, "log", "-1", "--format=%s"); got != "docs/specs: add 2 specs" {
 		t.Errorf("the commit is called %q", got)
 	}
 	if got := spectest.Read(t, repo, "docs/specs/local/a.md"); got != "# specs/local/a.md\n\n- one\n" {
 		t.Errorf("the spec has the text %q now", got)
 	}
-	if got := strings.Fields(spectest.Git(t, repo, "show", "--name-only", "--format=", "HEAD")); !slices.Equal(got, want) {
+	if got := strings.Fields(testrepo.Git(t, repo, "show", "--name-only", "--format=", "HEAD")); !slices.Equal(got, want) {
 		t.Errorf("the commit has %v, want %v and nothing of the person", got, want)
 	}
-	if got := spectest.Git(t, repo, "status", "--porcelain"); got != "?? draft.txt" {
+	if got := testrepo.Git(t, repo, "status", "--porcelain"); got != "?? draft.txt" {
 		t.Errorf("not committed: %q, want only the file of the person", got)
 	}
 	if app.HasFiles() {
 		t.Error("the specs are in the app too")
 	}
-	if got := spectest.Git(t, app.Versioned(), "log", "--format=%s", "--", "specs/local/a.md"); got != "specs: moved to the repository\nspecs: write some" {
+	if got := testrepo.Git(t, app.Versioned(), "log", "--format=%s", "--", "specs/local/a.md"); got != "specs: moved to the repository\nspecs: write some" {
 		t.Errorf("the versions in the app are %q", got)
 	}
 
-	at := spectest.Git(t, repo, "rev-parse", "HEAD")
+	at := testrepo.Git(t, repo, "rev-parse", "HEAD")
 	err := spec.Move(t.Context(), app, to, func() error { return errors.New("asked again") })
-	if err != nil || spectest.Git(t, repo, "rev-parse", "HEAD") != at {
+	if err != nil || testrepo.Git(t, repo, "rev-parse", "HEAD") != at {
 		t.Errorf("a second move has done something: %v", err)
 	}
 }

@@ -13,6 +13,7 @@ import (
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/specplace"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
@@ -133,10 +134,10 @@ func TestRunSpecNew_InTheApp(t *testing.T) {
 	if made, err := spec.ParseFile(place.File("specs/default/login.md")); err != nil || made.Title != "Login" {
 		t.Errorf("the spec in the app is %+v, %v", made, err)
 	}
-	if left := spectest.Git(t, place.Versioned(), "status", "--porcelain", "--", "specs"); left != "" {
+	if left := testrepo.Git(t, place.Versioned(), "status", "--porcelain", "--", "specs"); left != "" {
 		t.Errorf("the app has no version of %q", left)
 	}
-	if left := spectest.Git(t, repo, "status", "--porcelain"); left != "" {
+	if left := testrepo.Git(t, repo, "status", "--porcelain"); left != "" {
 		t.Errorf("the repository has got %q", left)
 	}
 }

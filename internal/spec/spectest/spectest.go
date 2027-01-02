@@ -7,7 +7,6 @@ package spectest
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -52,16 +51,6 @@ func In(folders ...string) []spec.Place {
 func Repo(t *testing.T) string {
 	t.Helper()
 	return testrepo.New(t, "README.md", "init\n")
-}
-
-// Git runs git in dir and returns its trimmed output.
-func Git(t *testing.T, dir string, args ...string) string {
-	t.Helper()
-	out, err := exec.CommandContext(t.Context(), "git", append([]string{"-C", dir}, args...)...).CombinedOutput()
-	if err != nil {
-		t.Fatalf("git %v: %v\n%s", args, err, out)
-	}
-	return strings.TrimSpace(string(out))
 }
 
 // Write creates a file below the folder ws.

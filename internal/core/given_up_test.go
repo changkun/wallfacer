@@ -14,7 +14,6 @@ import (
 
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
-	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
@@ -35,7 +34,7 @@ func TestGivenUp_IsNotInTheLog(t *testing.T) {
 	}
 	folder := b.Folders()[0]
 	testrepo.Init(t, folder)
-	spectest.Git(t, folder, "commit", "--allow-empty", "-m", "begin")
+	testrepo.Git(t, folder, "commit", "--allow-empty", "-m", "begin")
 	if err := b.Store.UpdateTaskWorktrees(t.Context(), task.ID, map[string]string{folder: folder}, "main"); err != nil {
 		t.Fatal(err)
 	}

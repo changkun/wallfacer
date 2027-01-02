@@ -32,8 +32,8 @@ func New(t testing.TB, name, content string) string {
 		initialize(t, dir)
 		must(t, os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o755))
 		must(t, os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644))
-		git(t, dir, "add", ".")
-		git(t, dir, "commit", "-q", "-m", "init")
+		Git(t, dir, "add", ".")
+		Git(t, dir, "commit", "-q", "-m", "init")
 	}).copyTo(t, dir)
 	return dir
 }
@@ -225,18 +225,21 @@ const tidiesNothing = `[maintenance]
 func initialize(t testing.TB, dir string) {
 	t.Helper()
 	// Without the sample hooks a copy is a dozen small files.
-	git(t, dir, "init", "-q", "--template=", "-b", "main")
+	Git(t, dir, "init", "-q", "--template=", "-b", "main")
 	f, err := os.OpenFile(filepath.Join(dir, ".git", "config"), os.O_APPEND|os.O_WRONLY, 0)
 	must(t, err)
 	_, err = f.WriteString(config)
 	must(t, errors.Join(err, f.Close()))
 }
 
-func git(t testing.TB, dir string, args ...string) {
+// Git runs git in a folder and returns what it prints, without the spaces around it.
+func Git(t testing.TB, dir string, args ...string) string {
 	t.Helper()
-	if out, err := exec.CommandContext(t.Context(), "git", append([]string{"-C", dir}, args...)...).CombinedOutput(); err != nil {
+	out, err := exec.CommandContext(t.Context(), "git", append([]string{"-C", dir}, args...)...).CombinedOutput()
+	if err != nil {
 		t.Fatalf("git %v: %v\n%s", args, err, out)
 	}
+	return strings.TrimSpace(string(out))
 }
 
 func must(t testing.TB, err error) {

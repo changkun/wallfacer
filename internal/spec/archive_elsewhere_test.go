@@ -8,6 +8,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/spec/spectest"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
 // TestArchive_WhereTheSpecsAreElsewhere archives a spec that the person keeps in docs/plans, in a
@@ -25,8 +26,8 @@ func TestArchive_WhereTheSpecsAreElsewhere(t *testing.T) {
 	for file, text := range texts {
 		spectest.Write(t, repo, file, text)
 	}
-	spectest.Git(t, repo, "add", "-A")
-	spectest.Git(t, repo, "commit", "-qm", "seed")
+	testrepo.Git(t, repo, "add", "-A")
+	testrepo.Git(t, repo, "commit", "-qm", "seed")
 
 	f, found := spec.Find([]spec.Place{spectest.At(repo, "docs/plans")}, "specs/local/a.md")
 	if !found {
@@ -45,7 +46,7 @@ func TestArchive_WhereTheSpecsAreElsewhere(t *testing.T) {
 			t.Errorf("%s is %q, want %q", file, got, want)
 		}
 	}
-	if got := spectest.Git(t, repo, "status", "--porcelain"); got != "" {
+	if got := testrepo.Git(t, repo, "status", "--porcelain"); got != "" {
 		t.Errorf("not committed: %s", got)
 	}
 
@@ -69,9 +70,9 @@ func TestUnarchive_FindsWhatWasArchived(t *testing.T) {
 	const below = "specs/local/a+b (1)/c.md"
 	spectest.Write(t, repo, address, spectest.Validated)
 	spectest.Write(t, repo, below, spectest.Validated)
-	spectest.Git(t, repo, "add", "-A")
-	spectest.Git(t, repo, "commit", "-qm", "seed")
-	spectest.Git(t, repo, "config", "grep.patternType", "fixed")
+	testrepo.Git(t, repo, "add", "-A")
+	testrepo.Git(t, repo, "commit", "-qm", "seed")
+	testrepo.Git(t, repo, "config", "grep.patternType", "fixed")
 	find := func() spec.File {
 		f, found := spec.Find(spectest.In(repo), address)
 		if !found {

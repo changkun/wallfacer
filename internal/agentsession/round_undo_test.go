@@ -121,7 +121,7 @@ func TestUndoRound_NewestOfTwoFolders(t *testing.T) {
 func TestUndoRound_OfTheFirstCommit(t *testing.T) {
 	ws, task := t.TempDir(), uuid.New()
 	testrepo.Init(t, ws)
-	spectest.Git(t, ws, "config", "grep.patternType", "fixed")
+	testrepo.Git(t, ws, "config", "grep.patternType", "fixed")
 	undo := func() (UndoneRound, error) { return UndoRound(t.Context(), spectest.In(ws), "chat") }
 	if _, err := undo(); !errors.Is(err, ErrNothingToUndo) {
 		t.Errorf("without a commit: %v", err)
@@ -146,7 +146,7 @@ func TestUndoRound_WhenGitCannotRead(t *testing.T) {
 	if _, err := UndoRound(t.Context(), spectest.In(ws), "thread"); !errors.Is(err, ErrNothingToUndo) {
 		t.Errorf("without a round: %v", err)
 	}
-	head := spectest.Git(t, ws, "rev-parse", "HEAD")
+	head := testrepo.Git(t, ws, "rev-parse", "HEAD")
 	if err := os.Remove(filepath.Join(ws, ".git", "objects", head[:2], head[2:])); err != nil {
 		t.Fatal(err)
 	}

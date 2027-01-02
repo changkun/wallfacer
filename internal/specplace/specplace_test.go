@@ -100,7 +100,7 @@ func TestKeeper_Versions(t *testing.T) {
 	if got := spectest.Read(t, place.Dir, "local/a.md"); got != "one\n" {
 		t.Errorf("the spec has %q, want what it had before", got)
 	}
-	if got := spectest.Git(t, folder, "status", "--porcelain"); got != "" {
+	if got := testrepo.Git(t, folder, "status", "--porcelain"); got != "" {
 		t.Errorf("the repository has %q", got)
 	}
 }
@@ -154,8 +154,8 @@ func TestKeeper_RepositoryMoves(t *testing.T) {
 				if err := os.MkdirAll(now, 0o755); err != nil {
 					t.Fatal(err)
 				}
-				spectest.Git(t, now, "init", "--quiet")
-				spectest.Git(t, now, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "--quiet", "--allow-empty", "-m", "another")
+				testrepo.Git(t, now, "init", "--quiet")
+				testrepo.Git(t, now, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "--quiet", "--allow-empty", "-m", "another")
 			case tc.to != "":
 				now = filepath.Join(t.TempDir(), tc.to)
 				if err := os.CopyFS(now, os.DirFS(folder)); err != nil {
@@ -192,7 +192,7 @@ func TestKeeper_AnotherAtTheOldPlace(t *testing.T) {
 	if err := os.MkdirAll(first, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	spectest.Git(t, first, "init", "--quiet") // which has no commit yet
+	testrepo.Git(t, first, "init", "--quiet") // which has no commit yet
 	write(t, configDir, first, "specs/local/second.md", "# Second\n")
 
 	keeper := specplace.New(computer.New(), configDir)

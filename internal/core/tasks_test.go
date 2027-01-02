@@ -15,7 +15,6 @@ import (
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
-	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
@@ -92,7 +91,7 @@ func waitingInWorktree(t *testing.T, b *Board) *store.Task {
 	ctx := t.Context()
 	repo := testrepo.New(t, "file.txt", "initial\n")
 	wt := filepath.Join(t.TempDir(), "wt")
-	spectest.Git(t, repo, "worktree", "add", "-b", "task-branch", wt, "HEAD")
+	testrepo.Git(t, repo, "worktree", "add", "-b", "task-branch", wt, "HEAD")
 	task, _ := b.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test task"})
 	_ = b.Store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
 	_ = b.Store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wt}, "task-branch")
@@ -170,10 +169,10 @@ func TestTryAutoSubmit_ProcessesOnlyWaitingTasks(t *testing.T) {
 
 	repo := testrepo.New(t, "file.txt", "initial\n")
 	waitingWT := filepath.Join(t.TempDir(), "waiting-wt")
-	spectest.Git(t, repo, "worktree", "add", "-b", "waiting-branch", waitingWT, "HEAD")
+	testrepo.Git(t, repo, "worktree", "add", "-b", "waiting-branch", waitingWT, "HEAD")
 
 	doneWT := filepath.Join(t.TempDir(), "done-wt")
-	spectest.Git(t, repo, "worktree", "add", "-b", "done-branch", doneWT, "HEAD")
+	testrepo.Git(t, repo, "worktree", "add", "-b", "done-branch", doneWT, "HEAD")
 
 	waitingTask, _ := b.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "verified waiting task"})
 	_ = b.Store.ForceUpdateTaskStatus(ctx, waitingTask.ID, store.TaskStatusWaiting)
@@ -228,7 +227,7 @@ func TestTryAutoSubmit_SubmitsEligibleTaskNoSession(t *testing.T) {
 
 	repo := testrepo.New(t, "file.txt", "initial\n")
 	wt := filepath.Join(t.TempDir(), "wt")
-	spectest.Git(t, repo, "worktree", "add", "-b", "task-branch", wt, "HEAD")
+	testrepo.Git(t, repo, "worktree", "add", "-b", "task-branch", wt, "HEAD")
 
 	task, _ := b.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "verified task"})
 	_ = b.Store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
@@ -265,7 +264,7 @@ func TestTryAutoSubmit_CommitMessageFailureReturnsToWaiting(t *testing.T) {
 
 	repo := testrepo.New(t, "file.txt", "initial\n")
 	wt := filepath.Join(t.TempDir(), "wt-autosubmit-fail")
-	spectest.Git(t, repo, "worktree", "add", "-b", "task-autosubmit-fail", wt, "HEAD")
+	testrepo.Git(t, repo, "worktree", "add", "-b", "task-autosubmit-fail", wt, "HEAD")
 	if err := os.WriteFile(filepath.Join(wt, "feature.txt"), []byte("new work\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
@@ -289,7 +288,7 @@ func TestTryAutoSubmit_CommitMessageFailureReturnsToWaiting(t *testing.T) {
 	if got == nil || got.Status != store.TaskStatusWaiting {
 		t.Fatalf("expected task to return to waiting, got %v", got.Status)
 	}
-	if got := spectest.Git(t, repo, "rev-list", "--count", "HEAD"); got != "1" {
+	if got := testrepo.Git(t, repo, "rev-list", "--count", "HEAD"); got != "1" {
 		t.Fatalf("expected no placeholder commit to land, got %s commits", got)
 	}
 	if !b.AutoimplementEnabled() || !b.AutosubmitEnabled() {

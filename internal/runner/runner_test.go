@@ -6,27 +6,17 @@ package runner
 import (
 	"context"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
-// gitRun executes a git command in dir and returns trimmed stdout.
-// It fails the test on error.
-func gitRun(t *testing.T, dir string, args ...string) string {
-	t.Helper()
-	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("git %s in %s failed: %v\n%s", strings.Join(args, " "), dir, err, out)
-	}
-	return strings.TrimSpace(string(out))
-}
+// gitRun runs git in a folder and returns what it prints.
+var gitRun = testrepo.Git
 
 // setupTestRunner creates a Store and Runner for testing.
 // The agent command is a dummy since we're testing host-side operations.

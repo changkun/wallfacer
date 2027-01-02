@@ -8,7 +8,6 @@ import (
 	"io/fs"
 	"maps"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -16,6 +15,7 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
 // files is the content of a folder by path. A link is "-> " and its target, and
@@ -88,14 +88,8 @@ func remove(t *testing.T, dir string, names ...string) {
 	}
 }
 
-func git(t *testing.T, dir string, args ...string) string {
-	t.Helper()
-	out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput()
-	if err != nil {
-		t.Fatalf("git %v: %v\n%s", args, err, out)
-	}
-	return strings.TrimSpace(string(out))
-}
+// git runs git in a folder and returns what it prints.
+var git = testrepo.Git
 
 // made returns a folder with the files, and a copy of it.
 func made(t *testing.T, f files) (folder, copied string) {

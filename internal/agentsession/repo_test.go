@@ -10,6 +10,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/spec/spectest"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
 // writeSpec creates a file below specs/.
@@ -21,7 +22,7 @@ func writeSpec(t *testing.T, ws, name, content string) {
 // headSubjects returns the subjects of the commits, newest first.
 func headSubjects(t *testing.T, ws string) []string {
 	t.Helper()
-	return strings.Split(spectest.Git(t, ws, "log", "--format=%s"), "\n")
+	return strings.Split(testrepo.Git(t, ws, "log", "--format=%s"), "\n")
 }
 
 func readStatus(t *testing.T, ws, path string) spec.Status {

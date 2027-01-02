@@ -11,12 +11,13 @@ import (
 
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/spec/spectest"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
 // The repositories of these tests are built by spectest.
 var (
 	initGitTestRepo   = spectest.Repo
-	gitOutput         = spectest.Git
+	gitOutput         = testrepo.Git
 	writeTestSpec     = spectest.Write
 	writeExplorerFile = spectest.Write
 	readTestFile      = spectest.Read
@@ -30,7 +31,7 @@ const testSpecValidated = spectest.Validated
 
 func runGit(t *testing.T, dir string, args ...string) {
 	t.Helper()
-	spectest.Git(t, dir, args...)
+	testrepo.Git(t, dir, args...)
 }
 
 // writeSpec creates a file below specs/.

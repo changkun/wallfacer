@@ -27,14 +27,8 @@ import (
 
 func TestMain(m *testing.M) { os.Exit(testenv.RunIsolated(m)) }
 
-func git(t *testing.T, dir string, args ...string) string {
-	t.Helper()
-	out, err := exec.CommandContext(t.Context(), "git", append([]string{"-C", dir}, args...)...).CombinedOutput()
-	if err != nil {
-		t.Fatalf("git %v: %v\n%s", args, err, out)
-	}
-	return strings.TrimSpace(string(out))
-}
+// git runs git in a folder and returns what it prints.
+var git = testrepo.Git
 
 func must(t *testing.T, err error) {
 	t.Helper()

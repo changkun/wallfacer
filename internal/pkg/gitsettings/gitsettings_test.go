@@ -5,7 +5,6 @@ package gitsettings_test
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -14,12 +13,8 @@ import (
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
-func git(t *testing.T, dir string, args ...string) {
-	t.Helper()
-	if out, err := exec.CommandContext(t.Context(), "git", append([]string{"-C", dir}, args...)...).CombinedOutput(); err != nil {
-		t.Fatalf("git %v: %v\n%s", args, err, out)
-	}
-}
+// git runs git in a folder and returns what it prints.
+var git = testrepo.Git
 
 func write(t *testing.T, path, content string) {
 	t.Helper()

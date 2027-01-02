@@ -17,7 +17,6 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
-	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
@@ -39,7 +38,7 @@ func TestAutoSubmitter_SettleDelayDefersTrigger(t *testing.T) {
 	// has no conflicts.
 	repo := testrepo.New(t, "file.txt", "initial\n")
 	wt := filepath.Join(t.TempDir(), "wt")
-	spectest.Git(t, repo, "worktree", "add", "-b", "task-branch", wt, "HEAD")
+	testrepo.Git(t, repo, "worktree", "add", "-b", "task-branch", wt, "HEAD")
 
 	task, _ := b.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test task"})
 	_ = b.Store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)

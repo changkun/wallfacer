@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
@@ -22,7 +21,7 @@ func TestReadPatches_TaskMergedMeanwhile(t *testing.T) {
 	repo := testrepo.New(t, "file.txt", "initial\n")
 	base := testrepo.Tip(t, repo, "HEAD")
 	wt := filepath.Join(t.TempDir(), "wt")
-	spectest.Git(t, repo, "worktree", "add", "-b", "task/x", wt)
+	testrepo.Git(t, repo, "worktree", "add", "-b", "task/x", wt)
 	must := func(err error) {
 		t.Helper()
 		if err != nil {
@@ -30,9 +29,9 @@ func TestReadPatches_TaskMergedMeanwhile(t *testing.T) {
 		}
 	}
 	must(os.WriteFile(filepath.Join(wt, "merged.txt"), []byte("merged line\n"), 0o600))
-	spectest.Git(t, wt, "add", ".")
-	spectest.Git(t, wt, "commit", "-m", "merged")
-	spectest.Git(t, repo, "merge", "--ff-only", "task/x")
+	testrepo.Git(t, wt, "add", ".")
+	testrepo.Git(t, wt, "commit", "-m", "merged")
+	testrepo.Git(t, repo, "merge", "--ff-only", "task/x")
 
 	b := newTestBoard(t)
 	s := b.Store

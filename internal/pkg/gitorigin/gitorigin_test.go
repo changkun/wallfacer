@@ -14,12 +14,8 @@ import (
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
-func git(t *testing.T, dir string, args ...string) {
-	t.Helper()
-	if out, err := exec.CommandContext(t.Context(), "git", append([]string{"-C", dir}, args...)...).CombinedOutput(); err != nil {
-		t.Fatalf("git %v: %v\n%s", args, err, out)
-	}
-}
+// git runs git in a folder and returns what it prints.
+var git = testrepo.Git
 
 // TestIsSet compares the answers with those of git. For settings as git writes them it is not
 // started.

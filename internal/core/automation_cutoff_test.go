@@ -13,7 +13,6 @@ import (
 
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
-	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
@@ -52,13 +51,13 @@ func TestAutomation_LeavesWorkThatWasCutOff(t *testing.T) {
 				t.Parallel()
 				b, s := newTestHandlerWithMockRunner(t, &runnertest.MockRunner{})
 				repo, worktree := testrepo.New(t, "file.txt", "initial\n"), filepath.Join(t.TempDir(), "worktree")
-				spectest.Git(t, repo, "worktree", "add", "-b", "task", worktree, "HEAD")
+				testrepo.Git(t, repo, "worktree", "add", "-b", "task", worktree, "HEAD")
 				if name == "sync" { // the remote has more
 					origin := t.TempDir()
-					spectest.Git(t, origin, "init", "--bare")
-					spectest.Git(t, repo, "remote", "add", "origin", origin)
-					spectest.Git(t, repo, "commit", "--allow-empty", "-m", "go on")
-					spectest.Git(t, repo, "push", "-u", "origin", "main")
+					testrepo.Git(t, origin, "init", "--bare")
+					testrepo.Git(t, repo, "remote", "add", "origin", origin)
+					testrepo.Git(t, repo, "commit", "--allow-empty", "-m", "go on")
+					testrepo.Git(t, repo, "push", "-u", "origin", "main")
 				}
 				task, err := s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "p"})
 				if err != nil {

@@ -20,6 +20,7 @@ import (
 	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
+// git runs in the folder itself. With -C it would not see a folder that settings name by a link.
 func git(t *testing.T, dir string, args ...string) string {
 	t.Helper()
 	cmd := exec.CommandContext(t.Context(), "git", args...)

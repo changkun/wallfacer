@@ -15,6 +15,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/spec/spectest"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
 func TestSnapshot_TellsWhatWasWrittenAfterIt(t *testing.T) {
@@ -34,8 +35,8 @@ func TestSnapshot_TellsWhatWasWrittenAfterIt(t *testing.T) {
 		t.Errorf("written: %q, %v", written, err)
 	}
 
-	spectest.Git(t, repo, "add", "-A")
-	spectest.Git(t, repo, "commit", "-qm", "all")
+	testrepo.Git(t, repo, "add", "-A")
+	testrepo.Git(t, repo, "commit", "-qm", "all")
 	clean, err := spectest.At(repo, spec.Usual).Snapshot(t.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -70,17 +71,17 @@ func TestAssess_ShowsTheChange(t *testing.T) {
 	for name, text := range map[string]string{"short": "short\n", "long": strings.Repeat("a line of a long file\n", 200_000)} {
 		repo := spectest.Repo(t)
 		spectest.Write(t, repo, "specs/local/a.md", spectest.Validated)
-		spectest.Git(t, repo, "add", "-A")
-		spectest.Git(t, repo, "commit", "-qm", "the spec")
-		base := spectest.Git(t, repo, "rev-parse", "HEAD")
+		testrepo.Git(t, repo, "add", "-A")
+		testrepo.Git(t, repo, "commit", "-qm", "the spec")
+		base := testrepo.Git(t, repo, "rev-parse", "HEAD")
 		spectest.Write(t, repo, "internal/a.txt", text)
 		spectest.Write(t, repo, "internal/b.txt", "short\n")
-		spectest.Git(t, repo, "add", "-A")
-		spectest.Git(t, repo, "commit", "-qm", "the work")
+		testrepo.Git(t, repo, "add", "-A")
+		testrepo.Git(t, repo, "commit", "-qm", "the work")
 
 		f, _ := spec.Find(spectest.In(repo), "specs/local/a.md")
 		var got asked
-		if err := f.Assess(t.Context(), &got, uuid.New(), base, spectest.Git(t, repo, "rev-parse", "HEAD")); err != nil {
+		if err := f.Assess(t.Context(), &got, uuid.New(), base, testrepo.Git(t, repo, "rev-parse", "HEAD")); err != nil {
 			t.Fatal(err)
 		}
 		if !slices.Equal(got.ChangedFiles, []string{"internal/a.txt", "internal/b.txt"}) {

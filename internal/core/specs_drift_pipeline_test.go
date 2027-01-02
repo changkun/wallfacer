@@ -17,6 +17,7 @@ import (
 	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
 // funcTester is a drift tester that runs a function.
@@ -44,8 +45,8 @@ func newDriftWorkspace(t *testing.T) string {
 	t.Helper()
 	ws := spectest.Repo(t)
 	writeDriftSource(t, ws)
-	spectest.Git(t, ws, "add", "specs/")
-	spectest.Git(t, ws, "commit", "-m", "seed specs")
+	testrepo.Git(t, ws, "add", "specs/")
+	testrepo.Git(t, ws, "commit", "-m", "seed specs")
 	return ws
 }
 
@@ -63,12 +64,12 @@ func completeTask(ws string, tester spec.DriftTester, base, tip string) {
 func TestDriftRoute_TesterSeesTheTaskChanges(t *testing.T) {
 	t.Parallel()
 	ws := newDriftWorkspace(t)
-	base := spectest.Git(t, ws, "rev-parse", "HEAD")
+	base := testrepo.Git(t, ws, "rev-parse", "HEAD")
 	spectest.Write(t, ws, "internal/x/a.go", "package x\n")
 	spectest.Write(t, ws, "internal/x/größe.go", "package x\n")
-	spectest.Git(t, ws, "add", ".")
-	spectest.Git(t, ws, "commit", "-m", "implement")
-	tip := spectest.Git(t, ws, "rev-parse", "HEAD")
+	testrepo.Git(t, ws, "add", ".")
+	testrepo.Git(t, ws, "commit", "-m", "implement")
+	tip := testrepo.Git(t, ws, "rev-parse", "HEAD")
 
 	var got spec.DriftTestInput
 	completeTask(ws, funcTester(func(in spec.DriftTestInput) (spec.DriftVerdict, error) {
@@ -115,7 +116,7 @@ func TestDriftRoute_VerdictWithoutCommit(t *testing.T) {
 			if pending := s.TestingPending != nil && strings.Contains(*s.TestingPending, "no answer"); pending != (tc.err != nil) {
 				t.Errorf("testing_pending = %v, want the tester's error only when it failed", s.TestingPending)
 			}
-			if got := spectest.Git(t, ws, "log", "-1", "--format=%s"); got != "seed specs" {
+			if got := testrepo.Git(t, ws, "log", "-1", "--format=%s"); got != "seed specs" {
 				t.Errorf("last commit = %q, want none added", got)
 			}
 		})
@@ -237,8 +238,8 @@ func TestSpecRows_FollowTheDriftCheck(t *testing.T) {
 	ws := newDriftWorkspace(t)
 	spectest.WriteSpec(t, ws, "local/dep.md", "validated", "Dep.", []string{driftSource}, nil)
 	spectest.Write(t, ws, "specs/README.md", spectest.Roadmap(driftSource, "Validated", dependent, "Validated"))
-	spectest.Git(t, ws, "add", "specs/")
-	spectest.Git(t, ws, "commit", "-m", "a roadmap")
+	testrepo.Git(t, ws, "add", "specs/")
+	testrepo.Git(t, ws, "commit", "-m", "a roadmap")
 
 	wantRoadmap := func(when string, pathsAndStatuses ...string) {
 		t.Helper()
@@ -251,10 +252,10 @@ func TestSpecRows_FollowTheDriftCheck(t *testing.T) {
 		return driftLarge, nil
 	}), "HEAD", "HEAD")
 	wantRoadmap("after the verdict", driftSource, "Stale", dependent, "Stale")
-	if got := spectest.Git(t, ws, "status", "--porcelain"); got != "" {
+	if got := testrepo.Git(t, ws, "status", "--porcelain"); got != "" {
 		t.Errorf("status = %q, want nothing to commit", got)
 	}
-	if got := spectest.Git(t, ws, "show", "--name-only", "--format=", "HEAD"); got != "specs/README.md\n"+dependent+"\n"+driftSource {
+	if got := testrepo.Git(t, ws, "show", "--name-only", "--format=", "HEAD"); got != "specs/README.md\n"+dependent+"\n"+driftSource {
 		t.Errorf("the commit of the verdict has %q", got)
 	}
 }
