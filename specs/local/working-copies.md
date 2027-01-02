@@ -154,9 +154,9 @@ has left aside is deleted at the next start.
 
 ### One owner
 
-`internal/workcopy` owns all of this. The runner asks it for a copy, and nobody else runs git on
-the person's repository for one. There is a lock for each task. The repositories need none:
-all that happens in them is that git sets one ref.
+`internal/workcopy` owns all of this. `internal/place/computer` asks it for a copy when the runner
+needs one, and nobody else runs git on the person's repository for one. There is a lock for each
+task. The repositories need none: all that happens in them is that git sets one ref.
 
 ### Two folders of one repository
 

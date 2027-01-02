@@ -132,7 +132,21 @@ type Place interface {
 	Print(ctx context.Context, folder, line string, most Most) (Printed, error)
 	// FreePorts returns a port that nobody uses for each of those that are wanted.
 	FreePorts(ctx context.Context, wanted []int) []int
+
+	Copies
 }
+
+// Copies are the working copies in which agents work. The place decides where they are. It makes
+// room for those of a task (Plan), removes them (Close), and knows what is left of any.
+type Copies interface {
+	// Copy returns the working copy of a folder that is at dir. It need not be there.
+	Copy(folder, dir string) Copy
+	…
+}
+
+// A Copy is a folder of the person once more, for somebody to work in. It is made, opened, mended
+// and removed. Its files can be named as they are at a moment, compared, and put back.
+type Copy interface{ … }
 
 // A Run is a piece of work for an agent: the prompt, the folder, the model, what the agent may do,
 // and the task that it is for, if any.
@@ -187,6 +201,14 @@ type Work interface {
 	Patches(ctx context.Context) ([]Patch, error)
 	// Lost, InConflict and Behind say what is wrong with it.
 	…
+	// Target is the branch that the work in a folder goes onto, and Begins the commit after which
+	// its changes begin. Changed and Commits list them.
+	…
+	// Unsaved says what would be lost if the copies were closed.
+	Unsaved(ctx context.Context) error
+	// PutAway takes the files from the disk until Copy.Open is asked for them. What was not
+	// committed is kept.
+	PutAway(ctx context.Context) (Leftover, error)
 
 	// The rest is what is done next, and is in internal/runner until its subject has moved.
 
@@ -194,13 +216,12 @@ type Work interface {
 	Push(ctx context.Context, message string) (commit string, err error)
 	// Land brings the work to the target, as a merge at the git host or a push.
 	Land(ctx context.Context, how Landing) (Landed, error)
-	// Close puts the files away. What was not pushed is kept until the person says otherwise.
-	Close(ctx context.Context) error
 }
 ```
 
-Nobody opens a place or a folder first. What needs the files makes them or finds them, so a caller
-does not have to know whether a working copy is there, is put away or is on a machine that sleeps.
+Nobody opens a place or a folder first. A question finds its answer whether the files of a working
+copy are there, are put away or are on a machine that sleeps. Who is about to work in a copy opens
+it, which writes the files when they are away, and otherwise changes nothing.
 
 There are two of them. **This computer** is what `runner`, `workcopy` and `executor` do today. **The
 cloud** does the same on a machine. Another computer is no third one: its own core leads the work,
@@ -374,7 +395,7 @@ Step 1 moves code and changes no behavior. Each row can land alone:
 | Agents | `Ask`: the start of an agent, for a task, a chat or anything else, and what it does until it ends. It is built: the choice of the model, what a failure means, retries and the limit for an agent that is silent stay with the caller |
 | Checks | `Check`: the commands of [hooks](task-hooks.md), and the file with which a repository brings its own. It is built: which hooks run, how long one may take, how many run at once and what follows from how one ends stay with the caller |
 | Landing | `Push` and `Land`: the steps of a landing. Whose turn it is and what follows is decided in the core |
-| Working copies | What makes, puts away, repairs and removes them: `Close`, and the work of `worktree_gc.go`. Which hooks a copy has had is noted in it |
+| Working copies | `Copies`, `Copy` and what `Work` tells of them: what makes, puts away, repairs and removes them, and the files and commits in them. It is built: when a task needs its copies, who may change them at a time and how long files stay is decided by the caller. Which hooks a copy has had is noted in it |
 | The files of a folder | `Files`: what the explorer shows, saves, renames and deletes, the lines under comments, the files that a prompt can name, and the texts of specs. It is built: who may see a folder, what a name may be, whether a file has changed since it was opened, and what a change to specs is stay with the caller. Long texts that an agent is given to read are files as well, and `internal/runner` still writes these itself |
 | Releases | The commands of a release, its history, and what a commit says of who accepted it. It is built: which tags are versions and which comes next, when a fetch is tried again, whose work a line is, and why a release is not made stay with `internal/release`, `internal/shipping` and `internal/record` |
 | Reviews of pull requests | What the commits of a pull request change, and the files and lines of a commit that an agent without tools asks for. It is built (`Committed`, a part of `Versions`): what an agent may ask for, how an answer is cut and the order of files stay with `internal/pullreview` and `internal/codebase` |

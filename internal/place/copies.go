@@ -213,6 +213,9 @@ type CopiedWork interface {
 	// Replaced returns those of some commits that the history of the work in a folder does not have
 	// any more, because they were written anew.
 	Replaced(ctx context.Context, folder string, commits ...string) ([]string, error)
+	// Unsaved says what would be lost if the copies were closed: work that no branch of the person has,
+	// or that was not brought into a folder without a history. It is nil when there is nothing.
+	Unsaved(ctx context.Context) error
 	// CanGo reports whether files are on the disk that could come back after PutAway.
 	CanGo() bool
 	// OnlyHere returns the files, by folder, that git ignores, that somebody seems to have made and

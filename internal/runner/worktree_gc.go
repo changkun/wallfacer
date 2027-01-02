@@ -6,7 +6,6 @@ package runner
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"slices"
 	"time"
@@ -14,13 +13,8 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/envvar"
-	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
-	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
-	"latere.ai/x/wallfacer/internal/pkg/gitchanges"
-	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 // repairWorktrees rebuilds the working copies that tasks under way have lost, in every open
@@ -159,15 +153,9 @@ func (r *Runner) collectTask(t taskRecord) {
 	switch task.Status {
 	case store.TaskStatusCancelled:
 	case store.TaskStatusDone:
-		for repo, dir := range task.WorktreePaths {
-			err := checkSaved(t.ctx, *task, repo)
-			if err == nil && r.place.Copy(repo, dir).Stands(t.ctx) == place.Missing && r.place.Has(t.id.String(), map[string]string{repo: dir}) {
-				err = fmt.Errorf("the working copy of %s is not at %s, where the task has it", repo, dir)
-			}
-			if err != nil {
-				logger.Runner.Warn("a worktree of a finished task holds work that is nowhere else and stays", "task", t.id, "error", err)
-				return
-			}
+		if err := r.place.Work(task).Unsaved(t.ctx); err != nil {
+			logger.Runner.Warn("a worktree of a finished task holds work that is nowhere else and stays", "task", t.id, "error", err)
+			return
 		}
 	default:
 		return
@@ -181,75 +169,6 @@ func (r *Runner) collectTask(t taskRecord) {
 func onDisk(path string) bool {
 	_, err := os.Stat(path)
 	return !errors.Is(err, os.ErrNotExist)
-}
-
-// checkSaved returns the work that would be lost, if any, with the task's working copy of
-// repo.
-func checkSaved(ctx context.Context, task store.Task, repo string) error {
-	c := workcopy.Copy{Folder: repo, Dir: task.WorktreePaths[repo]}
-	switch c.State() {
-	case workcopy.Here, workcopy.Unlinked:
-		if err := checkClean(ctx, repo, c.Dir); err != nil {
-			return err
-		}
-	case workcopy.Away: // what was not committed is a commit then
-	default:
-		if !onDisk(c.Dir) {
-			return nil
-		}
-		if foldercopy.Is(c.Dir) {
-			return checkCopied(ctx, task, repo)
-		}
-		return fmt.Errorf("the worktree of %s is of an earlier version and could not be taken over", repo)
-	}
-	head, err := c.Content(ctx)
-	if err != nil {
-		return err
-	}
-	if known, err := gitref.Tip(ctx, repo, head); err != nil {
-		return err
-	} else if known != "" {
-		alone, err := gitbranch.Alone(ctx, repo, head)
-		if err != nil || alone == 0 {
-			return err
-		}
-	}
-	return fmt.Errorf("no branch of %s has the commit %s", repo, head)
-}
-
-// checkClean returns an error for a worktree with uncommitted changes.
-func checkClean(ctx context.Context, repo, worktree string) error {
-	if err := checkWorktree(ctx, repo, worktree); err != nil {
-		return err
-	}
-	changed, err := gitchanges.Any(ctx, worktree)
-	if err != nil {
-		return gitFailure("git status", repo, err, "")
-	}
-	if changed {
-		return fmt.Errorf("the worktree of %s has uncommitted changes", repo)
-	}
-	return nil
-}
-
-// checkCopied returns an error when the copy of a folder that is no repository
-// holds something that was not copied back.
-func checkCopied(ctx context.Context, task store.Task, repo string) error {
-	worktree := task.WorktreePaths[repo]
-	if err := checkClean(ctx, repo, worktree); err != nil {
-		return err
-	}
-	head, err := gitref.Tip(ctx, worktree, "HEAD")
-	if err == nil && head == "" {
-		err = errors.New("it has none")
-	}
-	if err != nil {
-		return fmt.Errorf("read the commit of the copy of %s: %w", repo, err)
-	}
-	if head != task.CommitHashes[repo] {
-		return fmt.Errorf("the changes to the copy of %s were not copied back", repo)
-	}
-	return nil
 }
 
 // StartWorktreeGC collects worktrees and puts idle files away once a day, or at the interval that

@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
+
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/store"
@@ -379,5 +381,93 @@ func TestWork_ThatStays(t *testing.T) {
 	task := &store.Task{WorktreePaths: map[string]string{plain: filepath.Join(here.Room("t1"), filepath.Base(plain))}}
 	if _, err := here.Work(task).OnlyHere(t.Context()); !errors.Is(err, place.ErrFilesOnlyHere) || here.Work(task).CanGo() {
 		t.Errorf("the files of a plain copy can go: %v (%v)", here.Work(task).CanGo(), err)
+	}
+}
+
+// Each of these is the only place where something of the work is.
+func TestWork_Unsaved(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		plain  bool
+		change func(t *testing.T, here place.Place, folder string, task *store.Task, dir string)
+		says   string // %f is the folder, %d the copy and %h its last commit; empty when all is saved
+	}{
+		"nothing was done": {change: func(*testing.T, place.Place, string, *store.Task, string) {}},
+		"a change": {change: func(t *testing.T, _ place.Place, _ string, _ *store.Task, dir string) {
+			write(t, dir, "new.txt", "new")
+		},
+			says: "the worktree of %f has uncommitted changes"},
+		"a commit": {change: func(t *testing.T, _ place.Place, _ string, _ *store.Task, dir string) {
+			commit(t, dir, "new.txt", "new")
+		},
+			says: "no branch of %f has the commit %h"},
+		"a commit that was delivered": {change: func(t *testing.T, here place.Place, folder string, _ *store.Task, dir string) {
+			commit(t, dir, "new.txt", "new")
+			_, err := here.Copy(folder, dir).Deliver(t.Context())
+			must(t, err)
+		}, says: "no branch of %f has the commit %h"},
+		"a commit that a branch has": {change: func(t *testing.T, here place.Place, folder string, _ *store.Task, dir string) {
+			commit(t, dir, "new.txt", "new")
+			tip, err := here.Copy(folder, dir).Deliver(t.Context())
+			must(t, err)
+			git(t, folder, "branch", "landed", tip)
+		}},
+		"a change that was put away": {change: func(t *testing.T, here place.Place, _ string, task *store.Task, dir string) {
+			write(t, dir, "new.txt", "new")
+			_, err := here.Work(task).PutAway(t.Context())
+			must(t, err)
+		}, says: "no branch of %f has the commit "},
+		"files without their repository": {change: func(t *testing.T, _ place.Place, _ string, _ *store.Task, dir string) {
+			must(t, os.Remove(filepath.Join(dir, ".git")))
+		}, says: "the worktree of %f is no longer linked to its repository: %d"},
+		"files of an earlier version": {change: func(t *testing.T, _ place.Place, _ string, _ *store.Task, dir string) {
+			must(t, os.RemoveAll(repositoryOf(dir)))
+		}, says: "the worktree of %f is of an earlier version and could not be taken over"},
+		"a copy at another path": {change: func(_ *testing.T, _ place.Place, folder string, task *store.Task, dir string) {
+			task.WorktreePaths[folder] = filepath.Join(filepath.Dir(filepath.Dir(filepath.Dir(dir))), "moved", filepath.Base(dir))
+		}, says: "the working copy of %f is not at "},
+		"no copy any more": {change: func(t *testing.T, here place.Place, _ string, task *store.Task, _ string) {
+			_, err := here.Close(t.Context(), task.ID.String(), task.WorktreePaths, "task/x")
+			must(t, err)
+		}},
+		"what was copied back": {plain: true, change: func(t *testing.T, _ place.Place, folder string, task *store.Task, dir string) {
+			task.CommitHashes = map[string]string{folder: commit(t, dir, "new.txt", "new")}
+		}},
+		"what was not copied back": {plain: true, change: func(t *testing.T, _ place.Place, _ string, _ *store.Task, dir string) {
+			commit(t, dir, "new.txt", "new")
+		},
+			says: "the changes to the copy of %f were not copied back"},
+		"a change in the copy of a folder": {plain: true, change: func(t *testing.T, _ place.Place, _ string, _ *store.Task, dir string) {
+			write(t, dir, "new.txt", "new")
+		},
+			says: "the worktree of %f has uncommitted changes"},
+		"the copy of a folder without a commit": {plain: true, change: func(t *testing.T, _ place.Place, _ string, _ *store.Task, dir string) {
+			must(t, os.RemoveAll(filepath.Join(dir, ".git")))
+			git(t, dir, "init", "-q")
+			write(t, dir, ".git/info/exclude", "*")
+		}, says: "read the commit of the copy of %f: it has none"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			here, _ := rooms(t)
+			folder := testrepo.New(t, "a.txt", "a")
+			if c.plain {
+				folder = t.TempDir()
+				write(t, folder, "a.txt", "a")
+			}
+			task := &store.Task{ID: uuid.New()}
+			task.WorktreePaths = makeCopies(t, here, task.ID.String(), folder)
+			dir := task.WorktreePaths[folder]
+			c.change(t, here, folder, task, dir)
+			head := ""
+			if strings.Contains(c.says, "%h") {
+				head = testrepo.Tip(t, dir, "HEAD")
+			}
+			says := strings.NewReplacer("%f", folder, "%d", dir, "%h", head).Replace(c.says)
+			err := here.Work(task).Unsaved(t.Context())
+			if says == "" && err != nil || says != "" && (err == nil || !strings.HasPrefix(err.Error(), says)) {
+				t.Errorf("the error is %v, want %q", err, says)
+			}
+		})
 	}
 }

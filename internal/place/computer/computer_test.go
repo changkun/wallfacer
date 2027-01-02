@@ -621,8 +621,8 @@ func TestTarget_On(t *testing.T) {
 	}
 }
 
-// WorkBegins has an answer also when the work shares nothing with its branch, or that is gone.
-func TestWorkBegins(t *testing.T) {
+// Begins has an answer also when the work shares nothing with its branch, or that is gone.
+func TestWork_Begins(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	folder := testrepo.New(t, "a.txt", "a\n")

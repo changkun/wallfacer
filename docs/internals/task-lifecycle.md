@@ -320,7 +320,7 @@ The file has every task of the same [project](workspaces-and-config.md#projects)
 | `files`, `more_files` | the files that the task has changed and that have not landed, up to a limit, and how many more there are |
 | `merged` | the last commit that landed in each folder |
 
-The files come from git and not from the agent (`internal/runner/changedfiles.go`). For a task at work git is asked every 10 seconds at most, for others when the task has changed.
+The files come from git and not from the agent (`Work.Changed`, which `internal/runner/changedfiles.go` asks). For a task at work git is asked every 10 seconds at most, for others when the task has changed.
 
 Of the other projects of the workspace, `other_projects` has the short ID, the title and the project of each open task, which is what an agent needs to write to one.
 

@@ -5,12 +5,16 @@ package computer
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"os"
 	"slices"
 
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
+	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
+	"latere.ai/x/wallfacer/internal/pkg/gitchanges"
+	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/workcopy"
@@ -39,6 +43,85 @@ func (w work) here() []workcopy.Copy {
 		}
 	}
 	return here
+}
+
+// Unsaved looks at every copy, also at one that is in the room of the task and not where the task has
+// it.
+func (w work) Unsaved(ctx context.Context) error {
+	for _, folder := range slices.Sorted(maps.Keys(w.task.WorktreePaths)) {
+		if err := w.unsavedIn(ctx, folder); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (w work) unsavedIn(ctx context.Context, folder string) error {
+	c := workcopy.Copy{Folder: folder, Dir: w.task.WorktreePaths[folder]}
+	switch c.State() {
+	case workcopy.Here, workcopy.Unlinked:
+		if err := uncommitted(ctx, c); err != nil {
+			return err
+		}
+	case workcopy.Away: // what was not committed is a commit then
+	default:
+		switch {
+		case foldercopy.Is(c.Dir):
+			return w.notCopiedBack(ctx, c)
+		case onDisk(c.Dir):
+			return fmt.Errorf("the worktree of %s is of an earlier version and could not be taken over", folder)
+		case computer{rooms: w.rooms}.Has(w.task.ID.String(), map[string]string{folder: c.Dir}):
+			return fmt.Errorf("the working copy of %s is not at %s, where the task has it", folder, c.Dir)
+		}
+		return nil
+	}
+	head, err := c.Content(ctx)
+	if err != nil {
+		return err
+	}
+	if known, err := gitref.Tip(ctx, folder, head); err != nil {
+		return err
+	} else if known != "" {
+		alone, err := gitbranch.Alone(ctx, folder, head)
+		if err != nil || alone == 0 {
+			return err
+		}
+	}
+	return fmt.Errorf("no branch of %s has the commit %s", folder, head)
+}
+
+// uncommitted returns an error for a copy with changes that are in no commit, and for one of which git
+// cannot tell: it answers for the nearest repository above a folder that has lost its own.
+func uncommitted(ctx context.Context, c workcopy.Copy) error {
+	if !gitfolder.IsTop(ctx, c.Dir) {
+		return fmt.Errorf("the worktree of %s is no longer linked to its repository: %s", c.Folder, c.Dir)
+	}
+	changed, err := gitchanges.Any(ctx, c.Dir)
+	if err != nil {
+		return fmt.Errorf("git status in %s: %w", c.Folder, err)
+	}
+	if changed {
+		return fmt.Errorf("the worktree of %s has uncommitted changes", c.Folder)
+	}
+	return nil
+}
+
+// notCopiedBack returns an error when a plain copy has something that its folder did not get.
+func (w work) notCopiedBack(ctx context.Context, c workcopy.Copy) error {
+	if err := uncommitted(ctx, c); err != nil {
+		return err
+	}
+	head, err := gitref.Tip(ctx, c.Dir, "HEAD")
+	if err == nil && head == "" {
+		err = errors.New("it has none")
+	}
+	if err != nil {
+		return fmt.Errorf("read the commit of the copy of %s: %w", c.Folder, err)
+	}
+	if head != w.task.CommitHashes[c.Folder] {
+		return fmt.Errorf("the changes to the copy of %s were not copied back", c.Folder)
+	}
+	return nil
 }
 
 func (w work) CanGo() bool {

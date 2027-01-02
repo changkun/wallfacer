@@ -100,7 +100,7 @@ Beside this server, the same program contains one for several people, who sign i
 | Asked through the border | Still beside it |
 |---|---|
 | The branches and the remote of a folder, and who changed a line last | Bringing a branch and that of the remote together, in `runner` |
-| What a task has changed, whether its files are there, are put away or have landed | Landing and syncing working copies, in `runner` |
+| What a task has changed and committed, where that begins, the branch that it goes onto, whether its files are there, are put away or have landed, and what would be lost with them | Landing and syncing working copies, in `runner` |
 | Which working copies are lost or in conflict, and how far they are behind | Writing the files that an agent has to read, in `runner` |
 | Making a working copy, repairing it, putting its files away and removing it ([Creating a Working Copy](git-worktrees.md#creating-a-working-copy)) | |
 | The files of a working copy as they were at a moment, what differs since, and putting them back | |
@@ -114,7 +114,7 @@ Beside this server, the same program contains one for several people, who sign i
 | Running the programs of a [preview](preview.md) and finding free ports for them, and the command that prints the [faults of production](shipping.md#what-comes-back-from-production) | |
 | The files of a folder (`Files`): what the explorer shows, saves, renames and deletes, the lines under comments, the files that a prompt can name, and the texts of specs | |
 
-Where the work of a task begins is answered in one file, `internal/place/computer/begins.go`, which `runner` uses as well. `TestParts` has the list of what is beside the border, by package. Take out of it what has moved, and add nothing. It also fails when `core`, `handler`, `spec` or `specplace` opens a file itself, apart from three sources that the test names with a reason each.
+Where the work of a task begins is answered in one file, `internal/place/computer/begins.go`, of which a landing in `runner` uses functions as well. `TestParts` has the list of what is beside the border, by package. Take out of it what has moved, and add nothing. It also fails when `core`, `handler`, `spec` or `specplace` opens a file itself, apart from three sources that the test names with a reason each.
 
 ## A Task From the First Click to the Merge
 
