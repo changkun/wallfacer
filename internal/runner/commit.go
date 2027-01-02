@@ -75,6 +75,7 @@ func (l *landing) putInOrder(ctx context.Context, task *store.Task, p *share) er
 	if err := l.r.refreshCopy(l.taskRecord, task, p.folder); err != nil {
 		return err
 	}
+	copied := l.r.place.Copy(p.folder, p.worktree)
 	// The step at which a server has stopped in this landing, or empty.
 	if before := task.Landing.Step; before != "" && before != store.StepCommit {
 		// All of the work was committed by then. What is there besides is half a
@@ -82,9 +83,9 @@ func (l *landing) putInOrder(ctx context.Context, task *store.Task, p *share) er
 		if err := gitbranch.Abandon(ctx, p.worktree); err != nil {
 			return err
 		}
-		return dropChanges(ctx, p.worktree, "HEAD")
+		return copied.PutBack(ctx, "HEAD", "")
 	}
-	return l.sentBack(l.r.place.Copy(p.folder, p.worktree).Whole(ctx), p, "")
+	return l.sentBack(copied.Whole(ctx), p, "")
 }
 
 // sentBack has the agent of a landing put right what keeps a commit from having all of its work.
@@ -121,17 +122,6 @@ func whatToFinish(err error, worktree, name, branch string) (text, note string) 
 			fmt.Sprintf("The agent has left the branch of the task in %s.", name)
 	}
 	return "", ""
-}
-
-// dropChanges removes everything from a worktree that is not in a commit, except
-// what git ignores.
-func dropChanges(ctx context.Context, worktree, commit string) error {
-	for _, args := range [][]string{{"reset", "-q", "--hard", commit}, {"clean", "-fdq"}} {
-		if out, err := cmdexec.Git(worktree, args...).WithContext(ctx).Combined(); err != nil {
-			return gitFailure("git "+args[0], worktree, err, out)
-		}
-	}
-	return nil
 }
 
 // commits counts commits in a sentence.

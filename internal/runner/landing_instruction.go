@@ -52,11 +52,11 @@ func (l *landing) followInstruction(ctx context.Context, hook hooks.Hook) error 
 	if err != nil {
 		return err
 	}
-	run := hookRunOf(hook, hooks.Landing, "", readTrees(ctx, task.WorktreePaths))
+	run := hookRunOf(hook, hooks.Landing, "", readTrees(ctx, l.r.place, task.WorktreePaths))
 	if run.Trees != nil && task.HasPassed(run) {
 		return nil
 	}
-	was, err := lookBefore(ctx, task.WorktreePaths, run.Trees)
+	was, err := lookBefore(ctx, l.r.place, task.WorktreePaths, run.Trees)
 	if err != nil {
 		return err
 	}
@@ -76,7 +76,7 @@ func (l *landing) review(ctx context.Context, hook hooks.Hook) error {
 	if err != nil {
 		return err
 	}
-	run := hookRunOf(hook, hooks.Landing, "", readTrees(ctx, task.WorktreePaths))
+	run := hookRunOf(hook, hooks.Landing, "", readTrees(ctx, l.r.place, task.WorktreePaths))
 	if last, ran := task.HookOn(run); ran && run.Trees != nil {
 		if last.Outcome == hooks.Passed || last.Outcome == hooks.Failed && !task.Landing.ByAutomation && last.Ended.Before(l.accepted) {
 			return nil

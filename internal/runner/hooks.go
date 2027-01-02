@@ -18,7 +18,6 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/gittree"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -44,7 +43,7 @@ func hookRunOf(hook hooks.Hook, at hooks.Moment, folder string, files trees) sto
 // on the same files is not run again. The error is about what is around the hook, and not about
 // the hook.
 func (r *Runner) runHook(ctx context.Context, t taskRecord, hook hooks.Hook, on hooks.Work) (hookEnd, error) {
-	tree, err := gittree.Of(ctx, on.Copy)
+	tree, err := r.place.Copy(on.Folder, on.Copy).Snapshot(ctx)
 	if err != nil {
 		return hookEnd{}, err
 	}

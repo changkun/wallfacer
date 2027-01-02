@@ -101,8 +101,8 @@ in a workflow (`howToJudge`). A command runs in each repository that the task ha
 copy. An instruction runs once for the task and sees all copies. The workspace is always that of the task
 (`homeOf`), whichever is on screen.
 
-**What has passed is not run again** on the same files: same command, same folder, same tree (`gittree.Of`).
-*Run again* does it anyway.
+**What has passed is not run again** on the same files: same command, same folder, same tree
+(`place.Copy.Snapshot`). *Run again* does it anyway.
 
 ## The moments
 

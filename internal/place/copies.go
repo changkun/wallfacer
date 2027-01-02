@@ -72,6 +72,8 @@ type Leftover string
 //
 // Unless it says otherwise, nothing may work in the copy while a method changes it.
 type Copy interface {
+	CopiedFiles
+
 	// Plain reports whether the work is, or would be, in a copy of the files of a folder without a
 	// history. The commits of such a copy mean nothing anywhere else.
 	Plain() bool
@@ -108,6 +110,32 @@ type Copy interface {
 	// Whole says why a commit would not have all of the work that is there: an [Unfinished] or a
 	// [Nested].
 	Whole(ctx context.Context) error
+
+	// Note returns what was noted about the files, and nothing once they were written anew: what git
+	// ignores, such as installed packages, does not come back with them.
+	Note(ctx context.Context) ([]byte, error)
+	// SetNote keeps a note for as long as the files are there.
+	SetNote(ctx context.Context, note []byte) error
+	// Ignore keeps a folder at the top of the copy out of every commit, without a word of it in the
+	// work. It does nothing for one of an earlier version, whose rules are those of the person.
+	Ignore(ctx context.Context, name string) error
+}
+
+// CopiedFiles are the files of a working copy, committed or not. Those that git ignores do not count.
+// The names of files are their paths in the copy, with slashes.
+type CopiedFiles interface {
+	// Snapshot names the files as they are now. Two with the same name have the same files. It can be
+	// asked while somebody works there, and changes nothing that they could see.
+	Snapshot(ctx context.Context) (string, error)
+	// Differ returns the files that are others in a later snapshot, also those that are gone, and the
+	// ones that are new in it.
+	Differ(ctx context.Context, before, after string) (changed, added []string, err error)
+	// TakeBack gives the files of a snapshot that are others now, or gone, the content that they had.
+	// It returns them, and those that are new since, which stay.
+	TakeBack(ctx context.Context, snapshot string) (changed, added []string, err error)
+	// PutBack gives the copy the last commit and the files that it had, and removes all others. Without
+	// a snapshot the files are those of the commit. A commit is named as for [Versions].
+	PutBack(ctx context.Context, commit, snapshot string) error
 }
 
 // Standing is what there is of a working copy.

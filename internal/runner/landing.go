@@ -27,6 +27,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/pkg/sentence"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
@@ -594,7 +595,7 @@ func (l *landing) putOnBase(ctx context.Context, task *store.Task, p *share) err
 	if err := returnToBranch(ctx, p.folder, p.worktree, task.BranchName); err != nil {
 		return l.sentBack(err, p, task.BranchName)
 	}
-	there := l.onto(ctx, task, p.folder, p.base)
+	there := l.onto(ctx, l.r.place, task, p.folder, p.base)
 	if err := l.r.build(ctx, p, p.way); err != nil {
 		return err
 	}
@@ -761,7 +762,7 @@ func (l *landing) runHook(ctx context.Context, p *share, hook hooks.Hook) error 
 		Task: l.id.String(), Moment: hooks.Landing, Folder: p.folder, Copy: p.worktree, Base: base, Commit: p.tip,
 	})
 	// All of the work is committed, so what the command has left is not part of it.
-	if err := errors.Join(err, dropChanges(context.WithoutCancel(ctx), p.worktree, p.tip)); err != nil {
+	if err := errors.Join(err, l.r.place.Copy(p.folder, p.worktree).PutBack(context.WithoutCancel(ctx), p.tip, "")); err != nil {
 		return err
 	}
 	return l.judge(p, hook, end)
@@ -779,8 +780,8 @@ func (l *landing) makeReady(p *share) error {
 	}
 	ready := making{
 		taskRecord: l.taskRecord, r: l.r, folders: []string{p.folder}, inLine: true, beside: io.Discard,
-		tidy: func(ctx context.Context, _ hooks.Hook, on hooks.Work, _ string) error {
-			return dropChanges(ctx, on.Copy, p.tip)
+		tidy: func(ctx context.Context, _ hooks.Hook, _ string, copied place.Copy, _ string) error {
+			return copied.PutBack(ctx, p.tip, "")
 		},
 	}
 	return l.step(store.StepCheck, limit+constants.LandingStepTimeout, func(ctx context.Context) error {

@@ -309,7 +309,7 @@ func (x *taskRun) sayOutput(out *agentOutput) {
 // looksAgain has the run be about the work when an agent has changed files in one that began
 // aside. What an agent answers to another task alone is not what the task has come to.
 func (x *taskRun) looksAgain(ctx context.Context) {
-	if x.before != nil && !readTrees(ctx, x.worktrees).same(*x.before) {
+	if x.before != nil && !readTrees(ctx, x.r.place, x.worktrees).same(*x.before) {
 		x.before, x.aside = nil, false
 	}
 }

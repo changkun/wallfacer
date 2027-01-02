@@ -14,15 +14,13 @@ import (
 	"strconv"
 	"strings"
 
-	"latere.ai/x/pkg/cmdexec"
-
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/evidence"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/gitref"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/review"
 	"latere.ai/x/wallfacer/internal/store"
@@ -174,18 +172,19 @@ func (f taskFolder) howToPutRight(hook hooks.Hook, end hookEnd) string {
 
 // asItWas is what the working copies of a task had before an agent that only reads began.
 type asItWas struct {
+	code    place.Place
 	copies  map[string]string // by folder
 	files   trees
 	commits map[string]string // the last one of each copy, by folder
 }
 
-func lookBefore(ctx context.Context, copies map[string]string, files trees) (asItWas, error) {
+func lookBefore(ctx context.Context, code place.Place, copies map[string]string, files trees) (asItWas, error) {
 	if files == nil {
 		return asItWas{}, errors.New("git cannot read the files of the task")
 	}
-	was := asItWas{copies: copies, files: files, commits: map[string]string{}}
+	was := asItWas{code: code, copies: copies, files: files, commits: map[string]string{}}
 	for folder, dir := range copies {
-		commit, err := gitref.Tip(ctx, dir, "HEAD")
+		commit, err := code.Repository(dir).Commit(ctx, "HEAD")
 		if err != nil {
 			return was, err
 		}
@@ -198,11 +197,11 @@ func lookBefore(ctx context.Context, copies map[string]string, files trees) (asI
 // some let it write all the same.
 func (was asItWas) putBack(ctx context.Context) error {
 	for folder, dir := range was.copies {
-		commit, err := gitref.Tip(ctx, dir, "HEAD")
+		commit, err := was.code.Repository(dir).Commit(ctx, "HEAD")
 		if err != nil {
 			return err
 		}
-		now := readTrees(ctx, map[string]string{folder: dir})
+		now := readTrees(ctx, was.code, map[string]string{folder: dir})
 		if now == nil {
 			return errors.New("git cannot read the files any more")
 		}
@@ -210,21 +209,8 @@ func (was asItWas) putBack(ctx context.Context) error {
 			continue
 		}
 		logger.Runner.Warn("an agent has changed files that it should only read; they are put back", "worktree", dir)
-		if err := putFilesBack(ctx, dir, was.commits[folder], was.files[folder]); err != nil {
+		if err := was.code.Copy(folder, dir).PutBack(ctx, was.commits[folder], was.files[folder]); err != nil {
 			return err
-		}
-	}
-	return nil
-}
-
-// putFilesBack gives a worktree the last commit and the files that it had.
-func putFilesBack(ctx context.Context, dir, commit, tree string) error {
-	if err := dropChanges(ctx, dir, commit); err != nil {
-		return err
-	}
-	for _, args := range [][]string{{"read-tree", "-m", "-u", "HEAD", tree}, {"reset", "-q"}} {
-		if out, err := cmdexec.Git(dir, args...).WithContext(ctx).Combined(); err != nil {
-			return gitFailure("git "+args[0], dir, err, out)
 		}
 	}
 	return nil

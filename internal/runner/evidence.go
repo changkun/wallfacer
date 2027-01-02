@@ -18,13 +18,10 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/pkg/relpath"
-
 	"latere.ai/x/wallfacer/internal/evidence"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/material"
 	"latere.ai/x/wallfacer/internal/pkg/folderlist"
-	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/pkg/marked"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 	"latere.ai/x/wallfacer/internal/prompts"
@@ -60,8 +57,8 @@ type shows struct {
 // shown before is there again, also when the folder has gone with the working copies.
 func (x *taskRun) openEvidence(ctx context.Context) {
 	s := &x.shows
-	s.begin = readTrees(ctx, x.worktrees)
-	s.files, s.heads, s.given = s.begin, readHeads(ctx, x.worktrees), x.task.Given()
+	s.begin = readTrees(ctx, x.r.place, x.worktrees)
+	s.files, s.heads, s.given = s.begin, readHeads(ctx, x.r.place, x.worktrees), x.task.Given()
 	before, err := x.store.Evidence(x.id)
 	x.check("the evidence of a task", err)
 	s.entries = evidence.Carry(before, s.given)
@@ -75,8 +72,9 @@ func (x *taskRun) openEvidence(ctx context.Context) {
 		logger.Runner.Warn("an agent does not find its earlier evidence", "task", x.id, "error", err)
 	}
 	x.markOld() // the server can have ended before it was marked
-	for _, dir := range x.worktrees {
-		if err := x.r.ignoreEvidenceIn(ctx, dir); err != nil {
+	// No agent commits them.
+	for folder, dir := range x.worktrees {
+		if err := x.r.place.Copy(folder, dir).Ignore(ctx, evidenceInCopy); err != nil {
 			logger.Runner.Warn("pictures of an agent can get into its commits", "task", x.id, "worktree", dir, "error", err)
 		}
 	}
@@ -108,36 +106,6 @@ func (x *taskRun) layOutEvidence(before []evidence.Entry) error {
 		return err
 	}
 	return wholefile.Write(file, content, 0o644)
-}
-
-// ignoreEvidenceIn keeps the pictures in a working copy out of the commits that an agent makes.
-// The rule stands in the repository of the copy and not in a file of the work.
-func (r *Runner) ignoreEvidenceIn(ctx context.Context, dir string) error {
-	repo, err := gitfolder.Of(ctx, dir)
-	if err != nil {
-		return err
-	}
-	file := filepath.Join(repo.Common, "info", "exclude")
-	if isOurs, err := relpath.Contains(r.worktreesDir, file); err != nil || !isOurs {
-		return err // a worktree of the person's repository, whose rules are theirs
-	}
-	const rule = "/" + evidenceInCopy + "/"
-	content, err := os.ReadFile(file)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) || slices.Contains(strings.Split(string(content), "\n"), rule) {
-		return err
-	}
-	// It keeps its time, by which a copy finds out that the person has changed theirs since.
-	was, statErr := os.Stat(file)
-	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
-		return err
-	}
-	if len(content) > 0 && content[len(content)-1] != '\n' {
-		content = append(content, '\n')
-	}
-	if err := os.WriteFile(file, append(content, rule+"\n"...), 0o644); err != nil || statErr != nil {
-		return err
-	}
-	return os.Chtimes(file, was.ModTime(), was.ModTime())
 }
 
 // evidenceFile returns the file that the agents of the task write.
@@ -197,9 +165,9 @@ func (x *taskRun) sayPrograms() (said []string) {
 func (x *taskRun) takeEvidence(ctx context.Context, w *worker, out *agentOutput, ended bool) {
 	s, folder := &x.shows, x.r.folderOf(x.id).evidence()
 	x.r.movePictures(x.id, x.worktrees)
-	files := readTrees(ctx, x.worktrees)
+	files := readTrees(ctx, x.r.place, x.worktrees)
 	changed := x.haveChanged(ctx, files)
-	s.files, s.heads, s.changed = files, readHeads(ctx, x.worktrees), s.changed || changed
+	s.files, s.heads, s.changed = files, readHeads(ctx, x.r.place, x.worktrees), s.changed || changed
 	if ended {
 		out.Answer = x.partEvidence(out.Answer)
 		s.maker, s.said = w, out.Answer

@@ -156,11 +156,11 @@ The hooks of `made` get a working copy ready, which is `making.run` in `made.go`
 | `Runner.MakeReady` | Before a [preview](preview.md#the-copy-and-the-folder) starts | The preview ends with the output |
 | `landing.makeReady` | Before the hooks of `landing`, because a commit that came in can ask for other packages. Without such hooks nothing needs the packages, and it is left out | As with a hook of `landing` |
 
-**What a copy has had is kept in the copy**, in the note that `workcopy.SetNote` writes into its git folder, by `Hook.Of` with a sum over the files of `Again` (`Hook.Seen`). So it goes with the copy, and whoever writes the files of a copy again removes it: a copy that was put away comes back without what git ignores. An entry is removed before its hook runs again, because one that ends halfway can leave less than there was.
+**What a copy has had is kept in the copy**, in the note that `place.Copy` keeps (`SetNote`), which is a file in its git folder, by `Hook.Of` with a sum over the files of `Again` (`Hook.Seen`). So it goes with the copy, and whoever writes the files of a copy again removes it: a copy that was put away comes back without what git ignores. An entry is removed before its hook runs again, because one that ends halfway can leave less than there was.
 
 **One at a time in a task, as many on the computer as `max_checks` allows.** A lock for each task lets a run and a preview that begin together wait for each other, and the second finds it done. `hooking.place` is the limit for all tasks and all moments but the landing, because installing packages takes the whole computer. A landing does not count, since the line waits for it.
 
-**What it changes in tracked files is taken back** (`takeBack`, with `gittree.Changes` and `gittree.Restore`), because it would be in the diff of the task. New files stay, since a hook can be there to make them, and the history names both. A preview takes nothing back: the agent or the person can change the files at the same time.
+**What it changes in tracked files is taken back** (`takeBack`, with `place.Copy.TakeBack`), because it would be in the diff of the task. New files stay, since a hook can be there to make them, and the history names both. A preview takes nothing back: the agent or the person can change the files at the same time.
 
 After a hook that did not pass:
 

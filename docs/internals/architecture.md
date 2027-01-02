@@ -103,6 +103,7 @@ Beside this server, the same program contains one for several people, who sign i
 | What a task has changed, whether its files are there, are put away or have landed | Landing and syncing working copies, in `runner` |
 | Which working copies are lost or in conflict, and how far they are behind | Writing the files that an agent has to read, in `runner` |
 | Making a working copy, repairing it, putting its files away and removing it ([Creating a Working Copy](git-worktrees.md#creating-a-working-copy)) | |
+| The files of a working copy as they were at a moment, what differs since, and putting them back | |
 | Switching a branch, committing a file that was saved in the explorer, and pushing a branch | |
 | The versions of specs: what a chat has written, its commit and its undo, the archive, and the log of a folder (`Versions`) | |
 | What the commits of a [pull request](shipping.md) change, and what an agent without tools [asks to see](automation.md) of a commit (`Committed`) | |

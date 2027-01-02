@@ -150,7 +150,7 @@ func (x *syncRun) syncRepo(ctx context.Context, task *store.Task, repo string) e
 		x.note(fmt.Sprintf("%s was already up to date with %s.", name, target))
 		return nil
 	}
-	there := x.onto(ctx, task, repo, base)
+	there := x.onto(ctx, x.r.place, task, repo, base)
 	if err := x.rebase(ctx, &share{folder: repo, worktree: worktree, target: target, base: base, pull: task.Pulls[repo]}); err != nil {
 		return err
 	}

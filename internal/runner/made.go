@@ -19,12 +19,11 @@ import (
 	"latere.ai/x/wallfacer/internal/hookfile"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/gittree"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/sentence"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 // making gets working copies of a task ready to work in, which is what the hooks of
@@ -38,7 +37,7 @@ type making struct {
 	beside  io.Writer // gets what the hooks print, while they run
 	// tidy takes back what a hook has done to the files of the work, which had the content of a
 	// tree before. It is nil where others can change the files meanwhile: that would go too.
-	tidy func(ctx context.Context, hook hooks.Hook, on hooks.Work, before string) error
+	tidy func(ctx context.Context, hook hooks.Hook, folder string, copied place.Copy, before string) error
 }
 
 // notReady is a hook that has not passed in a working copy, so that nobody can work there.
@@ -110,12 +109,13 @@ func (m making) run(ctx context.Context) error {
 
 // have sees to it that the copy of a folder has had a hook.
 func (m making) have(ctx context.Context, task *store.Task, folder string, hook hooks.Hook) error {
-	copied := task.WorktreePaths[folder]
-	had, err := hadIn(ctx, copied)
+	dir := task.WorktreePaths[folder]
+	copied := m.r.place.Copy(folder, dir)
+	had, err := hadIn(ctx, copied, dir)
 	if err != nil {
 		return err
 	}
-	seen, err := hook.Seen(copied)
+	seen, err := hook.Seen(dir)
 	if err != nil {
 		return &notReady{hook: hook, folder: folder, Outcome: hooks.Impossible, err: err}
 	}
@@ -134,7 +134,7 @@ func (m making) have(ctx context.Context, task *store.Task, folder string, hook 
 	if end.Outcome != hooks.Passed {
 		return &notReady{hook: hook, folder: folder, hookEnd: end}
 	}
-	if seen, err = hook.Seen(copied); err != nil { // the hook can have written what was not there
+	if seen, err = hook.Seen(dir); err != nil { // the hook can have written what was not there
 		return err
 	}
 	had[hook.Of()] = seen
@@ -152,8 +152,9 @@ func (m making) exec(ctx context.Context, task *store.Task, folder string, hook 
 		defer giveBack()
 	}
 	defer m.span("hook", hook.Label())()
-	copied := task.WorktreePaths[folder]
-	before, err := gittree.Of(ctx, copied)
+	dir := task.WorktreePaths[folder]
+	copied := m.r.place.Copy(folder, dir)
+	before, err := copied.Snapshot(ctx)
 	if err != nil {
 		return hookEnd{}, err
 	}
@@ -161,7 +162,7 @@ func (m making) exec(ctx context.Context, task *store.Task, folder string, hook 
 	if err != nil { // few hooks ask for it
 		logger.Runner.Warn("a hook does not hear where the work begins", "task", m.id, "folder", folder, "error", err)
 	}
-	on := hooks.Work{Task: m.id.String(), Moment: hooks.Made, Folder: folder, Copy: copied, Base: base}
+	on := hooks.Work{Task: m.id.String(), Moment: hooks.Made, Folder: folder, Copy: dir, Base: base}
 	_, _ = fmt.Fprintf(m.beside, "$ %s\n", hook.Line()) // whoever reads along can have gone
 	limited, cancel := context.WithTimeout(ctx, hook.Limit(hooks.Made))
 	defer cancel()
@@ -170,29 +171,22 @@ func (m making) exec(ctx context.Context, task *store.Task, folder string, hook 
 	if err != nil || m.tidy == nil {
 		return end, err
 	}
-	return end, m.tidy(context.WithoutCancel(ctx), hook, on, before)
+	return end, m.tidy(context.WithoutCancel(ctx), hook, folder, copied, before)
 }
 
 // takeBack gives the files that a hook has changed the content that they had in a tree: that a
 // lock file is written in another way is nothing that somebody wanted. New files stay, because
 // the hook may be there to make them. The history names both.
-func (t taskRecord) takeBack(ctx context.Context, hook hooks.Hook, on hooks.Work, before string) error {
-	after, err := gittree.Of(ctx, on.Copy)
+func (t taskRecord) takeBack(ctx context.Context, hook hooks.Hook, folder string, copied place.Copy, before string) error {
+	changed, added, err := copied.TakeBack(ctx, before)
 	if err != nil {
-		return err
-	}
-	changed, added, err := gittree.Changes(ctx, on.Copy, before, after)
-	if err != nil {
-		return err
-	}
-	if err := gittree.Restore(ctx, on.Copy, before, changed); err != nil {
 		return err
 	}
 	if len(changed) > 0 {
-		t.note(fmt.Sprintf("`%s` changed files in %s: %s. The change was undone.", hook.Line(), filepath.Base(on.Folder), few(changed)))
+		t.note(fmt.Sprintf("`%s` changed files in %s: %s. The change was undone.", hook.Line(), filepath.Base(folder), few(changed)))
 	}
 	if len(added) > 0 {
-		t.note(fmt.Sprintf("`%s` created files in %s: %s. They become part of the changes.", hook.Line(), filepath.Base(on.Folder), few(added)))
+		t.note(fmt.Sprintf("`%s` created files in %s: %s. They become part of the changes.", hook.Line(), filepath.Base(folder), few(added)))
 	}
 	return nil
 }
@@ -201,8 +195,8 @@ func (t taskRecord) takeBack(ctx context.Context, hook hooks.Hook, on hooks.Work
 // with what [hooks.Hook.Seen] was then.
 type hadHooks map[string]string
 
-func hadIn(ctx context.Context, copied string) (hadHooks, error) {
-	note, err := workcopy.Note(ctx, copied)
+func hadIn(ctx context.Context, copied place.Copy, dir string) (hadHooks, error) {
+	note, err := copied.Note(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -211,17 +205,17 @@ func hadIn(ctx context.Context, copied string) (hadHooks, error) {
 		return had, nil
 	}
 	if err := json.Unmarshal(note, &had, jsonopt.Read); err != nil {
-		return nil, fmt.Errorf("read which hooks %s has had: %w", copied, err)
+		return nil, fmt.Errorf("read which hooks %s has had: %w", dir, err)
 	}
 	return had, nil
 }
 
-func (h hadHooks) keepIn(ctx context.Context, copied string) error {
+func (h hadHooks) keepIn(ctx context.Context, copied place.Copy) error {
 	note, err := json.Marshal(h, jsonopt.Write)
 	if err != nil {
 		return err
 	}
-	return workcopy.SetNote(ctx, copied, note)
+	return copied.SetNote(ctx, note)
 }
 
 // makeReady gets the working copies ready before the agents work in them. When that fails and

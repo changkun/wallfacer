@@ -51,8 +51,8 @@ type reviewers struct {
 // review has agents judge the work on a task as a hook has it, in the turns after first. What they
 // change in the files is undone. The error is about what is around the review.
 func (r *Runner) review(ctx context.Context, t taskRecord, task *store.Task, hook hooks.Hook, first int, m *meter) (hookEnd, error) {
-	run := hookRunOf(hook, hooks.Landing, "", readTrees(ctx, task.WorktreePaths))
-	was, err := lookBefore(ctx, task.WorktreePaths, run.Trees)
+	run := hookRunOf(hook, hooks.Landing, "", readTrees(ctx, r.place, task.WorktreePaths))
+	was, err := lookBefore(ctx, r.place, task.WorktreePaths, run.Trees)
 	if err != nil {
 		return hookEnd{}, err
 	}

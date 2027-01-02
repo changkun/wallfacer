@@ -64,7 +64,7 @@ func (x *taskRun) commit(ctx context.Context, say string) (wrong string, err err
 	if err != nil {
 		return "", err
 	}
-	x.shows.heads = readHeads(ctx, x.worktrees)
+	x.shows.heads = readHeads(ctx, x.r.place, x.worktrees)
 	return "", nil
 }
 
@@ -80,7 +80,7 @@ func (x *taskRun) reviewPart(ctx context.Context) error {
 		changed = changed || x.r.hasWork(ctx, task, folder)
 	}
 	by := hooks.Hook{Review: cmp.Or(task.Part.Review, hooks.OneReviewer)}
-	if !changed || task.HasPassed(hookRunOf(by, hooks.Landing, "", readTrees(ctx, task.WorktreePaths))) {
+	if !changed || task.HasPassed(hookRunOf(by, hooks.Landing, "", readTrees(ctx, x.r.place, task.WorktreePaths))) {
 		return nil
 	}
 	x.review = by.Review

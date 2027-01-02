@@ -15,7 +15,6 @@ import (
 	"latere.ai/x/wallfacer/internal/hookfile"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/gittree"
 	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/store"
@@ -266,7 +265,7 @@ func (x *taskRun) runDue(ctx context.Context, d due) (hookEnd, error) {
 	if d.folder != "" {
 		copies = map[string]string{d.folder: x.worktrees[d.folder]}
 	}
-	before := readTrees(ctx, copies)
+	before := readTrees(ctx, x.r.place, copies)
 	run := hookRunOf(d.Hook, hooks.Done, d.folder, before)
 	task, err := x.read()
 	if err != nil {
@@ -329,7 +328,7 @@ func (x *taskRun) command(ctx context.Context, task *store.Task, d due, run stor
 
 // ask has an agent follow an instruction. What one has changed that should only read is undone.
 func (x *taskRun) ask(ctx context.Context, task *store.Task, hook hooks.Hook, run store.HookRun) (hookEnd, error) {
-	was, err := lookBefore(ctx, x.worktrees, run.Trees)
+	was, err := lookBefore(ctx, x.r.place, x.worktrees, run.Trees)
 	if err != nil {
 		return hookEnd{}, err
 	}
@@ -361,13 +360,13 @@ func (x *taskRun) hookChanged(hook hooks.Hook, before trees) trees {
 	for folder := range before {
 		copies[folder] = x.worktrees[folder]
 	}
-	now := readTrees(x.ctx, copies)
+	now := readTrees(x.ctx, x.r.place, copies)
 	if !now.differ(before) {
 		return now
 	}
 	var files []string
 	for _, folder := range slices.Sorted(maps.Keys(now)) {
-		changed, added, err := gittree.Changes(x.ctx, copies[folder], before[folder], now[folder])
+		changed, added, err := x.r.place.Copy(folder, copies[folder]).Differ(x.ctx, before[folder], now[folder])
 		if err != nil {
 			logger.Runner.Warn("the history names not all files that a hook has changed", "task", x.id, "folder", folder, "error", err)
 		}

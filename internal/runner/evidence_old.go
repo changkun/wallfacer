@@ -17,8 +17,8 @@ import (
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
-	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -111,10 +111,10 @@ func onlyMerged(ctx context.Context, task *store.Task, folder, head, before, aft
 }
 
 // readHeads returns the last commit of each working copy. One that is not known is left out.
-func readHeads(ctx context.Context, worktrees map[string]string) map[string]string {
+func readHeads(ctx context.Context, code place.Place, worktrees map[string]string) map[string]string {
 	heads := map[string]string{}
 	for folder, worktree := range worktrees {
-		head, err := gitref.Tip(ctx, worktree, "HEAD")
+		head, err := code.Repository(worktree).Commit(ctx, "HEAD")
 		if err != nil {
 			logger.Runner.Warn("read the last commit of a worktree", "worktree", worktree, "error", err)
 			continue
@@ -135,7 +135,7 @@ func (x *taskRun) othersChanged(files trees) {
 	entries, err := x.store.Evidence(x.id)
 	x.check("the evidence of a task", err)
 	s.entries, s.missing = entries, evidence.ToRepeat(entries)
-	s.files, s.heads, s.changed = files, readHeads(x.ctx, x.worktrees), true
+	s.files, s.heads, s.changed = files, readHeads(x.ctx, x.r.place, x.worktrees), true
 	x.markOld()
 }
 

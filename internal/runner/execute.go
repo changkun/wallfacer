@@ -17,7 +17,6 @@ import (
 	"latere.ai/x/wallfacer/internal/hookfile"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/gittree"
 	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -306,10 +305,10 @@ func givenBy(in flow.Input) string {
 // could not read them.
 type trees map[string]string
 
-func readTrees(ctx context.Context, worktrees map[string]string) trees {
+func readTrees(ctx context.Context, code place.Place, worktrees map[string]string) trees {
 	t := trees{}
 	for folder, worktree := range worktrees {
-		tree, err := gittree.Of(ctx, worktree)
+		tree, err := code.Copy(folder, worktree).Snapshot(ctx)
 		if err != nil {
 			logger.Runner.Warn("read the files of a worktree", "worktree", worktree, "error", err)
 			return nil
