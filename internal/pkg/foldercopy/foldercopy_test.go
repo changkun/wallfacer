@@ -206,6 +206,36 @@ func TestRepositoriesStay(t *testing.T) {
 	}
 }
 
+// What comes into the copy after the work was compared is not brought back, and does not clash.
+func TestOnly(t *testing.T) {
+	folder, copied := made(t, files{"a": "1", "gone": "1", "both": "1"})
+	files{"a": "work", "new": "work"}.write(t, copied)
+	remove(t, copied, "gone")
+	paths := compare(t, copied, folder).Paths()
+	if want := []string{"a", "gone", "new"}; !slices.Equal(slices.Sorted(slices.Values(paths)), want) {
+		t.Fatalf("the work has changed %q, want %q", paths, want)
+	}
+
+	files{"installed": "by a hook", "both": "by a hook"}.write(t, copied)
+	files{"both": "person"}.write(t, folder)
+	c := compare(t, copied, folder)
+	c.Only(paths)
+	if len(c.Clash) > 0 {
+		t.Errorf("clash = %q", c.Clash)
+	}
+	if err := c.Apply(); err != nil {
+		t.Fatal(err)
+	}
+	want(t, "the folder", folder, files{"a": "work", "new": "work", "both": "person"})
+
+	files{"a": "person"}.write(t, folder)
+	files{"a": "work again"}.write(t, copied)
+	c = compare(t, copied, folder)
+	if c.Only(paths); !slices.Equal(c.Clash, []string{"a"}) {
+		t.Errorf("clash = %q, want the path that is asked for", c.Clash)
+	}
+}
+
 // A path that both have changed is left as it is in the folder. Its version is
 // handed to the copy, and what the copy makes of it is brought back.
 func TestClash(t *testing.T) {

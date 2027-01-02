@@ -232,6 +232,20 @@ type Changes struct {
 // Empty reports whether there is nothing to do.
 func (c *Changes) Empty() bool { return len(c.put)+len(c.remove)+len(c.Clash) == 0 }
 
+// Paths returns what Apply changes in the folder.
+func (c *Changes) Paths() []string { return slices.Concat(c.put, c.remove) }
+
+// Only leaves out the changes to all other paths, those that clash as well. So what has come into the
+// copy since it was compared the last time can be left there.
+func (c *Changes) Only(paths []string) {
+	wanted := make(map[string]bool, len(paths))
+	for _, path := range paths {
+		wanted[path] = true
+	}
+	other := func(path string) bool { return !wanted[path] }
+	c.put, c.remove, c.Clash = slices.DeleteFunc(c.put, other), slices.DeleteFunc(c.remove, other), slices.DeleteFunc(c.Clash, other)
+}
+
 // Compare finds the changes that the copy has and the folder does not.
 func Compare(copied, into string) (*Changes, error) {
 	was, err := recall(copied)
