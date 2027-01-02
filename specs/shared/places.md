@@ -115,6 +115,27 @@ type Place interface {
 	Repository(folder string) Repository
 	// Work returns what was done for a task, in all folders of its workspace.
 	Work(task *store.Task) Work
+	// Ask has an agent do a run, and returns the exit code of its program when it has ended. While the
+	// agent works, told gets what it does. The end of ctx ends the agent at once. The error is a
+	// NotStarted when no agent has worked.
+	Ask(ctx context.Context, run Run, told Told) (exit int, err error)
+	// Running returns the agents that work now.
+	Running(ctx context.Context) ([]Running, error)
+}
+
+// A Run is a piece of work for an agent: the prompt, the folder, the model, what the agent may do,
+// and the task that it is for, if any.
+type Run struct{ … }
+
+// Told gets what happens in a run, as it happens.
+type Told struct {
+	// Agent is told of each thing that the agent says or does, and knows afterwards what came of it.
+	Agent *harness.Listener
+	// Began is called once there is an agent that works: until then the run can wait for others to
+	// end. stop asks the agent to end, and gives it a moment to put its things away.
+	Began func(stop func())
+	// Stdout and Stderr get what the program prints, as it comes.
+	Stdout, Stderr io.Writer
 }
 
 // A Repository is a folder as git knows it. It is asked for its branch and its remote, and it
@@ -137,9 +158,6 @@ type Work interface {
 
 	// The rest is what is done next, and is in internal/runner until its subject has moved.
 
-	// Ask has an agent work on a prompt. Each thing that it says or does goes to told at once.
-	// For a run that has begun already, by its ID, it tells what follows and starts none.
-	Ask(ctx context.Context, run Run, told func(harness.Event)) (harness.Output, error)
 	// Check runs a command of the project, such as its tests.
 	Check(ctx context.Context, command Command) (Result, error)
 	// Push commits what is there and brings it to the branch of the task at the git host.
@@ -175,13 +193,16 @@ it [does on a computer](models-not-programs.md):
 |---|---|---|
 | What is started | A session at the Agents capability of Latere, which opens the machine itself | The program, in a sandbox of the Environments capability |
 | What comes back | The events of the session | What the program prints, read by the `harness.Harness` that reads it on a computer |
-| Where it is built in | Beside the code that follows a run: [Hosted Agents](../cloud/latere-integration/topos-remote-executor.md) | A second `executor.Backend`, beside the one for this computer |
+| Where it is built in | An `Ask` of its own, which tells the events of the session: [Hosted Agents](../cloud/latere-integration/topos-remote-executor.md) | The same `Ask` as on a computer, with a second `executor.Backend` beneath it |
 | Pays for the model | Credit at Latere | An API key, or credit at Latere |
 
 Latere publishes how
 [Claude Code runs in such a sandbox](https://platform.latere.ai/docs/environments/getting-started)
 with a key that never enters it. Work in the cloud takes such a key, or credit. The plan of a person
 at Anthropic or OpenAI pays for work on their own computers only, see [Open](#open).
+
+**A machine works on while the server starts again.** Such a place is asked for a run that has begun
+already, by its ID. It tells what follows, and starts no second agent.
 
 **Landing happens at the git host.** The machine has pushed the branch, and the server lands it by
 the rules of the workspace: it merges the pull request, or has the machine bring the branch up to
@@ -320,11 +341,11 @@ Step 1 moves code and changes no behavior. Each row can land alone:
 | What git knows, for the core | Every question of `internal/core` to git: branches, remotes, the changes of a task, conflicts, and where its work begins. This is the first row, and [it is built](../../docs/internals/architecture.md#the-border-to-the-code) |
 | The same for the API | The questions of `internal/handler` to git, such as who wrote a line, and its buttons for branches. It is built, too: a handler reads the request and the core asks the place |
 | Chats and specs | The commits of specs: what a chat has written (`internal/agentsession`), its undo, the archive, and the repository for specs that are kept in the app (`internal/spec`, `internal/specplace`). It is built: a `spec.Place` has the place of its folder, and asks it |
-| Agents | `Ask`: what `runOn` in `internal/runner` does with a process, with the choice of the model and the retries left in the core |
+| Agents | `Ask`: the start of an agent, for a task, a chat or anything else, and what it does until it ends. It is built: the choice of the model, what a failure means, retries and the limit for an agent that is silent stay with the caller |
 | Checks | `Check`: the commands of [hooks](task-hooks.md), which are read from the repository |
 | Landing | `Push` and `Land`: the steps of a landing. Whose turn it is and what follows is decided in the core |
 | Working copies | What makes, puts away, repairs and removes them: `Close`, and the work of `worktree_gc.go` |
-| The files of a folder | What the explorer, comments and the list of specs read. `internal/core` and `internal/handler` open these files themselves |
+| The files of a folder | What the explorer, comments and the list of specs read. `internal/core` and `internal/handler` open these files themselves. Long texts that an agent is given to read are files as well, which `internal/runner` writes |
 | Releases | The commands of a release, and its history |
 
 `TestParts` in `internal/cli` lists every package that reaches git or starts an agent beside the

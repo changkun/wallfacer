@@ -45,7 +45,7 @@ flowchart TB
         Session["agentsession<br/>the chat"]
         Spec["spec<br/>spec files"]
         Runner["runner<br/>runs and commits tasks"]
-        Place["place<br/>what git knows,<br/>and what a task has changed"]
+        Place["place<br/>what git knows, what a task<br/>has changed, and its agents"]
         Workspace["workspace<br/>which stores are open"]
         Store["store<br/>tasks of one workspace"]
         Executor["executor, harness<br/>start agents, read their output"]
@@ -65,12 +65,12 @@ flowchart TB
     Core --> Place
     Runner --> Place
     Core --> Session
+    Session --> Place
     Core --> Spec
     Core --> Workspace
     Runner --> Workspace
     Workspace --> Store
-    Runner --> Executor
-    Session --> Executor
+    Place --> Executor
     Executor --> Agents
     Agents --> Repos
     Runner --> Repos
@@ -95,16 +95,16 @@ Beside this server, the same program contains one for several people, who sign i
 
 ### The Border to the Code
 
-`internal/place` is the border between what Wallfacer decides and where the code is. A `place.Place` answers for a folder (`Repository`) and for the work of a task (`Work`). `internal/place/computer` is this computer, and the only place so far. `edge` gives it to the list of workspaces (`workspace.Config`), where `core` and the specs find it. Later [the same core works on a server](../../specs/shared/places.md), where the code is on another machine.
+`internal/place` is the border between what Wallfacer decides and where the code is. A `place.Place` answers for a folder (`Repository`) and for the work of a task (`Work`), and has agents work there (`Ask`). `internal/place/computer` is this computer, and the only place so far. `edge` makes one for the whole server, because it counts the agents that work at the same time (`computer.With`). It gives it to the runner and to the list of workspaces (`workspace.Config`), where `core`, the chats and the specs find it. Later [the same core works on a server](../../specs/shared/places.md), where the code is on another machine.
 
 | Asked through the border | Still beside it |
 |---|---|
 | The branches and the remote of a folder, and who changed a line last | Bringing a branch and that of the remote together, in `runner` |
-| What a task has changed, whether its files are there, are put away or have landed | Starting an agent and following its output, in `runner` and `agentsession` |
-| Which working copies are lost or in conflict, and how far they are behind | Making, repairing, landing and removing working copies, in `runner` |
-| Switching a branch, committing a file that was saved in the explorer, and pushing a branch | What makes releases and runs hooks |
-| The versions of specs: what a chat has written, its commit and its undo, the archive, and the log of a folder (`Versions`) | |
-| | Reading the files of a folder, for the explorer, comments and specs, in `core` and `handler` |
+| What a task has changed, whether its files are there, are put away or have landed | Making, repairing, landing and removing working copies, in `runner` |
+| Which working copies are lost or in conflict, and how far they are behind | What makes releases and runs hooks |
+| Switching a branch, committing a file that was saved in the explorer, and pushing a branch | Reading the files of a folder, for the explorer, comments and specs, in `core` and `handler` |
+| The versions of specs: what a chat has written, its commit and its undo, the archive, and the log of a folder (`Versions`) | Writing the files that an agent has to read, in `runner` |
+| Starting an agent, for a task, a chat or anything else, and following what it does ([Starting one](agents.md#starting-one)) | |
 
 Where the work of a task begins is answered in one file, `internal/place/computer/begins.go`, which `runner` uses as well. `TestParts` has the list of what is beside the border, by package. Take out of it what has moved, and add nothing.
 
@@ -177,7 +177,7 @@ The board does not ask again and again for tasks. `shell/useLiveTasks.ts` opens 
 | what a person or the automation does to a task | `internal/work`, and `workOfBoard` in `internal/core/task_work.go` for what the board does at each change |
 | what a run does | `Run` and `takeTurns` in `internal/runner/execute.go` |
 | the commit | `internal/runner/commit.go` |
-| how an agent is started | `runOn` in `internal/runner/agent.go`, `internal/executor/host.go` |
+| how an agent is started | `runOn` in `internal/runner/agent.go`, `Ask` in `internal/place/computer/agents.go`, `internal/executor/host.go` |
 | the automation | [Adding a Watcher](automation.md#adding-a-watcher) |
 | a harness | [Adding one](agents.md#adding-one) |
 | a prompt | `internal/prompts`, see [Prompts](workspaces-and-config.md#prompts) |

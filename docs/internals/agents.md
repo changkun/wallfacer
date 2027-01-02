@@ -65,12 +65,15 @@ This happens once, where the output is read (`harness.Listener`). From the event
 
 ### Starting one
 
-`runOn` in `internal/runner/agent.go` does one run on one harness, and every agent of the server is started there. `HostBackend` in `internal/executor/host.go` starts the program:
+Whoever needs an agent asks the [place](architecture.md#the-border-to-the-code) where the code is: `runOn` in `internal/runner/agent.go` for tasks, titles, summaries and reviews, and `Turn.Run` in `internal/agentsession` for chats. `Ask` of the place returns when the agent has ended. Meanwhile the caller is told that the agent has begun, what it does, and what its program prints (`place.Told`). Which model it gets, what a failure means and whether another agent tries is decided by the caller. An error with `place.NotStarted` in it says that no agent has worked.
+
+On this computer `HostBackend` in `internal/executor/host.go` starts the program:
 
 - It runs as an ordinary process of the user, in the working copy of the first folder of the workspace. The programs are started with the options that let them act without asking, since nobody is there to answer. Wallfacer does not lock them in. Codex is started with a sandbox of its own, which it enforces itself: it writes only in the working copy and in the [folder of the task](task-lifecycle.md#the-folder-of-a-task), or for a chat in the other folders of the workspace.
-- Its environment is that of the server, then the `.env` file, then what the runner sets for this run. Later values win. The [secrets of the server itself](auth-and-identity.md#two-credentials) are left out, and the keys of the model providers are not.
+- Its environment is that of the server, then the `.env` file as it is now or the settings that a person is trying, then what the runner sets for this run. Later values win. The [secrets of the server itself](auth-and-identity.md#two-credentials) are left out, and the keys of the model providers are not.
 - It has a lower priority than other programs (`WALLFACER_AGENT_NICE`), and no more than `WALLFACER_MAX_AGENTS` run at once in the whole server, see [Parallel Tasks](automation.md#parallel-tasks). A run over the limit waits.
-- It starts in a process group of its own. To stop it, the group gets a request to end, and is killed five seconds later.
+- It starts in a process group of its own. To stop it, the group gets a request to end, and is killed five seconds later. When its context ends, as with the server, the group is killed at once.
+- An agent that gets no tools works in an empty folder, which is removed when it has ended.
 - When it has ended, its output is read for two more seconds at most, because a program it left behind can hold the output open for good. Then what is left of its group is ended in the same way, before the run counts as over, so that nothing changes the working copy while it is committed. The terminal and a [preview](preview.md) start their programs in other groups, and these stay.
 - While something of the group runs, a file in `~/.latere/processes` says so (`record` in `record.go`). It has the mark of the agent and that of the server. A mark (`procgroup.Mark`) is the process ID with what tells the process from a later one that has the same ID: its start time, its session, and on Linux the ID of the start of the system. A new server ends the groups whose server is gone (`EndLeftovers`), before it opens any workspace. It leaves the others alone, because a server with tasks of its own can share the folder.
 

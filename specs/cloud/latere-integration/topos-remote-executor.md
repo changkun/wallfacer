@@ -107,7 +107,9 @@ only importer of the runtime module, as its boundary test requires.
 `executor.Backend` is not the seam. It is shaped for a process, here and in a
 sandbox: a stdout reader, a stderr reader, an exit code. A session has an event log, statuses
 with reasons, and input events. Forcing it behind `Handle` would mean
-re-serializing typed events into a byte stream for the runner to parse again.
+re-serializing typed events into a byte stream for the runner to parse again. The seam is above
+it: `Ask` of [a place](../../shared/places.md#what-the-core-asks-of-a-place), which takes events as
+they are.
 
 ## Design
 

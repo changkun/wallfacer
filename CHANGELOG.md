@@ -769,6 +769,9 @@ See [Signing in](https://github.com/changkun/wallfacer/blob/main/docs/guide/gett
 - **A change of a chat can be undone whatever you have set for git.** With
   `grep.patternType = fixed`, there was nothing to undo, and archived specs came back as drafts.
 
+- **A chat works on when the file that `ENV_FILE` names is gone.** It uses `~/.latere/.env` in its
+  place, as tasks do. Before, its agent did not start.
+
 - **Titles and commit messages of chats count in the costs.** They were in no total before.
 
 - **Enter begins a new line in an empty message.** It did nothing before.
