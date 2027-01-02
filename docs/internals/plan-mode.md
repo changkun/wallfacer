@@ -35,7 +35,7 @@ type Spec struct {
 
 The path, relative to the folder of the workspace, is the name of the spec. Two folders can have a spec at the same path, so requests can name the folder in `workspace`. Without it, the first folder that has the path is used.
 
-`BuildTree` reads all files into a tree:
+`Place.Tree` reads all files into a tree:
 
 - The first folder below `specs/` is the track, a group for specs that belong together.
 - A folder with the same name as a spec holds its children. A spec without children is a **leaf**, and only leaves become tasks.
@@ -134,7 +134,7 @@ Dispatching makes tasks out of specs. A leaf has to be validated and without a t
 4. The changed specs are committed.
 5. If the request has `run`, the tasks start at once. They wait neither for a free place nor for the tasks they depend on.
 
-A task gets the title of the spec, its text as the prompt, and in `SpecSourcePath` the path of the spec. It depends on the tasks of the specs in `depends_on`. `File.dependency` finds what is named there: by the path from the folder or beside the spec, in the folder of the spec, then in the others of the workspace, live or archived, and last by a path that leads out of the folder. `BuildTree` puts the key of the tree in place of the name, so the tree, the graph and the checks see the same. A name that leads nowhere refuses the spec, when it is validated and when it is dispatched (`MissingDependencyError`). A dependency that is neither complete nor on the board does not hold it back. The tree names those in `blocked_by`, and the console asks before it goes on.
+A task gets the title of the spec, its text as the prompt, and in `SpecSourcePath` the path of the spec. It depends on the tasks of the specs in `depends_on`. `File.dependency` finds what is named there: by the path from the folder or beside the spec, in the folder of the spec, then in the others of the workspace, live or archived, and last by a path that leads out of the folder. `Place.Tree` puts the key of the tree in place of the name, so the tree, the graph and the checks see the same. A name that leads nowhere refuses the spec, when it is validated and when it is dispatched (`MissingDependencyError`). A dependency that is neither complete nor on the board does not hold it back. The tree names those in `blocked_by`, and the console asks before it goes on.
 
 Undispatching cancels the task and removes its ID from the spec, which is validated again. It is refused while the task is being committed.
 

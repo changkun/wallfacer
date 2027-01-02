@@ -113,6 +113,8 @@ package place
 type Place interface {
 	// Repository returns a folder of a workspace as git knows it.
 	Repository(folder string) Repository
+	// Files returns the files of a folder, which need not exist.
+	Files(folder string) Files
 	// Work returns what was done for a task, in all folders of its workspace.
 	Work(task *store.Task) Work
 	// Ask has an agent do a run, and returns the exit code of its program when it has ended. While the
@@ -166,6 +168,18 @@ type Versions interface {
 // anything else: a file or a folder at a commit, the names of all files, the lines with some words,
 // where two histories part, and the whole change between two commits.
 type Committed interface{ … }
+
+// Files are the files of a folder as they are now, whether or not git knows them. A file is named
+// by its path in the folder.
+type Files interface {
+	// ReadsFiles lists, reads and watches them, and finds the file that a path from a browser means.
+	ReadsFiles
+	// ArrangesFiles makes, renames and deletes what a person points at, and nothing outside of the
+	// folder, whatever a link leads to.
+	ArrangesFiles
+	// WritesFiles saves a file, and writes, adds or moves several of them, all or none.
+	WritesFiles
+}
 
 // Work is what was done for one task, and what is done next.
 type Work interface {
@@ -361,14 +375,15 @@ Step 1 moves code and changes no behavior. Each row can land alone:
 | Checks | `Check`: the commands of [hooks](task-hooks.md), and the file with which a repository brings its own. It is built: which hooks run, how long one may take, how many run at once and what follows from how one ends stay with the caller |
 | Landing | `Push` and `Land`: the steps of a landing. Whose turn it is and what follows is decided in the core |
 | Working copies | What makes, puts away, repairs and removes them: `Close`, and the work of `worktree_gc.go`. Which hooks a copy has had is noted in it |
-| The files of a folder | What the explorer, comments and the list of specs read. `internal/core` and `internal/handler` open these files themselves. Long texts that an agent is given to read are files as well, which `internal/runner` writes |
+| The files of a folder | `Files`: what the explorer shows, saves, renames and deletes, the lines under comments, the files that a prompt can name, and the texts of specs. It is built: who may see a folder, what a name may be, whether a file has changed since it was opened, and what a change to specs is stay with the caller. Long texts that an agent is given to read are files as well, and `internal/runner` still writes these itself |
 | Releases | The commands of a release, its history, and what a commit says of who accepted it. It is built: which tags are versions and which comes next, when a fetch is tried again, whose work a line is, and why a release is not made stay with `internal/release`, `internal/shipping` and `internal/record` |
 | Reviews of pull requests | What the commits of a pull request change, and the files and lines of a commit that an agent without tools asks for. It is built (`Committed`, a part of `Versions`): what an agent may ask for, how an answer is cut and the order of files stay with `internal/pullreview` and `internal/codebase` |
 | Other commands of a project | The programs of a [preview](../../docs/internals/preview.md), and the command that reads the [faults of production](../intent/production.md). It is built (`Serve`, `Print`, `FreePorts`): the phases of a preview, its log, its limits and the search for its page stay with the caller, and so does what the end of a command means |
 
 `TestParts` in `internal/cli` lists every package that reaches git, starts an agent or runs a
 command line beside the border. A package leaves the list when its subject has moved, and none is
-added.
+added. The test also fails when `internal/core`, `internal/handler`, `internal/spec` or
+`internal/specplace` opens a file itself. The exceptions are in it with a reason each.
 
 ## Tests
 
