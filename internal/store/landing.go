@@ -156,7 +156,6 @@ const (
 	ProblemClosed   LandingProblem = "closed"     // the pull request was, without a merge
 	ProblemMerged   LandingProblem = "merged"     // the pull request was, without the last changes
 	ProblemLook     LandingProblem = "look"       // a person has to look at some of the changes first
-	ProblemReview   LandingProblem = "review"     // agents have to look at the work as it is first
 	ProblemHooks    LandingProblem = "hooks"      // a person has to allow the hooks of a repository first
 	ProblemChanged  LandingProblem = "changed"    // the agent has changed what automation accepted, and not checked it again
 	ProblemLost     LandingProblem = "lost"       // the worktree or the target is gone

@@ -104,7 +104,6 @@ export const LANDING_PROBLEM: Record<LandingProblem, string> = {
   merged: t('Partly merged'),
   look: t('Needs review'),
   resolved: t('Conflict needs review'),
-  review: t('Needs agent review'),
   hooks: t('Hooks to allow'),
   changed: t('Changed since approval'),
   lost: t('Branch missing'),

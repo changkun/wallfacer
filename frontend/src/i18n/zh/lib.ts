@@ -74,7 +74,6 @@ export const lib = {
   'Partly merged': '部分已合并',
   'Needs review': '需要评审',
   'Conflict needs review': '冲突需要评审',
-  'Needs agent review': '需要 agent 评审',
   'Hooks to allow': '有钩子待允许',
   'Changed since approval': '批准后有更改',
   'Branch missing': '分支不存在',

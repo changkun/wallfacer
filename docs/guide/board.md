@@ -179,7 +179,6 @@ Work that waits to be merged is not lost and does not fail. If it cannot be merg
 | **Needs review** | The work changes files that a person has to look at, by your [settings](shipping.md#setup) or a [rule of your organization](rules.md). Look at them under **Changes**, then merge. |
 | **Conflict needs review** | An agent resolved a conflict and changed more than the files in conflict, or was unsure. Look at the changes, then select **Merge**. |
 | **Unresolved conflict** | The agent could not resolve a conflict with what others merged, or left its markers, such as `<<<<<<<`, in the files. Wallfacer merges no such file, also when you ask for it. **Retry merge** has the agent try again. You can also write to it, or edit the files in the working copy yourself. |
-| **Needs agent review** | Your organization wants a review by an agent first. |
 | **Check failed** | The agent could not make a [hook](workspaces.md#hooks) or a [review](workspaces.md#review) pass, or it could not run. **Output** in the task has what it printed. When the reason is gone, press **Retry merge**; **Fix** has the agent try again. |
 | **Changed since approval** | The [automation](automation.md#merge) approved the work, and the agent then changed it because of a conflict or a failed check, without checking [all of it](#checks) again. Look at the changes and merge them, or have the agent check the rest. |
 

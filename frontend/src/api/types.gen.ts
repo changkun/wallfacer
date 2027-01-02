@@ -2048,7 +2048,7 @@ export interface LandingIn {
 }
 
 /** LandingProblem tells the reasons apart why work does not land. */
-export type LandingProblem = 'changed' | 'check' | 'closed' | 'commit' | 'conflict' | 'hooks' | 'host' | 'in_the_way' | 'look' | 'lost' | 'merged' | 'message' | 'other' | 'refused' | 'resolved' | 'review';
+export type LandingProblem = 'changed' | 'check' | 'closed' | 'commit' | 'conflict' | 'hooks' | 'host' | 'in_the_way' | 'look' | 'lost' | 'merged' | 'message' | 'other' | 'refused' | 'resolved';
 
 /** LandingStep is what is done with accepted work. */
 export type LandingStep = 'base' | 'check' | 'commit' | 'here' | 'publish' | 'rebase';
