@@ -299,7 +299,7 @@ func TestChatNews_Never(t *testing.T) {
 			folder := a.h.Folders()[0]
 			testrepo.Init(t, folder)
 			testrepo.AtHost(t, folder, "git@github.com:acme/tally.git", false)
-			book, err := rules.Open(t.TempDir(), func() []string { return []string{"computer"} })
+			book, err := rules.Open(t.TempDir(), func() []string { return []string{"computer"} }, a.h.RepositoryOf)
 			if err == nil {
 				_, err = book.Take("computer", rules.Given{Organization: "Acme", Rules: rules.Rules{Repositories: []string{"github.com/acme/*"}, Alone: rules.AloneNothing}})
 			}

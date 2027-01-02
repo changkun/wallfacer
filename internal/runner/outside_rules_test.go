@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/account"
+	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/place/computer"
@@ -27,7 +28,8 @@ type aTeam struct {
 
 func joins(t *testing.T) *aTeam {
 	t.Helper()
-	book, err := rules.Open(t.TempDir(), func() []string { return []string{"computer"} })
+	repositoryOf := func(folder string) string { return coordinator.RepoKey(computer.New().Repository(folder)) }
+	book, err := rules.Open(t.TempDir(), func() []string { return []string{"computer"} }, repositoryOf)
 	if err != nil {
 		t.Fatal(err)
 	}

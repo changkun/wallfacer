@@ -326,7 +326,7 @@ func TestAgentTurn_SpecsArePushed(t *testing.T) {
 				scriptedTurn{stdout: agentReply("s1", "Nothing more to change.")},
 			)
 			landsBy(t, f.h, tc.land)
-			book, err := rules.Open(t.TempDir(), func() []string { return []string{"computer"} })
+			book, err := rules.Open(t.TempDir(), func() []string { return []string{"computer"} }, f.h.RepositoryOf)
 			if err == nil {
 				_, err = book.Take("computer", rules.Given{Rules: rules.Rules{Repositories: []string{"github.com/acme/*"}, Land: tc.rule}})
 			}
@@ -899,7 +899,7 @@ func TestAgentTurn_CountsForTheMonth(t *testing.T) {
 	testrepo.AtHost(t, ws, "git@github.com:acme/tally.git", false)
 	const reply = `{"type":"result","result":"Yes.","session_id":"s1","total_cost_usd":0.25,"usage":{"input_tokens":3,"output_tokens":4,"cache_read_input_tokens":5}}`
 	f := newTurnFixture(t, []string{ws}, scriptedTurn{stdout: reply}, scriptedTurn{stdout: strings.Replace(reply, "0.25", "0", 1)})
-	book, err := rules.Open(t.TempDir(), func() []string { return []string{"computer"} })
+	book, err := rules.Open(t.TempDir(), func() []string { return []string{"computer"} }, f.h.RepositoryOf)
 	if err == nil {
 		_, err = book.Take("computer", rules.Given{ID: "acme", Rules: rules.Rules{Repositories: []string{"github.com/acme/*"}}})
 	}

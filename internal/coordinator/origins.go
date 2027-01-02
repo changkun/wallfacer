@@ -10,10 +10,17 @@ import (
 )
 
 // Origins remembers which repository a folder is checked out from, for those who ask every
-// second: git is started for each question. The zero value knows none yet.
+// second: git is started for each question.
 type Origins struct {
+	ask func(folder string) string
+
 	mu    sync.Mutex
 	known map[string]origin
+}
+
+// NewOrigins returns one that knows none yet. ask returns the [RepoKey] of a folder.
+func NewOrigins(ask func(folder string) string) *Origins {
+	return &Origins{ask: ask, known: map[string]origin{}}
 }
 
 type origin struct {
@@ -24,7 +31,7 @@ type origin struct {
 // originCounts is how long an answer does. A folder seldom gets another remote.
 const originCounts = 10 * time.Minute
 
-// Of is [RepoKey], as of the last minutes.
+// Of returns the [RepoKey] of a folder, as of the last minutes.
 func (o *Origins) Of(folder string) string {
 	o.mu.Lock()
 	known, ok := o.known[folder]
@@ -32,12 +39,9 @@ func (o *Origins) Of(folder string) string {
 	if ok && time.Since(known.asked) < originCounts {
 		return known.repository
 	}
-	known = origin{RepoKey(folder), time.Now()}
+	known = origin{o.ask(folder), time.Now()}
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	if o.known == nil {
-		o.known = map[string]origin{}
-	}
 	o.known[folder] = known
 	return known.repository
 }

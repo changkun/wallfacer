@@ -16,6 +16,7 @@ import (
 	"latere.ai/x/wallfacer/internal/boardkey"
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/teamboard"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
@@ -36,6 +37,7 @@ const (
 // a folder is not enough: anybody can write one there. The workspaces that are not open count
 // as well, because the person can look at the server without having one open here.
 type readable struct {
+	code       place.Place
 	workspaces func() ([]workspace.Workspace, error)
 	// ask asks the host of the repository in a folder for the keys in it. It is boardkey.Find.
 	ask func(ctx context.Context, folder string) (boardkey.Keys, error)
@@ -140,7 +142,7 @@ func (r *readable) folders() (map[string][]string, error) {
 				continue
 			}
 			seen[folder] = true
-			if repo := coordinator.RepoKey(folder); repo != "" {
+			if repo := coordinator.RepoKey(r.code.Repository(folder)); repo != "" {
 				folders[repo] = append(folders[repo], folder)
 			}
 		}

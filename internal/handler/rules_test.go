@@ -16,7 +16,6 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/account"
-	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/notice"
 	"latere.ai/x/wallfacer/internal/rules"
@@ -39,10 +38,10 @@ type aTeam struct {
 // follows has a server follow the rules of an organization about the repository in folder.
 func (a *api) follows(t *testing.T, folder string) *aTeam {
 	t.Helper()
-	book, err := rules.Open(t.TempDir(), func() []string { return []string{"computer"} })
+	book, err := rules.Open(t.TempDir(), func() []string { return []string{"computer"} }, a.app.RepositoryOf)
 	must(t, err)
 	a.app.SetRules(book)
-	return &aTeam{a, book, coordinator.RepoKey(folder)}
+	return &aTeam{a, book, a.app.RepositoryOf(folder)}
 }
 
 // atHost is a repository with a remote that has a name.

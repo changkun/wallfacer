@@ -144,7 +144,7 @@ func TestChatChange_AloneNever(t *testing.T) {
 	const answer = "```task Export the week\nAs CSV.\n```"
 	for name, prepare := range map[string]func(t *testing.T, a *asked) (stdout string, sent map[string]any){
 		"under a rule": func(t *testing.T, a *asked) (string, map[string]any) {
-			book, err := rules.Open(t.TempDir(), func() []string { return []string{"computer"} })
+			book, err := rules.Open(t.TempDir(), func() []string { return []string{"computer"} }, a.h.RepositoryOf)
 			if err == nil {
 				_, err = book.Take("computer", rules.Given{Organization: "Acme", Rules: rules.Rules{Repositories: []string{"github.com/acme/*"}, Alone: rules.AloneNothing}})
 			}

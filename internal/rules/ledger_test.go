@@ -145,7 +145,7 @@ func TestLedger_OnTheDisk(t *testing.T) {
 	if err := os.WriteFile(path, []byte("{"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	b, err := rules.Open(dir, joined)
+	b, err := rules.Open(dir, joined, repositoryOf)
 	if err == nil || b.Given("c1").Number != 4 {
 		t.Errorf("with a broken ledger there are the rules number %d, and %v", b.Given("c1").Number, err)
 	}

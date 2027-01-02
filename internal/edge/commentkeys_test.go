@@ -23,6 +23,7 @@ import (
 	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/server/servertest"
 	"latere.ai/x/wallfacer/internal/speccomment"
@@ -52,7 +53,7 @@ func reading(t *testing.T, host string, access testrepo.Access) (r *readable, fo
 	t.Helper()
 	folder = testrepo.New(t, "a.md", "A")
 	testrepo.Behind(t, folder, commentedAt, host, access)
-	return &readable{ask: boardkey.Find, workspaces: func() ([]workspace.Workspace, error) {
+	return &readable{code: computer.New(), ask: boardkey.Find, workspaces: func() ([]workspace.Workspace, error) {
 		return []workspace.Workspace{{Folders: []string{folder}}}, nil
 	}}, folder
 }

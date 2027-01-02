@@ -17,6 +17,7 @@ import (
 	"latere.ai/x/wallfacer/internal/coordinator"
 	joining "latere.ai/x/wallfacer/internal/joining/client"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/server"
 	"latere.ai/x/wallfacer/internal/server/servertest"
@@ -64,7 +65,7 @@ func TestRulesOfTheTeam(t *testing.T) {
 	}
 	says := func(land rules.Land) {
 		t.Helper()
-		change := server.RulesChange{Number: page().Number, Rules: rules.Rules{Repositories: []string{coordinator.RepoKey(folder)}, Land: land}}
+		change := server.RulesChange{Number: page().Number, Rules: rules.Rules{Repositories: []string{coordinator.RepoKey(computer.New().Repository(folder))}, Land: land}}
 		if code := ada.Ask(http.MethodPut, "/rules", change, nil); code != http.StatusNoContent {
 			t.Fatalf("the rules are answered %d", code)
 		}
@@ -105,12 +106,12 @@ func TestRulesOfTheTeam(t *testing.T) {
 func TestRules_AreNotAskedForWhileTheServerIsOff(t *testing.T) {
 	team, ada := servertest.New(t)
 	hers, folder := inTeam(t, team, ada, testrepo.New(t, "a.md", "A"))
-	joined := openOrganizations(t.TempDir(), filepath.Join(hers.configDir, ".env"), nil)
+	joined := openOrganizations(t.TempDir(), filepath.Join(hers.configDir, ".env"), nil, computer.New())
 	m := (*joined.members.Load())[0]
 	token := heldToken{kept: joined.kept, of: m}
 	var on bool
 	k := &ruleKeeper{at: func() (joining.Server, string, bool) { return m.Server, token.value(), on }, computer: m.ID, book: joined.rules, version: "v1"}
-	change := server.RulesChange{Rules: rules.Rules{Repositories: []string{coordinator.RepoKey(folder)}, Land: rules.ByPull}}
+	change := server.RulesChange{Rules: rules.Rules{Repositories: []string{coordinator.RepoKey(computer.New().Repository(folder))}, Land: rules.ByPull}}
 	if code := ada.Ask(http.MethodPut, "/rules", change, nil); code != http.StatusNoContent {
 		t.Fatalf("the rules are answered %d", code)
 	}
@@ -162,7 +163,7 @@ func TestRules_AreNotAskedForWhileTheServerIsOff(t *testing.T) {
 func TestOpenOrganizations_WithABrokenFile(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, filepath.Join(dir, "rules.json"), "{")
-	if n := openOrganizations(dir, filepath.Join(dir, ".env"), nil).rules.Given("").Number; n != 0 {
+	if n := openOrganizations(dir, filepath.Join(dir, ".env"), nil, computer.New()).rules.Given("").Number; n != 0 {
 		t.Errorf("a broken file has the rules number %d", n)
 	}
 }

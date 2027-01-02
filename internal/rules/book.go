@@ -27,7 +27,7 @@ type Book struct {
 	path    string          // of the rules
 	spent   string          // the path of the ledger
 	joined  func() []string // see [Open]
-	origins coordinator.Origins
+	origins *coordinator.Origins
 
 	mu     sync.Mutex
 	held   []held // replaced as a whole
@@ -43,13 +43,17 @@ type held struct {
 // Open reads the book that is kept in a folder. joined returns the IDs that this computer has
 // at the servers of the organizations that it has joined, one for each, and the one of the
 // organization that it joined first at the beginning. Rules that were given to it under
-// another ID do not hold any more.
+// another ID do not hold any more. repositoryOf returns the repository that a folder is checked
+// out from, as coordinator.RepoKey does, and is asked again only after some minutes.
 //
 // With an error the book is there all the same. It is empty until the server gives the rules
 // again, and counts from now on in a ledger of another name, which the server adds to the
 // one that cannot be read.
-func Open(dir string, joined func() []string) (*Book, error) {
-	b := &Book{path: filepath.Join(dir, "rules.json"), spent: filepath.Join(dir, "spent.json"), joined: joined}
+func Open(dir string, joined func() []string, repositoryOf func(folder string) string) (*Book, error) {
+	b := &Book{
+		path: filepath.Join(dir, "rules.json"), spent: filepath.Join(dir, "spent.json"),
+		joined: joined, origins: coordinator.NewOrigins(repositoryOf),
+	}
 	var noRules, noLedger error
 	b.held, noRules = readHeld(b.path)
 	b.ledger, noLedger = readLedger(b.spent)

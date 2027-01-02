@@ -3,16 +3,13 @@
 
 package coordinator
 
-import (
-	"strings"
+import "strings"
 
-	"latere.ai/x/wallfacer/internal/pkg/gitorigin"
-)
-
-// RepoKey returns the key of the repository that folder is checked out from,
-// in the form of NormalizeRemoteURL. It is "" for a folder with no origin.
-func RepoKey(folder string) string {
-	return NormalizeRemoteURL(gitorigin.Address(folder))
+// RepoKey returns the key of the repository that a folder is checked out from,
+// in the form of NormalizeRemoteURL. It is "" for a folder with no remote. The
+// folder is asked as a place.Repository, whose package is above this one.
+func RepoKey(folder interface{ Address() string }) string {
+	return NormalizeRemoteURL(folder.Address())
 }
 
 // NormalizeRemoteURL canonicalizes a git remote URL into the cross-machine

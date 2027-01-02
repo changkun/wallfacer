@@ -1,17 +1,21 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-package coordinator
+package coordinator_test
 
 import (
 	"testing"
 
 	"latere.ai/x/pkg/cmdexec"
+
+	"latere.ai/x/wallfacer/internal/coordinator"
+	"latere.ai/x/wallfacer/internal/place/computer"
 )
 
 func TestRepoKey(t *testing.T) {
 	folder := t.TempDir()
-	if got := RepoKey(folder); got != "" {
+	repo := computer.New().Repository(folder)
+	if got := coordinator.RepoKey(repo); got != "" {
 		t.Errorf("a folder outside a repository has the key %q", got)
 	}
 	git := func(args ...string) {
@@ -21,11 +25,11 @@ func TestRepoKey(t *testing.T) {
 		}
 	}
 	git("init", "-q")
-	if got := RepoKey(folder); got != "" {
+	if got := coordinator.RepoKey(repo); got != "" {
 		t.Errorf("a repository without an origin has the key %q", got)
 	}
 	git("remote", "add", "origin", "git@github.com:acme/widgets.git")
-	if got, want := RepoKey(folder), "github.com/acme/widgets"; got != want {
+	if got, want := coordinator.RepoKey(repo), "github.com/acme/widgets"; got != want {
 		t.Errorf("RepoKey = %q, want %q", got, want)
 	}
 }
@@ -54,7 +58,7 @@ func TestNormalizeRemoteURL(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := NormalizeRemoteURL(c.in); got != c.want {
+			if got := coordinator.NormalizeRemoteURL(c.in); got != c.want {
 				t.Fatalf("NormalizeRemoteURL(%q) = %q, want %q", c.in, got, c.want)
 			}
 		})

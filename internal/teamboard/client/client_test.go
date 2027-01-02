@@ -14,6 +14,7 @@ import (
 	"latere.ai/x/wallfacer/internal/boardkey"
 	"latere.ai/x/wallfacer/internal/coordinator"
 	joining "latere.ai/x/wallfacer/internal/joining/client"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/server/servertest"
 	"latere.ai/x/wallfacer/internal/teamboard"
 	"latere.ai/x/wallfacer/internal/teamboard/client"
@@ -28,12 +29,16 @@ func of(team *servertest.Team, m servertest.Member) *client.Client {
 	return client.New(func() (joining.Server, string, bool) { return joining.Server(team.URL), c.Token, true })
 }
 
+func repositoryOf(folder string) string {
+	return coordinator.RepoKey(computer.New().Repository(folder))
+}
+
 // clone returns the folder of somebody who can do this with the repository in host.
 func clone(t *testing.T, host string, access testrepo.Access) (folder string, folders map[string]string) {
 	t.Helper()
 	folder = testrepo.New(t, "a.md", "A")
 	testrepo.Behind(t, folder, address, host, access)
-	return folder, map[string]string{coordinator.RepoKey(folder): folder}
+	return folder, map[string]string{repositoryOf(folder): folder}
 }
 
 func found(t *testing.T, folder string) teamboard.Found {
@@ -42,7 +47,7 @@ func found(t *testing.T, folder string) teamboard.Found {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return teamboard.Found{Keys: map[string]map[string]string{coordinator.RepoKey(folder): keys.Boards}}
+	return teamboard.Found{Keys: map[string]map[string]string{repositoryOf(folder): keys.Boards}}
 }
 
 func must[T any](v T, err error) func(*testing.T) T {
@@ -101,14 +106,14 @@ func TestABoardIsSharedByItsRepository(t *testing.T) {
 
 	before := found(t, adas)
 	ok(t, hers.Renew(ctx, id, all))
-	if repo := coordinator.RepoKey(adas); before.Keys[repo][id] == found(t, bobs).Keys[repo][id] {
+	if repo := repositoryOf(adas); before.Keys[repo][id] == found(t, bobs).Keys[repo][id] {
 		t.Error("the new key is the old one")
 	}
 	if seen := must(of(team, team.Add("Eve")).Show(ctx, before))(t); len(seen) != 0 {
 		t.Errorf("with the old key there is %+v", seen)
 	}
 	ok(t, hers.TakeDown(ctx, id, all))
-	if keys := found(t, bobs).Keys[coordinator.RepoKey(adas)]; len(keys) != 0 {
+	if keys := found(t, bobs).Keys[repositoryOf(adas)]; len(keys) != 0 {
 		t.Errorf("the board is gone, and its key is %v", keys)
 	}
 	if err := hers.TakeDown(ctx, id, all); !client.IsRefused(err, "not_found") {
@@ -124,20 +129,20 @@ func TestShare_LeavesNothingHalfDone(t *testing.T) {
 	folder, all := clone(t, host, testrepo.Write)
 	secret := testrepo.New(t, "a.md", "A")
 	testrepo.Behind(t, secret, "git@example.com:acme/secret.git", testrepo.New(t, "a.md", "A"), testrepo.Read)
-	all[coordinator.RepoKey(secret)] = secret
+	all[repositoryOf(secret)] = secret
 
 	_, err := hers.Share(t.Context(), "App", all)
-	if refused, is := errors.AsType[*client.KeyError](err); !is || refused.Repository != coordinator.RepoKey(secret) || !strings.Contains(err.Error(), "acme/secret") {
+	if refused, is := errors.AsType[*client.KeyError](err); !is || refused.Repository != repositoryOf(secret) || !strings.Contains(err.Error(), "acme/secret") {
 		t.Errorf("err = %v", err)
 	}
-	delete(all, coordinator.RepoKey(secret))
+	delete(all, repositoryOf(secret))
 	if _, err := hers.Share(t.Context(), " ", all); !client.IsRefused(err, "name_invalid") {
 		t.Errorf("without a name: %v", err)
 	}
-	if keys := found(t, folder).Keys[coordinator.RepoKey(folder)]; len(keys) != 0 {
+	if keys := found(t, folder).Keys[repositoryOf(folder)]; len(keys) != 0 {
 		t.Errorf("there is no board, and its keys are %v", keys)
 	}
-	all[coordinator.RepoKey(secret)] = secret
+	all[repositoryOf(secret)] = secret
 	if err := hers.Renew(t.Context(), "none", all); errors.Unwrap(err) == nil {
 		t.Errorf("new keys: %v", err)
 	}

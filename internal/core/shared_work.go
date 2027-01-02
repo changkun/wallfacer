@@ -33,7 +33,7 @@ func (a *App) showWork(ctx context.Context, team *Team) {
 	tick := time.NewTicker(constants.NeedsInterval)
 	defer tick.Stop()
 	var shown shownWork // nil while there is no connection
-	origins := new(coordinator.Origins)
+	origins := coordinator.NewOrigins(a.RepositoryOf)
 	for {
 		select {
 		case <-ctx.Done():

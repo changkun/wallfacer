@@ -20,6 +20,7 @@ import (
 	"latere.ai/x/wallfacer/internal/boardkey"
 	joining "latere.ai/x/wallfacer/internal/joining/client"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/teamboard"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
@@ -85,6 +86,7 @@ func TestReadable_FollowsWhatTheHostsSay(t *testing.T) {
 			{ID: "one", Folders: []string{app, again, local}},
 			{ID: "two", Folders: []string{again, secret, t.TempDir()}},
 		}}
+		h.code = computer.New()
 		h.workspaces = func() ([]workspace.Workspace, error) {
 			h.mu.Lock()
 			defer h.mu.Unlock()
@@ -163,6 +165,7 @@ func TestReadable_FollowsWhatTheHostsSay(t *testing.T) {
 func TestReadable_SaysNothingAboutTheMachine(t *testing.T) {
 	app, secret := checkout(t, "git@example.com:acme/app.git"), checkout(t, "git@example.com:acme/secret.git")
 	r := &readable{
+		code: computer.New(),
 		workspaces: func() ([]workspace.Workspace, error) {
 			return []workspace.Workspace{{Folders: []string{app, secret, t.TempDir()}}}, nil
 		},
@@ -218,6 +221,7 @@ func TestReadable_ReachesTheServer(t *testing.T) {
 func TestReadable_CountsTheTimeAsleep(t *testing.T) {
 	app := checkout(t, "git@example.com:acme/app.git")
 	r := &readable{
+		code: computer.New(),
 		workspaces: func() ([]workspace.Workspace, error) {
 			return []workspace.Workspace{{Folders: []string{app}}}, nil
 		},

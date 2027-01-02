@@ -56,7 +56,7 @@ func (a *App) FoldersOnGitHub(task *store.Task) []string {
 
 // repoOnGitHub returns the repository that a folder comes from.
 func (a *App) repoOnGitHub(folder string) (github.Repo, bool) {
-	return shipping.GitHub{Connection: a.github}.RepoOf(folder)
+	return shipping.GitHub{Connection: a.github, Code: a.place}.RepoOf(folder)
 }
 
 // ChangedOnGitHub returns those of FoldersOnGitHub that the task has changed, or has a pull

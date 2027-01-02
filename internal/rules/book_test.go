@@ -11,16 +11,23 @@ import (
 	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/look"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
+// repositoryOf is what a server asks about a folder.
+func repositoryOf(folder string) string {
+	return coordinator.RepoKey(computer.New().Repository(folder))
+}
+
 func open(t *testing.T, dir string, joined func() []string) *rules.Book {
 	t.Helper()
-	b, err := rules.Open(dir, joined)
+	b, err := rules.Open(dir, joined, repositoryOf)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,7 +196,7 @@ func TestBook_OnTheDisk(t *testing.T) {
 		t.Fatal(err)
 	}
 	joined := []string{"c1"}
-	broken, err := rules.Open(dir, func() []string { return joined })
+	broken, err := rules.Open(dir, func() []string { return joined }, repositoryOf)
 	if err == nil {
 		t.Error("a broken file has no rules, and nobody hears of it")
 	}

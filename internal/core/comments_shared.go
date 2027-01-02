@@ -12,7 +12,6 @@ import (
 	"strings"
 
 	"latere.ai/x/wallfacer/internal/comments"
-	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/speccomment"
@@ -49,7 +48,7 @@ func (b *Board) sharedComments(ctx context.Context) sharedComments {
 		s.me = PersonIn(ctx)
 	}
 	for _, folder := range b.Folders() {
-		switch repo := coordinator.RepoKey(folder); {
+		switch repo := b.RepositoryOf(folder); {
 		case repo == "", s.repos[repo] != "": // nobody else has it, or it is there twice
 		case team.CannotRead(repo):
 			s.unreadable = append(s.unreadable, repo)

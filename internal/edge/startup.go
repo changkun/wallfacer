@@ -110,7 +110,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	reg := metrics.NewRegistry()
 	connection := newGitHub(cfg.EnvFile)
 	signIn := newAccount(context.Background(), settings, cfg.Addr, configDir)
-	joined := openOrganizations(configDir, cfg.EnvFile, signIn.keeper)
+	joined := openOrganizations(configDir, cfg.EnvFile, signIn.keeper, code)
 	hookFiles, err := hookfile.Open(configDir)
 	if err != nil { // the person is asked again
 		logger.Main.Warn("which hooks of repositories are allowed is not known", "error", err)
@@ -404,7 +404,7 @@ func newRunner(configDir, tmpDir, envFile string, env envconfig.Config, wsMgr *w
 		Silence:          constants.AgentSilence,
 		Prompts:          prompts.NewManager(filepath.Join(configDir, "prompts")),
 		WorkspaceManager: wsMgr,
-		Host:             shipping.GitHub{Connection: connection},
+		Host:             shipping.GitHub{Connection: connection, Code: wsMgr.Code},
 		Rules:            book,
 		Hosted:           func() harness.Hosted { return atLatere.Agent(context.Background()) },
 		HookFiles:        hookFiles,

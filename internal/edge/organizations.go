@@ -13,9 +13,11 @@ import (
 	"latere.ai/x/pkg/wait"
 
 	"latere.ai/x/wallfacer/internal/auth/latere/login"
+	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/core"
 	joining "latere.ai/x/wallfacer/internal/joining/client"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
@@ -46,12 +48,14 @@ type organizations struct {
 }
 
 // openOrganizations reads which ones there are, and the rules that they have given. keeper has the
-// sign-in at Latere, and is nil where that has no place.
-func openOrganizations(configDir, envFile string, keeper *login.Keeper) *organizations {
+// sign-in at Latere, and is nil where that has no place. code is where the folders are that the rules
+// are about.
+func openOrganizations(configDir, envFile string, keeper *login.Keeper, code place.Place) *organizations {
 	o := &organizations{kept: joining.In(envFile), latere: openLatereOrganizations(configDir, keeper)}
 	o.read()
+	repositoryOf := func(folder string) string { return coordinator.RepoKey(code.Repository(folder)) }
 	var err error
-	if o.rules, err = rules.Open(configDir, o.computers); err != nil {
+	if o.rules, err = rules.Open(configDir, o.computers, repositoryOf); err != nil {
 		logger.Main.Warn("what this computer has kept of its organizations is lost until their servers say it again", "error", err)
 	}
 	return o

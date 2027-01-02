@@ -10,6 +10,7 @@ import (
 	"latere.ai/x/wallfacer/internal/boardkey"
 	"latere.ai/x/wallfacer/internal/coordinator"
 	joining "latere.ai/x/wallfacer/internal/joining/client"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/server/servertest"
 	"latere.ai/x/wallfacer/internal/teamboard"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
@@ -41,7 +42,7 @@ func TestKeysOfABoard(t *testing.T) {
 	hers, folder := inTeam(t, team, ada, host)
 	inTeam(t, team, bob, host)
 
-	id, err := hers.boards().Share(t.Context(), "App", map[string]string{coordinator.RepoKey(folder): folder})
+	id, err := hers.boards().Share(t.Context(), "App", map[string]string{coordinator.RepoKey(computer.New().Repository(folder)): folder})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,12 +54,12 @@ func TestKeysOfABoard(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	reads := &readable{workspaces: hers.workspaces, ask: boardkey.Find}
+	reads := &readable{code: computer.New(), workspaces: hers.workspaces, ask: boardkey.Find}
 	shower := keyShower{boards: hers.boards(), reads: reads}
 	if err := shower.renew(t.Context(), teamboard.Board{ID: id, Repositories: []string{"example.com/acme/other"}}); err == nil {
 		t.Error("a board gets new keys without one of its repositories")
 	}
-	if err := shower.renew(t.Context(), teamboard.Board{ID: id, Repositories: []string{coordinator.RepoKey(folder)}}); err != nil {
+	if err := shower.renew(t.Context(), teamboard.Board{ID: id, Repositories: []string{coordinator.RepoKey(computer.New().Repository(folder))}}); err != nil {
 		t.Fatal(err)
 	}
 	after, err := boardkey.Find(t.Context(), folder)

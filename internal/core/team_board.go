@@ -142,7 +142,7 @@ type teamSide struct{ *Board }
 
 var _ desk.Workspace = teamSide{}
 
-func (s teamSide) Repositories() map[string]string { return RepositoriesOf(s.Folders()) }
+func (s teamSide) Repositories() map[string]string { return s.RepositoriesOf(s.Folders()) }
 
 func (s teamSide) SharesSpecs(folder string) bool { return !s.keepsSpecs(folder) }
 
@@ -201,7 +201,7 @@ func (s teamSide) Begin(ctx context.Context, opts store.TaskCreateOptions, done 
 // byFolder returns the work that is for the folders of the workspace.
 func (b *Board) byFolder(work []teamboard.Work) map[string]teamboard.Work {
 	handed := map[string]teamboard.Work{}
-	for repository, folder := range RepositoriesOf(b.Folders()) {
+	for repository, folder := range b.RepositoriesOf(b.Folders()) {
 		i := slices.IndexFunc(work, func(w teamboard.Work) bool { return w.Repository == repository && w.IsSound() })
 		if i >= 0 {
 			handed[folder] = work[i]
@@ -210,12 +210,18 @@ func (b *Board) byFolder(work []teamboard.Work) map[string]teamboard.Work {
 	return handed
 }
 
+// RepositoryOf returns the repository that a folder is checked out from, as coordinator.RepoKey names
+// it. It is empty for a folder without an address at a host.
+func (a *App) RepositoryOf(folder string) string {
+	return coordinator.RepoKey(a.place.Repository(folder))
+}
+
 // RepositoriesOf returns the folders by the repository that they are checked out from. One
 // without an address at a host is missing.
-func RepositoriesOf(folders []string) map[string]string {
+func (a *App) RepositoriesOf(folders []string) map[string]string {
 	of := map[string]string{}
 	for _, folder := range slices.Backward(folders) {
-		if repository := coordinator.RepoKey(folder); repository != "" {
+		if repository := a.RepositoryOf(folder); repository != "" {
 			of[repository] = folder
 		}
 	}
@@ -272,7 +278,7 @@ func (s teamSide) HandOver(ctx context.Context, t *store.Task) ([]teamboard.Work
 		return nil, err
 	}
 	work := []teamboard.Work{}
-	for repository, folder := range RepositoriesOf(s.Folders()) {
+	for repository, folder := range s.RepositoriesOf(s.Folders()) {
 		if w, ok := handed[folder]; ok {
 			w.Repository = repository
 			work = append(work, w)

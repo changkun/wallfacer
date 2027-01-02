@@ -14,7 +14,6 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/attachment"
-	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/logger"
@@ -80,9 +79,9 @@ func (b *Board) ShareWorkspace(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failTeamBoardShown, nil)
 		return
 	}
-	folders := core.RepositoriesOf(ws.Folders)
+	folders := b.RepositoriesOf(ws.Folders)
 	for _, folder := range ws.Folders {
-		if coordinator.RepoKey(folder) == "" {
+		if b.RepositoryOf(folder) == "" {
 			failWith(w, r, failTeamFolderNoHost, nil, map[string]any{"folder": folder})
 			return
 		}
@@ -125,7 +124,7 @@ func (b *Board) TakeDownTeamBoard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := context.WithoutCancel(r.Context())
-	err := b.BoardsOfTeam(b.Record().Organization).TakeDown(ctx, d.Board(), core.RepositoriesOf(b.Folders()))
+	err := b.BoardsOfTeam(b.Record().Organization).TakeDown(ctx, d.Board(), b.RepositoriesOf(b.Folders()))
 	if err != nil && !teamboards.IsRefused(err, "not_found") {
 		failTeam(w, r, err, core.FailTeamAway)
 		return
@@ -381,7 +380,7 @@ func (h *Handler) ListTeamBoards(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failWorkspaceNotRead, err)
 		return
 	}
-	folders := core.RepositoriesOf(foldersOf(list))
+	folders := h.RepositoriesOf(foldersOf(list))
 	for _, board := range boards {
 		here := teamBoardHere{Board: board.Board, Organization: board.Organization, Missing: []string{}}
 		if ws := showing(list, board.ID); ws != nil {
@@ -426,12 +425,12 @@ func (h *Handler) OpenTeamBoard(w http.ResponseWriter, r *http.Request) {
 	}
 	board := boards[i]
 	for _, folder := range req.Folders {
-		if !slices.Contains(board.Repositories, coordinator.RepoKey(workspace.FromHome(folder))) {
+		if !slices.Contains(board.Repositories, h.RepositoryOf(workspace.FromHome(folder))) {
 			failWith(w, r, failTeamFolderOther, nil, map[string]any{"folder": folder})
 			return
 		}
 	}
-	known := core.RepositoriesOf(append(req.Folders, foldersOf(list)...))
+	known := h.RepositoriesOf(append(req.Folders, foldersOf(list)...))
 	if missing := missingFrom(known, board.Repositories); len(missing) > 0 {
 		failWith(w, r, failTeamFoldersMissing, nil, map[string]any{"repositories": missing})
 		return

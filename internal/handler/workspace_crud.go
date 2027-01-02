@@ -250,7 +250,7 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, core.FailNoTeam, nil)
 		return
 	}
-	if of := before.TeamBoard; of != nil && req.Folders != nil && !slices.Equal(slices.Sorted(maps.Keys(core.RepositoriesOf(req.Folders))), of.Repositories) {
+	if of := before.TeamBoard; of != nil && req.Folders != nil && !slices.Equal(slices.Sorted(maps.Keys(h.RepositoriesOf(req.Folders))), of.Repositories) {
 		fail(w, r, failTeamFolders, nil)
 		return
 	}
