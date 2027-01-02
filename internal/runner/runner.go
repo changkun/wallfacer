@@ -276,9 +276,9 @@ func (r *Runner) SyncWorktreesBackground(taskID uuid.UUID, prevStatus store.Task
 	})
 }
 
-// GenerateOversightBackground launches GenerateOversight in a goroutine
+// generateOversightBackground launches GenerateOversight in a goroutine
 // that Shutdown waits for.
-func (r *Runner) GenerateOversightBackground(taskID uuid.UUID) {
+func (r *Runner) generateOversightBackground(taskID uuid.UUID) {
 	r.taskBackground("oversight", taskID, func() { r.GenerateOversight(taskID) })
 }
 

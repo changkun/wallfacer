@@ -384,7 +384,7 @@ func (x *taskRun) waitAfter(next store.TaskStatus, err error) {
 	case x.task.IsPart():
 		x.leaveCopies(next)
 	case !x.hasOpenParts():
-		x.r.GenerateOversightBackground(x.id)
+		x.r.generateOversightBackground(x.id)
 	}
 }
 

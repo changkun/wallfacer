@@ -6,7 +6,6 @@ package runner
 import (
 	"context"
 	"fmt"
-	"maps"
 	"strconv"
 
 	"github.com/google/uuid"
@@ -146,16 +145,13 @@ func (t taskRecord) messagesRead() {
 	t.check("that messages were read", t.store.MessagesRead(t.ctx, t.id))
 }
 
-// saveTurn stores what an agent printed in a turn. The event for what it wrote
-// to stderr also carries the given fields.
-func (t taskRecord) saveTurn(turn int, res *agentResult, fields map[string]string) {
+// saveTurn stores what an agent printed in a turn.
+func (t taskRecord) saveTurn(turn int, res *agentResult) {
 	t.check("the output of a turn", t.store.SaveTurnOutput(t.id, turn, store.TurnOutput{Stdout: res.RawStdout, Stderr: res.RawStderr, Events: res.Events}))
 	if len(res.RawStderr) == 0 {
 		return
 	}
-	data := map[string]string{"stderr_file": fmt.Sprintf("turn-%04d.stderr.txt", turn), "turn": strconv.Itoa(turn)}
-	maps.Copy(data, fields)
-	t.event(store.EventTypeSystem, data)
+	t.event(store.EventTypeSystem, map[string]string{"stderr_file": fmt.Sprintf("turn-%04d.stderr.txt", turn), "turn": strconv.Itoa(turn)})
 }
 
 // move changes the task's status and records the change. The event is written

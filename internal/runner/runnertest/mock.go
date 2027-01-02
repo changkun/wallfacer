@@ -72,12 +72,8 @@ type MockRunner struct {
 
 	// On is what Computer answers; no program is on the zero one.
 	On harness.Computer
-	// Only are the accounts that may read the code in a folder; Computer then has no others.
-	Only map[string][]account.ID
 	// OfOrganization are the IDs of the workspaces that belong to an organization.
 	OfOrganization []string
-	// ReadBy has the folders whose code the agents outside of tasks were told that they read.
-	ReadBy [][]string
 
 	// What HandOver and TakeUp answer, and what TakeUp and DropBranch were asked.
 	Handed      map[string]teamboard.Work
@@ -505,9 +501,6 @@ func (m *MockRunner) GenerateTitleBackground(taskID uuid.UUID, _ string) {
 	m.mu.Unlock()
 }
 
-// GenerateOversightBackground is a no-op in the mock.
-func (m *MockRunner) GenerateOversightBackground(_ uuid.UUID) {}
-
 // Programs are the places of programs that are on this computer and that no test starts:
 // those of the harnesses, and of all of them when none is named.
 func Programs(ids ...harness.ID) harness.Binaries {
@@ -535,26 +528,10 @@ func Ready() harness.Computer {
 }
 
 // Computer returns On.
-func (m *MockRunner) Computer(in string, folders ...string) harness.Computer {
+func (m *MockRunner) Computer(in string, _ ...string) harness.Computer {
 	c := m.On
 	c.OfOrganization = slices.Contains(m.OfOrganization, in)
-	for _, folder := range folders {
-		c.Only = append(c.Only, m.Only[folder]...)
-	}
 	return c
-}
-
-func (m *MockRunner) reads(folders ...string) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.ReadBy = append(m.ReadBy, folders)
-}
-
-// Reading returns a race-safe snapshot of ReadBy.
-func (m *MockRunner) Reading() [][]string {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return slices.Clone(m.ReadBy)
 }
 
 // EnvFile returns the configured env file path.
@@ -570,7 +547,6 @@ func (m *MockRunner) Prompts() *prompts.Manager { return prompts.NewManager("") 
 // default returns ("", nil) so callers hit their deterministic fallback
 // path without signaling an error.
 func (m *MockRunner) GenerateCommitMessage(ctx context.Context, job runner.Job, data prompts.CommitData) (string, error) {
-	m.reads(job.Folders...)
 	if m.GenerateCommitMessageFn != nil {
 		return m.GenerateCommitMessageFn(ctx, job, data)
 	}
@@ -580,7 +556,6 @@ func (m *MockRunner) GenerateCommitMessage(ctx context.Context, job runner.Job, 
 // AssessDrift delegates to AssessDriftFn when set; the default returns a zero
 // verdict and nil error so tests that don't exercise drift stay simple.
 func (m *MockRunner) AssessDrift(ctx context.Context, in spec.DriftTestInput) (spec.DriftVerdict, error) {
-	m.reads(in.Folder)
 	if m.AssessDriftFn != nil {
 		return m.AssessDriftFn(ctx, in)
 	}
@@ -597,7 +572,6 @@ func (m *MockRunner) CheckAccount(ctx context.Context, account account.ID, with 
 
 // Answer delegates to AnswerFn when set; otherwise the agent says nothing.
 func (m *MockRunner) Answer(ctx context.Context, turn runner.AnswerTurn) (string, error) {
-	m.reads(turn.Folders...)
 	m.mu.Lock()
 	answer := m.AnswerFn
 	m.mu.Unlock()
@@ -617,7 +591,6 @@ func (m *MockRunner) AnswerFrom(answer func(ctx context.Context, turn runner.Ans
 // GenerateAgentSessionTitle delegates to GenerateAgentSessionTitleFn when
 // set; the default returns ("", nil) so callers skip the rename.
 func (m *MockRunner) GenerateAgentSessionTitle(ctx context.Context, job runner.Job, firstUserMessage string) (string, error) {
-	m.reads(job.Folders...)
 	if m.GenerateAgentSessionTitleFn != nil {
 		return m.GenerateAgentSessionTitleFn(ctx, job, firstUserMessage)
 	}

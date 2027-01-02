@@ -176,7 +176,7 @@ func (x *taskRun) keep(ctx context.Context, w *worker, turn int, res *agentResul
 	x.working--
 	var out *agentOutput
 	if res != nil { // a process ran
-		x.saveTurn(turn, res, nil)
+		x.saveTurn(turn, res)
 		out = res.Output
 	}
 	lost := w.talk.ID != "" && (errors.Is(err, errSessionLost) || errors.Is(err, errEmptyOutput))

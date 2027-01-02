@@ -95,9 +95,8 @@ type Interface interface {
 	// Background goroutine tracking.
 	PendingGoroutines() []string
 
-	// Title & oversight generation.
+	// Title generation.
 	GenerateTitleBackground(taskID uuid.UUID, prompt string)
-	GenerateOversightBackground(taskID uuid.UUID)
 
 	// GenerateCommitMessage has an agent write the message for a change that no task has made.
 	GenerateCommitMessage(ctx context.Context, job Job, data prompts.CommitData) (string, error)

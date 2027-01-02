@@ -127,7 +127,7 @@ func (t *agentTurn) ask(ctx context.Context, prompt string) (*agentOutput, error
 			}
 			*part.all = append(*part.all, *part.new...)
 		}
-		t.saveTurn(t.number, &t.printed, nil)
+		t.saveTurn(t.number, &t.printed)
 	}
 	if err == nil && cut(out) {
 		err = errCut
