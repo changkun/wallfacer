@@ -78,10 +78,9 @@ func newStaticWorkspaceHandler(t *testing.T, workspaces []string) *Board {
 	if err := os.WriteFile(envPath, []byte{}, 0644); err != nil {
 		t.Fatal(err)
 	}
-	r := runner.NewRunner(s, runner.RunnerConfig{
-		WorktreesDir: t.TempDir(),
-		EnvFile:      envPath,
-		Workspaces:   workspaces,
+	r := newRunner(t, s, runner.RunnerConfig{
+		EnvFile:    envPath,
+		Workspaces: workspaces,
 	})
 	t.Cleanup(s.WaitCompaction)
 	t.Cleanup(r.Shutdown)

@@ -18,8 +18,8 @@ import (
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gittree"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 // taskRun is one execution of a task: from its start until the task waits, is
@@ -237,7 +237,7 @@ func (x *taskRun) prepareWorktrees() error {
 	x.worktrees = x.task.WorktreePaths
 	ready := len(x.worktrees) > 0
 	for repo, worktree := range x.worktrees {
-		if (workcopy.Copy{Folder: repo, Dir: worktree}).State() == workcopy.Away {
+		if x.r.place.Copy(repo, worktree).Stands(x.ctx) == place.Away {
 			ready = false // on purpose
 		} else if err := checkWorktree(x.ctx, repo, worktree); err != nil {
 			logger.Runner.Warn("worktree needs repair", "task", x.id, "error", err)

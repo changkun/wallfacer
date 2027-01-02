@@ -15,7 +15,6 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 // hooksFor returns what runs at a moment on the work of a task in a folder. The error is a
@@ -38,11 +37,11 @@ func (r *Runner) hookFileFor(ctx context.Context, h home, task *store.Task, fold
 	switch {
 	case at == hooks.Done:
 		return r.hookFileToJudge(ctx, h, task, folder)
-	case isPlain(workcopy.Copy{Folder: folder, Dir: task.WorktreePaths[folder]}):
+	case r.place.Copy(folder, task.WorktreePaths[folder]).Plain():
 	case at == hooks.Made:
 		commit, err = computer.WorkBegins(ctx, task, folder)
 	case at == hooks.Landed:
-		for _, on := range landedLast(task) {
+		for _, on := range r.landedLast(task) {
 			if on.folder == folder {
 				commit = on.commit
 			}
@@ -144,7 +143,7 @@ func (r *Runner) NewWorkHeld(ctx context.Context, key string) (*hookfile.File, e
 // work begins.
 func (r *Runner) hookFilesNow(ctx context.Context, h home, folder string) ([]*hookfile.File, error) {
 	commits := []string{""}
-	if isRepository(folder) {
+	if r.place.Repository(folder).HasCommit() {
 		begins, err := gitref.Tip(ctx, folder, "HEAD")
 		if err != nil {
 			return nil, err

@@ -17,6 +17,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/preview"
 	"latere.ai/x/wallfacer/internal/preview/previewtest"
 	"latere.ai/x/wallfacer/internal/runner"
@@ -163,13 +164,13 @@ func TestFiles_Stay(t *testing.T) {
 				git(t, wt, "init", "-q", "inside")
 				writeFile(t, filepath.Join(wt, "inside", "a"), "a")
 			},
-			why: func(err error) bool { _, ok := errors.AsType[*runner.Nested](err); return ok },
+			why: func(err error) bool { _, ok := errors.AsType[*place.Nested](err); return ok },
 		},
 		"a merge half way": {
 			prepare: func(_ *store.Task, wt string) {
 				writeFile(t, filepath.Join(git(t, wt, "rev-parse", "--absolute-git-dir"), "MERGE_HEAD"), testrepo.Tip(t, wt, "HEAD")+"\n")
 			},
-			why: func(err error) bool { _, ok := errors.AsType[*runner.Unfinished](err); return ok },
+			why: func(err error) bool { _, ok := errors.AsType[*place.Unfinished](err); return ok },
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -192,7 +193,7 @@ func TestFiles_Stay(t *testing.T) {
 	t.Run("a folder without git", func(t *testing.T) {
 		b := newBench(t, []string{plain}, nil)
 		task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
-		if err := b.PutFilesAway(t.Context(), task.ID); !errors.Is(err, runner.ErrFilesOnlyHere) {
+		if err := b.PutFilesAway(t.Context(), task.ID); !errors.Is(err, place.ErrFilesOnlyHere) {
 			t.Errorf("the answer is %v", err)
 		}
 		if !exists(wt) {

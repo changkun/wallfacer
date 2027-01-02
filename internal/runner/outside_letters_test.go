@@ -19,6 +19,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
@@ -583,7 +584,7 @@ func TestEdge_AFinishedTaskGoesOn(t *testing.T) {
 	if got.Status != store.TaskStatusDone || len(got.Merges) != 2 || got.Merges[0].Commits[repo] == got.Merges[1].Commits[repo] {
 		t.Fatalf("status %s, merges %+v: %s", got.Status, got.Merges, b.events(task, store.EventTypeError))
 	}
-	commits, err := runner.TaskCommits(t.Context(), b.store, task.ID)
+	commits, err := runner.TaskCommits(t.Context(), computer.New(), b.store, task.ID)
 	if err != nil || len(commits) != 2 {
 		t.Errorf("%d commits on record (%v), want those of both landings", len(commits), err)
 	}

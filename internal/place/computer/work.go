@@ -28,7 +28,10 @@ import (
 )
 
 // work is what was done for a task on this computer.
-type work struct{ task *store.Task }
+type work struct {
+	task  *store.Task
+	rooms string // see [computer]
+}
 
 // Patches has the content of a working copy against the commit that the work begins from, whether
 // it is committed or not.

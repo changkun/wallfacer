@@ -67,7 +67,7 @@ func TestAsk(t *testing.T) {
 	}
 	var events, stdout, stderr bytes.Buffer
 	began := 0
-	exit, err := computer.With(p).Ask(t.Context(), run, place.Told{
+	exit, err := computer.With(p, "").Ask(t.Context(), run, place.Told{
 		Agent: harness.Listen(harness.Claude, &events),
 		Began: func(stop func()) {
 			if began++; events.Len()+stdout.Len()+stderr.Len() > 0 {
@@ -97,7 +97,7 @@ func TestAsk(t *testing.T) {
 func TestAskWhereNobodyWorks(t *testing.T) {
 	gone := &harness.NotInstalledError{}
 	told := place.Told{Agent: harness.Listen(harness.Claude, io.Discard), Began: func(func()) { t.Error("an agent has begun") }}
-	_, err := computer.With(&program{refused: gone}).Ask(t.Context(), place.Run{}, told)
+	_, err := computer.With(&program{refused: gone}, "").Ask(t.Context(), place.Run{}, told)
 	if _, is := errors.AsType[*place.NotStarted](err); !is || !errors.Is(err, gone) || err.Error() != gone.Error() {
 		t.Errorf("the reason is %v, want that of the program", err)
 	}
@@ -115,7 +115,7 @@ func TestAskWhenTheEndIsNotKnown(t *testing.T) {
 		"how it has ended":      {stdout: strings.NewReader(says + "\n"), stderr: strings.NewReader(""), ended: lost},
 	} {
 		agent := harness.Listen(harness.Claude, io.Discard)
-		_, err := computer.With(p).Ask(t.Context(), place.Run{}, place.Told{Agent: agent})
+		_, err := computer.With(p, "").Ask(t.Context(), place.Run{}, place.Told{Agent: agent})
 		if _, is := errors.AsType[*place.NotStarted](err); err == nil || is {
 			t.Errorf("%s: the error is %v", name, err)
 		}
@@ -125,18 +125,18 @@ func TestAskWhenTheEndIsNotKnown(t *testing.T) {
 	}
 	// Without the rest of the warnings the answer is the same.
 	p := &program{stdout: strings.NewReader(says), stderr: &broken{"a warning"}}
-	if _, err := computer.With(p).Ask(t.Context(), place.Run{}, place.Told{Agent: harness.Listen(harness.Claude, io.Discard)}); err != nil {
+	if _, err := computer.With(p, "").Ask(t.Context(), place.Run{}, place.Told{Agent: harness.Listen(harness.Claude, io.Discard)}); err != nil {
 		t.Errorf("the run fails with %v", err)
 	}
 }
 
 func TestRunning(t *testing.T) {
 	p := &program{}
-	if got, err := computer.With(p).Running(t.Context()); err != nil || !slices.Equal(got, []place.Running{{Name: "a", Task: "t1"}, {Name: "b"}}) {
+	if got, err := computer.With(p, "").Running(t.Context()); err != nil || !slices.Equal(got, []place.Running{{Name: "a", Task: "t1"}, {Name: "b"}}) {
 		t.Errorf("%+v work (%v)", got, err)
 	}
 	p.refused = errors.New("no list")
-	if _, err := computer.With(p).Running(t.Context()); !errors.Is(err, p.refused) {
+	if _, err := computer.With(p, "").Running(t.Context()); !errors.Is(err, p.refused) {
 		t.Errorf("the error is %v", err)
 	}
 	if got, err := computer.New().Running(t.Context()); err != nil || len(got) > 0 {

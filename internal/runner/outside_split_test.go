@@ -14,6 +14,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
@@ -424,7 +425,7 @@ func TestParts_TheWholeIsLookedAtInTheEnd(t *testing.T) {
 		t.Errorf("in the end the task has the runs %q after %d turns, and %d summaries", outcomes(got), got.Turns, len(b.launches())-len(b.taskLaunches()))
 	}
 	part := b.part(lead, "a")
-	if commits, err := runner.TaskCommits(t.Context(), b.store, part.ID); len(part.Hooks) > 0 || len(commits) > 0 || err != nil {
+	if commits, err := runner.TaskCommits(t.Context(), computer.New(), b.store, part.ID); len(part.Hooks) > 0 || len(commits) > 0 || err != nil {
 		t.Errorf("the part has the runs %q and the commits %v, %v", outcomes(part), commits, err)
 	}
 	if files := readFile(has); !exists(filepath.Join(b.taskDir(lead), "board.json")) || !strings.Contains(files, "inbox") || strings.Contains(files, "board.json") {

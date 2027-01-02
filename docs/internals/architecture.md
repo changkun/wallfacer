@@ -95,13 +95,14 @@ Beside this server, the same program contains one for several people, who sign i
 
 ### The Border to the Code
 
-`internal/place` is the border between what Wallfacer decides and where the code is. A `place.Place` answers for a folder as git knows it (`Repository`), for the files in it (`Files`) and for the work of a task (`Work`), has agents work there (`Ask`), and runs the commands of hooks (`Check`), the programs of an app (`Serve`) and a command whose output is read (`Print`). `internal/place/computer` is this computer, and the only place so far. `edge` makes one for the whole server, because it counts the agents that work at the same time (`computer.With`). It gives it to the runner and to the list of workspaces (`workspace.Config`), where `core`, the chats and the specs find it. Later [the same core works on a server](../../specs/shared/places.md), where the code is on another machine.
+`internal/place` is the border between what Wallfacer decides and where the code is. A `place.Place` answers for a folder as git knows it (`Repository`), for the files in it (`Files`) and for the work of a task (`Work`), makes the working copies that tasks have of folders (`Copies`), has agents work there (`Ask`), and runs the commands of hooks (`Check`), the programs of an app (`Serve`) and a command whose output is read (`Print`). `internal/place/computer` is this computer, and the only place so far. `edge` makes one for the whole server, because it counts the agents that work at the same time and has the folder of all working copies (`computer.With`). It gives it to the runner and to the list of workspaces (`workspace.Config`), where `core`, the chats and the specs find it. Later [the same core works on a server](../../specs/shared/places.md), where the code is on another machine.
 
 | Asked through the border | Still beside it |
 |---|---|
 | The branches and the remote of a folder, and who changed a line last | Bringing a branch and that of the remote together, in `runner` |
-| What a task has changed, whether its files are there, are put away or have landed | Making, repairing, landing and removing working copies, in `runner` |
+| What a task has changed, whether its files are there, are put away or have landed | Landing and syncing working copies, in `runner` |
 | Which working copies are lost or in conflict, and how far they are behind | Writing the files that an agent has to read, in `runner` |
+| Making a working copy, repairing it, putting its files away and removing it ([Creating a Working Copy](git-worktrees.md#creating-a-working-copy)) | |
 | Switching a branch, committing a file that was saved in the explorer, and pushing a branch | |
 | The versions of specs: what a chat has written, its commit and its undo, the archive, and the log of a folder (`Versions`) | |
 | What the commits of a [pull request](shipping.md) change, and what an agent without tools [asks to see](automation.md) of a commit (`Committed`) | |

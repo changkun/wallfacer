@@ -36,7 +36,7 @@ func newHandlerAsking(t testing.TB, s *store.Store, r runner.Interface, configDi
 
 // answeredBy has the agents of the workspaces be those of a test.
 func answeredBy(m *workspace.Manager, agents executor.Backend) *workspace.Manager {
-	m.Code = computer.With(agents)
+	m.Code = computer.With(agents, "")
 	return m
 }
 
@@ -60,4 +60,12 @@ func openTestBoard(t testing.TB, h *Handler, workspace string) *Board {
 		testwait.For(t, func() bool { return len(h.PendingBackground()) == 0 })
 	})
 	return &Board{Board: b, api: h}
+}
+
+// newRunner returns a runner that has its working copies in a folder of the test.
+func newRunner(t testing.TB, s *store.Store, cfg runner.RunnerConfig) *runner.Runner {
+	t.Helper()
+	cfg.WorktreesDir = t.TempDir()
+	cfg.Code = computer.With(nil, cfg.WorktreesDir)
+	return runner.NewRunner(s, cfg)
 }

@@ -23,6 +23,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/gitchanges"
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workcopy"
@@ -83,7 +84,7 @@ func (l *landing) putInOrder(ctx context.Context, task *store.Task, p *share) er
 		}
 		return dropChanges(ctx, p.worktree, "HEAD")
 	}
-	return l.sentBack(canBeCommitted(ctx, p.folder, p.worktree), p, "")
+	return l.sentBack(l.r.place.Copy(p.folder, p.worktree).Whole(ctx), p, "")
 }
 
 // sentBack has the agent of a landing put right what keeps a commit from having all of its work.
@@ -103,12 +104,12 @@ func (l *landing) sentBack(err error, p *share, branch string) error {
 // of its work, as the rest of a sentence, and to its person what the agent has left there. Both
 // are empty when it is not up to the agent.
 func whatToFinish(err error, worktree, name, branch string) (text, note string) {
-	if half, ok := errors.AsType[*Unfinished](err); ok {
+	if half, ok := errors.AsType[*place.Unfinished](err); ok {
 		return fmt.Sprintf("`git %[1]s` is not finished in %[2]s. Finish it, or take it back with `git %[1]s --abort`, "+
 				"so that your branch has all of your work.", half.Command, worktree),
 			fmt.Sprintf("The agent has left an unfinished git %s in %s.", half.Command, name)
 	}
-	if own, ok := errors.AsType[*Nested](err); ok {
+	if own, ok := errors.AsType[*place.Nested](err); ok {
 		return fmt.Sprintf("there are git repositories inside %s that you have made: %s. "+
 				"The commit would not have the files in them. If they belong to your work, remove the `.git` of each. If not, delete them or have git ignore them.",
 				worktree, strings.Join(own.Inside, ", ")),
@@ -120,44 +121,6 @@ func whatToFinish(err error, worktree, name, branch string) (text, note string) 
 			fmt.Sprintf("The agent has left the branch of the task in %s.", name)
 	}
 	return "", ""
-}
-
-// An Unfinished says that the agent of a task has left a command of git half way.
-type Unfinished struct{ Command, Folder string }
-
-func (e *Unfinished) Error() string {
-	return fmt.Sprintf("git %s is not finished in %s", e.Command, filepath.Base(e.Folder))
-}
-
-// A Nested says that there are repositories inside the working copy of a folder, whose files a
-// commit would leave out.
-type Nested struct {
-	Folder string
-	Inside []string
-}
-
-func (e *Nested) Error() string {
-	return fmt.Sprintf("%s has repositories of their own inside: %s", filepath.Base(e.Folder), strings.Join(e.Inside, ", "))
-}
-
-// canBeCommitted returns an [Unfinished] or a [Nested] when a commit would not have all of the
-// work.
-func canBeCommitted(ctx context.Context, folder, worktree string) error {
-	command, err := gitbranch.Unfinished(ctx, worktree)
-	if err != nil {
-		return err
-	}
-	if command != "" {
-		return &Unfinished{command, folder}
-	}
-	inside, err := gitbranch.Nested(ctx, worktree)
-	if err != nil {
-		return err
-	}
-	if len(inside) > 0 {
-		return &Nested{folder, inside}
-	}
-	return nil
 }
 
 // dropChanges removes everything from a worktree that is not in a commit, except
@@ -276,7 +239,7 @@ func (r *Runner) commitAll(ctx context.Context, task *store.Task, msg string) er
 	copies := task.WorktreePaths
 	for _, folder := range slices.Sorted(maps.Keys(copies)) {
 		dir := copies[folder]
-		err := canBeCommitted(ctx, folder, dir)
+		err := r.place.Copy(folder, dir).Whole(ctx)
 		if err == nil && !foldercopy.Is(dir) {
 			err = returnToBranch(ctx, folder, dir, task.BranchName)
 		}

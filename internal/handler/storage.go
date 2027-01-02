@@ -12,6 +12,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/runner"
 )
@@ -81,9 +82,9 @@ func (h *Handler) FreeStorage(w http.ResponseWriter, r *http.Request) {
 
 // stays is whether the files of a task were kept on purpose.
 func stays(err error) bool {
-	_, half := errors.AsType[*runner.Unfinished](err)
-	_, nested := errors.AsType[*runner.Nested](err)
-	return half || nested || errors.Is(err, runner.ErrFilesInUse) || errors.Is(err, runner.ErrFilesOnlyHere)
+	_, half := errors.AsType[*place.Unfinished](err)
+	_, nested := errors.AsType[*place.Nested](err)
+	return half || nested || errors.Is(err, runner.ErrFilesInUse) || errors.Is(err, place.ErrFilesOnlyHere)
 }
 
 // stored returns what all working copies take, and the tasks of the asking person that have

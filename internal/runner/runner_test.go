@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
@@ -45,6 +46,7 @@ func setupTestRunner(t *testing.T, workspaces []string) (*store.Store, *Runner) 
 	}
 
 	runner := NewRunner(s, RunnerConfig{
+		Code:         computer.With(nil, worktreesDir),
 		EnvFile:      "",
 		Workspaces:   workspaces,
 		WorktreesDir: worktreesDir,

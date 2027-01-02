@@ -25,7 +25,16 @@ import (
 	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
-func TestMain(m *testing.M) { os.Exit(testenv.RunIsolated(m)) }
+func TestMain(m *testing.M) {
+	if os.Getenv(works) != "" { // see TestCopies_WhereAProgramStillWorks
+		time.Sleep(time.Minute)
+		return
+	}
+	os.Exit(testenv.RunIsolated(m))
+}
+
+// works is set for a program that only is there, which the binary of these tests is as well.
+const works = "PLACE_TEST_WORKS"
 
 // git runs git in a folder and returns what it prints.
 var git = testrepo.Git

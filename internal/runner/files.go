@@ -4,35 +4,26 @@
 package runner
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
 	"maps"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/google/uuid"
-	"golang.org/x/sync/errgroup"
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
-	"latere.ai/x/wallfacer/internal/pkg/folderlist"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
-// Why the files of a task stay where they are.
-var (
-	ErrFilesInUse = errors.New("something works with the files of the task")
-	// The copy of a folder without git has no repository that its files could come from again.
-	ErrFilesOnlyHere = errors.New("the files of the task are nowhere else")
-)
+// ErrFilesInUse is why the files of a task stay where they are, as one of [place.CopiedWork] is.
+var ErrFilesInUse = errors.New("something works with the files of the task")
 
 // uses counts who works with the files of a task outside of its runs, which its status tells.
 type uses struct {
@@ -73,7 +64,7 @@ func (r *Runner) UseFiles(task *store.Task) (release func(), err error) {
 
 // PutFilesAway deletes the files of a task's working copies until something needs them again.
 // The repositories of the copies stay, with what was not committed, and only what git ignores
-// is lost. The error is an [Unfinished] or a [Nested] when they could not bring the rest back.
+// is lost. The error is a [place.Unfinished] or a [place.Nested] when they could not bring the rest back.
 func (r *Runner) PutFilesAway(ctx context.Context, taskID uuid.UUID) error {
 	defer r.copies.Lock(taskID)()
 	t := r.record(taskID)
@@ -86,51 +77,18 @@ func (r *Runner) PutFilesAway(ctx context.Context, taskID uuid.UUID) error {
 
 // putFilesAway is PutFilesAway for a caller that holds the lock of the task.
 func (r *Runner) putFilesAway(ctx context.Context, t taskRecord, task *store.Task) error {
-	dir := r.copiesOf(t.id)
+	dir := r.place.Room(t.id.String())
 	if task.Status.IsAtWork() || r.uses.any(t.id) || r.previews.RunsIn(dir) {
 		return ErrFilesInUse
 	}
-	here := filesHere(task)
-	for _, c := range here {
-		if foldercopy.Is(c.Dir) || !isRepository(c.Folder) {
-			return ErrFilesOnlyHere
-		}
-		if err := canBeCommitted(ctx, c.Folder, c.Dir); err != nil {
-			return err
-		}
-	}
-	if len(here) == 0 {
-		return nil
-	}
-	aside, err := os.MkdirTemp(r.worktreesDir, removedPrefix)
-	if err != nil {
+	left, err := r.place.Work(task).PutAway(ctx)
+	defer r.deleteInBackground(ctx, left)
+	if err != nil || left == "" {
 		return err
-	}
-	defer r.deleteInBackground(aside)
-	for _, c := range here {
-		if err := c.PutAway(ctx, aside); err != nil {
-			return err
-		}
 	}
 	r.previews.StopIn(dir) // none runs; what was installed for them is gone
 	t.note("The files of the working copy were deleted to free disk space. The changes are kept and restored when the task continues. Files that git ignores, such as installed packages, are not.")
 	return nil
-}
-
-// copiesOf returns the folder that has everything of a task's working copies.
-func (r *Runner) copiesOf(task uuid.UUID) string {
-	return filepath.Join(r.worktreesDir, task.String())
-}
-
-// filesHere returns the working copies of a task whose files are on the disk.
-func filesHere(task *store.Task) []workcopy.Copy {
-	var here []workcopy.Copy
-	for _, folder := range slices.Sorted(maps.Keys(task.WorktreePaths)) {
-		if dir := task.WorktreePaths[folder]; onDisk(dir) {
-			here = append(here, workcopy.Copy{Folder: folder, Dir: dir})
-		}
-	}
-	return here
 }
 
 // StartPuttingFilesAway puts away the files that nobody has needed for long when a workspace
@@ -146,7 +104,7 @@ func (r *Runner) putIdleFilesAway(ctx context.Context, s *store.Store) {
 		if ctx.Err() != nil {
 			return
 		}
-		if len(filesHere(&listed)) == 0 {
+		if !r.place.Work(&listed).CanGo() {
 			continue
 		}
 		func() {
@@ -162,7 +120,7 @@ func (r *Runner) putIdleFilesAway(ctx context.Context, s *store.Store) {
 			switch {
 			case err == nil:
 				logger.Runner.Info("the files of an idle task are put away", "task", task.ID)
-			case errors.Is(err, ErrFilesInUse), errors.Is(err, ErrFilesOnlyHere):
+			case errors.Is(err, ErrFilesInUse), errors.Is(err, place.ErrFilesOnlyHere):
 			default:
 				logger.Runner.Info("the files of an idle task stay", "task", task.ID, "why", err)
 			}
@@ -173,17 +131,12 @@ func (r *Runner) putIdleFilesAway(ctx context.Context, s *store.Store) {
 // nothingOnlyHere fails when a copy has files that would be lost with it. Nobody has asked for
 // these files to go, so a doubt keeps them.
 func (r *Runner) nothingOnlyHere(ctx context.Context, task *store.Task) error {
-	for _, c := range filesHere(task) {
-		if foldercopy.Is(c.Dir) {
-			return ErrFilesOnlyHere
-		}
-		only, err := c.OnlyHere(ctx)
-		if err != nil {
-			return fmt.Errorf("look for files that are only in the working copy of %s: %w", c.Folder, err)
-		}
-		if len(only) > 0 {
-			return fmt.Errorf("only in the working copy of %s: %s", c.Folder, strings.Join(only, ", "))
-		}
+	only, err := r.place.Work(task).OnlyHere(ctx)
+	if err != nil {
+		return err
+	}
+	for _, folder := range slices.Sorted(maps.Keys(only)) {
+		return fmt.Errorf("only in the working copy of %s: %s", folder, strings.Join(only[folder], ", "))
 	}
 	return nil
 }
@@ -198,58 +151,17 @@ type TaskFiles struct {
 // DiskUse returns what the working copies of each task take, and what belongs to tasks that no
 // open workspace knows. It reads every folder, which can take a few seconds.
 func (r *Runner) DiskUse(ctx context.Context) (known []TaskFiles, others int64, err error) {
-	entries, err := folderlist.Read(r.worktreesDir)
+	sizes, others, err := r.place.Sizes(ctx)
 	if err != nil {
 		return nil, 0, err
 	}
-	sizes := make([]int64, len(entries))
-	var reads errgroup.Group
-	reads.SetLimit(8) // as many as a disk answers well
-	for i, entry := range entries {
-		reads.Go(func() (err error) {
-			sizes[i], err = sizeOf(ctx, filepath.Join(r.worktreesDir, entry.Name()))
-			return err
-		})
-	}
-	if err := reads.Wait(); err != nil {
-		return nil, 0, err
-	}
-	for i, entry := range entries {
-		id, err := uuid.Parse(entry.Name())
-		if err != nil {
-			others += sizes[i]
-			continue
-		}
+	for _, id := range slices.SortedFunc(maps.Keys(sizes), func(a, b uuid.UUID) int { return bytes.Compare(a[:], b[:]) }) {
 		task, err := r.homeOf(id).store.GetTask(ctx, id)
 		if err != nil {
-			others += sizes[i]
+			others += sizes[id]
 			continue
 		}
-		here := filesHere(task)
-		known = append(known, TaskFiles{Task: id, Bytes: sizes[i], Here: slices.ContainsFunc(here, func(c workcopy.Copy) bool { return !foldercopy.Is(c.Dir) })})
+		known = append(known, TaskFiles{Task: id, Bytes: sizes[id], Here: r.place.Work(task).CanGo()})
 	}
 	return known, others, nil
-}
-
-// sizeOf adds up the files below a folder. One that goes meanwhile or cannot be read does not
-// count.
-func sizeOf(ctx context.Context, dir string) (int64, error) {
-	var bytes int64
-	err := filepath.WalkDir(dir, func(_ string, d fs.DirEntry, err error) error {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		var info fs.FileInfo
-		if err == nil && !d.IsDir() {
-			info, err = d.Info()
-		}
-		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, fs.ErrPermission) {
-			return nil
-		}
-		if info != nil {
-			bytes += info.Size()
-		}
-		return err
-	})
-	return bytes, err
 }

@@ -47,7 +47,7 @@ func setupRunnerWithCmd(t testing.TB, workspaces []string, cmd agentCmd) (*store
 	if err := os.MkdirAll(worktreesDir, 0755); err != nil {
 		t.Fatal(err)
 	}
-	r := NewRunner(s, RunnerConfig{Code: computer.With(cmd.backend(t)), Workspaces: workspaces, WorktreesDir: worktreesDir})
+	r := NewRunner(s, RunnerConfig{Code: computer.With(cmd.backend(t), worktreesDir), Workspaces: workspaces, WorktreesDir: worktreesDir})
 	t.Cleanup(func() { r.Shutdown() })
 	return s, r
 }
@@ -432,7 +432,7 @@ func TestSyncWorktreesConflictKeepsUncommittedChanges(t *testing.T) {
 func setupRunnerWithMockBackend(t testing.TB, workspaces []string, mock *MockSandboxBackend) (*store.Store, *Runner) {
 	t.Helper()
 	s, r := setupRunnerWithCmd(t, workspaces, program("true")) // "true" for rm/kill calls, not used
-	r.place = computer.With(mock)
+	r.place = computer.With(mock, r.worktreesDir)
 	return s, r
 }
 

@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 )
@@ -70,7 +71,7 @@ func TestCommitPipelinePersistsCommitHistoryBeforeCleanup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	persisted, err := TaskCommits(ctx, reopened, task.ID)
+	persisted, err := TaskCommits(ctx, computer.New(), reopened, task.ID)
 	if err != nil || len(persisted) != 2 {
 		t.Fatalf("history unreadable after restart: %v", err)
 	}
@@ -93,7 +94,7 @@ func TestTaskCommitsAmendRetryAndMultipleRepositories(t *testing.T) {
 	if err := s.UpdateTaskWorktrees(ctx, task.ID, paths, branch); err != nil {
 		t.Fatal(err)
 	}
-	if commits, err := TaskCommits(ctx, s, task.ID); err != nil || len(commits) != 0 {
+	if commits, err := TaskCommits(ctx, computer.New(), s, task.ID); err != nil || len(commits) != 0 {
 		t.Fatal("unchanged worktree included base commits")
 	}
 	writeCommit := func(repo, content string, amend bool) {
@@ -115,7 +116,7 @@ func TestTaskCommitsAmendRetryAndMultipleRepositories(t *testing.T) {
 	}
 	writeCommit(a, "amended", true)
 	writeCommit(b, "other repository", false)
-	live, err := TaskCommits(ctx, s, task.ID)
+	live, err := TaskCommits(ctx, computer.New(), s, task.ID)
 	if err != nil || len(live) != 2 || live[0].Subject != "amended" || live[1].Subject != "other repository" {
 		t.Fatalf("commits %+v, %v, want those of both repositories as they are now", live, err)
 	}
@@ -188,7 +189,7 @@ func TestCommitHistorySnapshotAndEmptyRepositoryE2E(t *testing.T) {
 			if err != nil || string(content) != "first implementation\n" {
 				t.Fatalf("work did not reach original workspace: %v", err)
 			}
-			commits, err := TaskCommits(ctx, s, task.ID)
+			commits, err := TaskCommits(ctx, computer.New(), s, task.ID)
 			if err != nil || len(commits) != 1 || !strings.Contains(commits[0].Patch, "+first implementation") {
 				t.Fatalf("snapshot history lost or included synthetic root: %v", err)
 			}
@@ -250,14 +251,14 @@ func TestTaskCommitsWhileTheWorktreeGoes(t *testing.T) {
 	if err := s.SaveTaskCommits(task.ID, []store.TaskCommit{{Repository: repo, Hash: "a1", Subject: "saved before"}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := TaskCommits(ctx, s, task.ID); err == nil {
+	if _, err := TaskCommits(ctx, computer.New(), s, task.ID); err == nil {
 		t.Error("the broken worktree of a task that goes on is not reported")
 	}
 	for _, status := range []store.TaskStatus{store.TaskStatusCommitting, store.TaskStatusDone, store.TaskStatusCancelled} {
 		if err := s.ForceUpdateTaskStatus(ctx, task.ID, status); err != nil {
 			t.Fatal(err)
 		}
-		commits, err := TaskCommits(ctx, s, task.ID)
+		commits, err := TaskCommits(ctx, computer.New(), s, task.ID)
 		if err != nil || len(commits) != 1 {
 			t.Errorf("%s: %d commits, %v", status, len(commits), err)
 		}

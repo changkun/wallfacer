@@ -31,7 +31,6 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
 	"latere.ai/x/wallfacer/internal/pkg/yamlwatch"
 	"latere.ai/x/wallfacer/internal/place"
-	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/preview"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/rules"
@@ -69,7 +68,7 @@ func (r *Runner) TaskEventsReader(taskID uuid.UUID) *livelog.Reader {
 //
 //nolint:revive // name stutters but renaming would be too invasive
 type RunnerConfig struct {
-	// Code is where the code is and the agents work; nil when none has to.
+	// Code is where the code is, the working copies are and the agents work.
 	Code             place.Place
 	EnvFile          string   // the settings, by which an agent gets its model
 	Workspaces       []string // workspace directory paths
@@ -294,9 +293,6 @@ func NewRunner(s *store.Store, cfg RunnerConfig) *Runner {
 	mgr := cfg.Prompts
 	if mgr == nil {
 		mgr = prompts.Default
-	}
-	if cfg.Code == nil {
-		cfg.Code = computer.New()
 	}
 	r := &Runner{
 		fixed:            home{store: s, folders: cfg.Workspaces},

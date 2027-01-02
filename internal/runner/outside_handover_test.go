@@ -14,6 +14,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/teamboard"
@@ -170,7 +171,7 @@ func TestHandOver_Nothing(t *testing.T) {
 		t.Fatal("there is no conflict")
 	}
 	_, err := hers.HandOver(t.Context(), task)
-	if half, ok := errors.AsType[*runner.Unfinished](err); !ok || half.Command != "rebase" || half.Folder != app || !strings.Contains(err.Error(), "rebase") {
+	if half, ok := errors.AsType[*place.Unfinished](err); !ok || half.Command != "rebase" || half.Folder != app || !strings.Contains(err.Error(), "rebase") {
 		t.Errorf("err = %v", err)
 	}
 	gone, worktree := hers.addWorktreeTask(store.TaskStatusWaiting)

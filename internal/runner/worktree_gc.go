@@ -8,21 +8,17 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"slices"
 	"time"
-
-	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/envvar"
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
-	"latere.ai/x/wallfacer/internal/pkg/folderlist"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/gitchanges"
-	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workcopy"
 )
@@ -33,7 +29,7 @@ import (
 func (r *Runner) repairWorktrees(ctx context.Context) {
 	for _, h := range r.homes() {
 		for _, task := range h.store.ListWork(ctx, store.TaskStatusInProgress, store.TaskStatusWaiting, store.TaskStatusCommitting) {
-			if task.BranchName == "" || !brokenWorktree(ctx, task) {
+			if task.BranchName == "" || !r.brokenWorktree(ctx, task) {
 				continue
 			}
 			if _, _, err := r.EnsureTaskWorktrees(task.ID, task.WorktreePaths, task.BranchName); err != nil {
@@ -51,16 +47,12 @@ func (r *Runner) repairWorktrees(ctx context.Context) {
 
 // brokenWorktree reports whether the files of a working copy of the task are gone or have lost
 // the link to their repository.
-func brokenWorktree(ctx context.Context, task store.Task) bool {
-	for _, dir := range task.WorktreePaths {
-		switch (workcopy.Copy{Dir: dir}).State() {
-		case workcopy.Here:
-		case workcopy.Away: // on purpose, unless something works there
+func (r *Runner) brokenWorktree(ctx context.Context, task store.Task) bool {
+	for folder, dir := range task.WorktreePaths {
+		switch r.place.Copy(folder, dir).Stands(ctx) {
+		case place.InOrder:
+		case place.Away: // on purpose, unless something works there
 			if task.Status != store.TaskStatusWaiting {
-				return true
-			}
-		case workcopy.Lost: // that of a folder without a repository has none beside it
-			if !onDisk(dir) || !gitfolder.IsTop(ctx, dir) {
 				return true
 			}
 		default:
@@ -133,21 +125,17 @@ func (r *Runner) discardWork(workspace string, s *store.Store) {
 // unless a worktree holds work that is nowhere else. An archived task that
 // failed keeps its worktrees, because it can come back.
 func (r *Runner) collectWorktrees(ctx context.Context, s *store.Store) {
-	entries, err := folderlist.Read(r.worktreesDir)
+	kept, err := r.place.Kept(ctx)
 	if err != nil {
 		logger.Runner.Warn("worktree collection: read the folder of worktrees", "error", err)
 	}
-	if len(entries) == 0 {
+	if len(kept) == 0 {
 		return
 	}
 	deleted := s.ListDeletedWork(ctx)
-	for _, entry := range entries {
+	for _, id := range kept {
 		if ctx.Err() != nil {
 			return
-		}
-		id, err := uuid.Parse(entry.Name())
-		if err != nil || !entry.IsDir() {
-			continue
 		}
 		if i := slices.IndexFunc(deleted, func(t store.Task) bool { return t.ID == id }); i >= 0 {
 			unlock := r.copies.Lock(id)
@@ -173,7 +161,7 @@ func (r *Runner) collectTask(t taskRecord) {
 	case store.TaskStatusDone:
 		for repo, dir := range task.WorktreePaths {
 			err := checkSaved(t.ctx, *task, repo)
-			if err == nil && !hasCopy(dir) && r.hasCopyOf(t.id, dir) {
+			if err == nil && r.place.Copy(repo, dir).Stands(t.ctx) == place.Missing && r.place.Has(t.id.String(), map[string]string{repo: dir}) {
 				err = fmt.Errorf("the working copy of %s is not at %s, where the task has it", repo, dir)
 			}
 			if err != nil {
@@ -193,18 +181,6 @@ func (r *Runner) collectTask(t taskRecord) {
 func onDisk(path string) bool {
 	_, err := os.Stat(path)
 	return !errors.Is(err, os.ErrNotExist)
-}
-
-// hasCopy reports whether something of a working copy is at dir.
-func hasCopy(dir string) bool {
-	return onDisk(dir) || (workcopy.Copy{Dir: dir}).State() != workcopy.Lost
-}
-
-// hasCopyOf reports whether a task still has something of the working copy that it knows as dir. A
-// path that does not lead to it any more, such as one through a link that is gone, is no proof that
-// it is gone too.
-func (r *Runner) hasCopyOf(task uuid.UUID, dir string) bool {
-	return hasCopy(dir) || hasCopy(filepath.Join(r.copiesOf(task), filepath.Base(dir)))
 }
 
 // checkSaved returns the work that would be lost, if any, with the task's working copy of
@@ -279,7 +255,7 @@ func checkCopied(ctx context.Context, task store.Task, repo string) error {
 // StartWorktreeGC collects worktrees and puts idle files away once a day, or at the interval that
 // WALLFACER_WORKTREE_GC_INTERVAL names (such as "6h"), until ctx ends.
 func (r *Runner) StartWorktreeGC(ctx context.Context) {
-	r.deleteRemoved()
+	r.deleteRemoved(ctx)
 	interval := envvar.Or("WALLFACER_WORKTREE_GC_INTERVAL", constants.DefaultWorktreeGCInterval, time.ParseDuration)
 	r.every(ctx, "worktree-gc", interval, func(ctx context.Context) {
 		r.collectAllWorktrees(ctx)

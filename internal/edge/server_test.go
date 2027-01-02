@@ -25,6 +25,7 @@ import (
 	"latere.ai/x/wallfacer/internal/apicontract"
 	"latere.ai/x/wallfacer/internal/edge/edgetest"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
@@ -128,6 +129,7 @@ func TestRoutes_RoutesServeKnownPaths(t *testing.T) {
 	}
 
 	r := runner.NewRunner(s, runner.RunnerConfig{
+		Code:         computer.With(nil, worktrees),
 		EnvFile:      filepath.Join(workdir, ".env"),
 		WorktreesDir: worktrees,
 		Workspaces:   []string{workdir},
@@ -188,6 +190,7 @@ func TestRoutes_DocsEndpoints(t *testing.T) {
 		t.Fatalf("NewStore: %v", err)
 	}
 	r := runner.NewRunner(s, runner.RunnerConfig{
+		Code:         computer.With(nil, worktrees),
 		EnvFile:      filepath.Join(workdir, ".env"),
 		WorktreesDir: worktrees,
 		Workspaces:   []string{workdir},
@@ -248,6 +251,7 @@ func TestRoutes_DocsAsset(t *testing.T) {
 		t.Fatalf("NewStore: %v", err)
 	}
 	r := runner.NewRunner(s, runner.RunnerConfig{
+		Code:         computer.With(nil, filepath.Join(workdir, "worktrees")),
 		EnvFile:      filepath.Join(workdir, ".env"),
 		WorktreesDir: filepath.Join(workdir, "worktrees"), Workspaces: []string{workdir},
 	})
@@ -311,6 +315,7 @@ func TestRoutes_PageRoute(t *testing.T) {
 		t.Fatalf("NewStore: %v", err)
 	}
 	r := runner.NewRunner(s, runner.RunnerConfig{
+		Code:         computer.With(nil, filepath.Join(workdir, "worktrees")),
 		EnvFile:      filepath.Join(workdir, ".env"),
 		WorktreesDir: filepath.Join(workdir, "worktrees"), Workspaces: []string{workdir},
 	})
@@ -363,6 +368,7 @@ func TestRoutes_WithIDInvalidUUID(t *testing.T) {
 		t.Fatalf("NewStore: %v", err)
 	}
 	r := runner.NewRunner(s, runner.RunnerConfig{
+		Code:         computer.With(nil, worktrees),
 		EnvFile:      filepath.Join(workdir, ".env"),
 		WorktreesDir: worktrees,
 		Workspaces:   []string{workdir},
@@ -392,6 +398,7 @@ func TestRoutes_MetricsEndpoint(t *testing.T) {
 		t.Fatalf("NewStore: %v", err)
 	}
 	r := runner.NewRunner(s, runner.RunnerConfig{
+		Code:         computer.With(nil, worktrees),
 		EnvFile:      filepath.Join(workdir, ".env"),
 		WorktreesDir: worktrees,
 		Workspaces:   []string{workdir},
@@ -426,6 +433,7 @@ func TestRoutes_ServesVueSPA(t *testing.T) {
 		t.Fatalf("NewStore: %v", err)
 	}
 	r := runner.NewRunner(s, runner.RunnerConfig{
+		Code:         computer.With(nil, worktrees),
 		EnvFile:      filepath.Join(workdir, ".env"),
 		WorktreesDir: worktrees,
 		Workspaces:   []string{workdir},

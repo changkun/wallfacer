@@ -1,0 +1,176 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package place
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"strings"
+
+	"github.com/google/uuid"
+)
+
+// Copies are the working copies in which agents work, and a hook now and then. The place decides
+// where they are. All copies of one owner are in one room, which is theirs alone. The owner is a task,
+// by its ID, or has a name that begins with [Passing].
+//
+// Nobody else may make, repair, move or remove a copy of the same owner at the same time: the caller
+// sees to that.
+type Copies interface {
+	// Copy returns the working copy of a folder that is at dir. It need not be there.
+	Copy(folder, dir string) Copy
+	// Plan names a place for a copy of each folder, by folder, and makes none. Folders of one
+	// repository get one copy, which has all of it and is that of the first.
+	Plan(owner string, folders []string) (map[string]string, error)
+	// Room is the folder that the copies of an owner are in. [Beside] is the name in it that no copy
+	// gets.
+	Room(owner string) string
+	// Has reports whether anything is left of one of these copies, by folder. A path that does not lead
+	// to a copy any more is no proof that it is gone, so the room of its owner is looked at too.
+	Has(owner string, copies map[string]string) bool
+
+	// Close removes the room of an owner with all that is in it, committed or not, and what the
+	// folders hold for these copies, whose work is on a branch. None of them has to be there. What is in
+	// the way in one place keeps nothing from going in the others, and is in the error.
+	Close(ctx context.Context, owner string, copies map[string]string, branch string) (Leftover, error)
+	// Delete deletes what was left, which can take long. It ends the programs that still work in there.
+	Delete(ctx context.Context, left Leftover) error
+	// Leftovers returns what nobody has deleted before the server stopped, and the rooms of the owners
+	// that are [Passing]. It is asked before there are any new ones.
+	Leftovers(ctx context.Context) ([]Leftover, error)
+
+	// Kept returns the tasks that have a room. It can return some with an error.
+	Kept(ctx context.Context) ([]uuid.UUID, error)
+	// Sizes returns how many bytes the room of each task takes, and what is there besides. It reads
+	// all of it, which can take a few seconds.
+	Sizes(ctx context.Context) (tasks map[uuid.UUID]int64, others int64, err error)
+
+	// DropBranches removes the branches that earlier versions have made for tasks in the repository
+	// of a folder. It returns those that stay, because they have work that is nowhere else.
+	DropBranches(ctx context.Context, folder string) (stay []string, err error)
+}
+
+const (
+	// Beside is the name of the folder beside the copies of a task, for what its agents are given to
+	// read and what they write to others.
+	Beside = ".task"
+	// Passing begins the name of an owner that is no task, and whose copies nobody needs after a
+	// restart.
+	Passing = "after-"
+)
+
+// Leftover names files that were taken out of the way and are still to be deleted. It is empty when
+// there are none.
+type Leftover string
+
+// A Copy is a folder of the person once more, for somebody to work in. That of a folder in a
+// repository has the commits of the repository and branches of its own, so its files can go and come
+// back. That of any other folder is a copy of its files with a history that begins there, see Plain.
+//
+// Unless it says otherwise, nothing may work in the copy while a method changes it.
+type Copy interface {
+	// Plain reports whether the work is, or would be, in a copy of the files of a folder without a
+	// history. The commits of such a copy mean nothing anywhere else.
+	Plain() bool
+	// Stands says what there is of the copy.
+	Stands(ctx context.Context) Standing
+
+	// Make makes a copy where there is none. The work begins at a commit that the repository of the
+	// folder has, or without one at what the person has checked out. It returns the branch that
+	// the work goes back onto: the one of the origin, or the one that is checked out when there is no
+	// commit. A plain copy has neither a commit nor such a branch. Nothing stays of one that fails.
+	Make(ctx context.Context, of Origin, commit string) (target string, err error)
+	// Open has the files there, in order and with what was not committed. It writes those that were put
+	// away, mends a copy that is damaged as far as its work can still be found, and changes nothing in
+	// one that is in order. The error is [ErrLost] when there is nothing that the work could be made
+	// from.
+	Open(ctx context.Context, of Origin) error
+	// Refresh is Open for somebody who is about to work there, and brings in what is new in the folder
+	// of the person: its branches, its tags and its settings. The work stays as it is. What a program
+	// that was killed has locked is free again. A copy that has lost its history is not mended.
+	Refresh(ctx context.Context, of Origin) error
+	// Resume puts a copy in order in which something was under way when the server stopped: its files
+	// are there, nothing is locked, and what was set aside is back. It does nothing for a plain copy.
+	Resume(ctx context.Context) error
+	// TakeOver makes a copy of what an earlier version has made for the work, with the files as they
+	// are, and writes none. It does nothing where there is no such thing.
+	TakeOver(ctx context.Context, of Origin) error
+	// Drop removes one copy from a room whose others stay. Nobody has worked in it yet.
+	Drop(ctx context.Context, branch string) error
+
+	// Deliver gives the last commit to the repository of the folder, with all that it builds on, and
+	// returns it. So another copy can begin there, and the folder can get it. No branch of the person
+	// changes. It is not asked of a plain copy.
+	Deliver(ctx context.Context) (commit string, err error)
+	// Whole says why a commit would not have all of the work that is there: an [Unfinished] or a
+	// [Nested].
+	Whole(ctx context.Context) error
+}
+
+// Standing is what there is of a working copy.
+type Standing int
+
+// What there can be of a working copy.
+const (
+	Missing Standing = iota // nothing
+	Away                    // the work. The files were put away, or not all of them were written
+	Damaged                 // files that have lost their history, or the way to it
+	InOrder                 // all of it
+)
+
+// ErrLost is returned for a working copy of which there is nothing left that the work could be made
+// from.
+var ErrLost = errors.New("the working copy is gone")
+
+// An Origin is what a copy is made from and for. A copy that is there is mended with it.
+type Origin struct {
+	Branch string // that the work is on; only the copy has it
+	Target string // that the work goes back onto; empty for the one that the person has checked out
+	// From is where another copy of the folder is, whose files a plain copy begins with. It is empty for
+	// the files that are in the folder.
+	From string
+}
+
+// Unfinished is why a commit would not have all of the work: a command of git has stopped in the
+// middle and waits for somebody to go on.
+type Unfinished struct{ Command, Folder string }
+
+func (e *Unfinished) Error() string {
+	return fmt.Sprintf("git %s is not finished in %s", e.Command, filepath.Base(e.Folder))
+}
+
+// Nested is why a commit would not have all of the work: there are repositories inside the working copy
+// of a folder, whose files it would leave out.
+type Nested struct {
+	Folder string
+	Inside []string
+}
+
+func (e *Nested) Error() string {
+	return fmt.Sprintf("%s has repositories of their own inside: %s", filepath.Base(e.Folder), strings.Join(e.Inside, ", "))
+}
+
+// CopiedWork is what there is of a task in its working copies, whether their files are there or away.
+type CopiedWork interface {
+	// CopyWith returns where the copy is that has the files of a folder, which can be that of another
+	// folder of the same repository. It is empty when there is none.
+	CopyWith(folder string) string
+	// CanGo reports whether files are on the disk that could come back after PutAway.
+	CanGo() bool
+	// OnlyHere returns the files, by folder, that git ignores, that somebody seems to have made and
+	// that the person does not have: PutAway would lose them. The error is [ErrFilesOnlyHere] when one
+	// of the copies is plain.
+	OnlyHere(ctx context.Context) (map[string][]string, error)
+	// PutAway takes the files of all copies from the disk until [Copy.Open] is asked for them. What was
+	// not committed is kept, and only what git ignores is lost. Nothing goes when one of them could not
+	// come back whole: the error is [ErrFilesOnlyHere], an [Unfinished] or a [Nested]. Whenever files
+	// went, something is left to delete, also with another error.
+	PutAway(ctx context.Context) (Leftover, error)
+}
+
+// ErrFilesOnlyHere is returned when files are not put away, because nothing could write them again:
+// those of a plain copy, and of one whose repository is gone.
+var ErrFilesOnlyHere = errors.New("the files of the task are nowhere else")

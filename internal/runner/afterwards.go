@@ -10,7 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -22,10 +21,9 @@ import (
 	"latere.ai/x/wallfacer/internal/hookfile"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 // TaskMaker makes a task in a workspace, and has it start.
@@ -137,7 +135,7 @@ func (f following) stored() store.Following {
 // follows finds what comes after the last time that work of a task has landed.
 func (r *Runner) follows(ctx context.Context, h home, task *store.Task) (following, error) {
 	var next following
-	for _, on := range landedLast(task) {
+	for _, on := range r.landedLast(task) {
 		commands, instructions, err := r.afterHooks(ctx, h, on)
 		if held, is := errors.AsType[*hookfile.Held](err); is {
 			return following{held: held}, nil
@@ -154,7 +152,7 @@ func (r *Runner) follows(ctx context.Context, h home, task *store.Task) (followi
 }
 
 // landedLast returns the work of a task that has landed last, by folder.
-func landedLast(task *store.Task) (all []published) {
+func (r *Runner) landedLast(task *store.Task) (all []published) {
 	landings := task.Landings()
 	if len(landings) == 0 {
 		return nil
@@ -162,7 +160,7 @@ func landedLast(task *store.Task) (all []published) {
 	last := landings[len(landings)-1]
 	for _, folder := range slices.Sorted(maps.Keys(last.Commits)) {
 		on := published{at: hooks.Landed, folder: folder, base: last.Bases[folder], commit: last.Commits[folder]}
-		if !isRepository(folder) { // its commits are those of the working copy
+		if !r.place.Repository(folder).HasCommit() { // its commits are those of the working copy
 			on.base, on.commit = "", ""
 		}
 		all = append(all, on)
@@ -382,29 +380,22 @@ func (e hookEnd) whole() string {
 	return strings.TrimSpace(e.output() + "\n\n" + e.err.Error())
 }
 
-// afterPrefix is what the folders with the copies for these hooks begin with. There is one for
-// each repository, since only one is needed at a time.
-const afterPrefix = "after-"
-
 // copyForAfter makes the copy in which commands run after work is with others. It is of that
-// commit, whatever the person has in their folder. remove can be called in any case.
+// commit, whatever the person has in their folder. There is one for each repository, since only one is
+// needed at a time. remove can be called in any case.
 func (r *Runner) copyForAfter(ctx context.Context, on published) (dir string, remove func(), err error) {
 	sum := sha256.Sum256([]byte(repositoryOf(ctx, on.folder)))
-	place := filepath.Join(r.worktreesDir, afterPrefix+hex.EncodeToString(sum[:8]))
-	dir = filepath.Join(place, filepath.Base(on.folder))
+	owner := place.Passing + hex.EncodeToString(sum[:8])
+	planned, err := r.place.Plan(owner, []string{on.folder})
+	if err != nil {
+		return "", func() {}, err
+	}
 	const branch = "wallfacer/after"
-	remove = func() {
-		forget(ctx, map[string]string{on.folder: dir}, branch)
-		r.removeFolder(place)
-	}
+	remove = func() { r.closeCopies(ctx, owner, planned, branch) }
 	remove() // what is left of a server that was killed
-	if on.commit == "" {
-		if err := os.MkdirAll(place, 0o755); err != nil {
-			return "", remove, err
-		}
-		return dir, remove, foldercopy.Make(on.folder, dir)
-	}
-	return dir, remove, workcopy.Copy{Folder: on.folder, Dir: dir}.Make(ctx, branch, on.commit)
+	dir = planned[on.folder]
+	_, err = r.place.Copy(on.folder, dir).Make(ctx, place.Origin{Branch: branch}, on.commit)
+	return dir, remove, err
 }
 
 // ErrOtherHook is returned for a run that cannot be done again, because its hook is not set any

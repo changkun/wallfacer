@@ -21,6 +21,7 @@ type Place interface {
 	Agents
 	Checks
 	Commands
+	Copies
 
 	// Repository returns a folder as git knows it. It is one of a workspace, or one of Wallfacer
 	// itself with versions, and can be in no repository.
@@ -96,6 +97,8 @@ func (r *Refused) Unwrap() error { return r.Err }
 // Work is what was done for one task. Its files can be away: then they are in git, and are
 // written again when an agent needs them.
 type Work interface {
+	CopiedWork
+
 	// Patches are the changes in each folder, in the order of their paths and without those
 	// that the task left as they were: while there is a working copy what it has now, and
 	// afterwards what was recorded when the task ended.

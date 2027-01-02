@@ -19,6 +19,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/teamboard"
@@ -74,7 +75,7 @@ func (r *Runner) commitSoFar(ctx context.Context, task *store.Task, folder strin
 	if err := r.refreshCopy(r.record(task.ID), task, folder); err != nil {
 		return err
 	}
-	if err := canBeCommitted(ctx, folder, worktree); err != nil {
+	if err := r.place.Copy(folder, worktree).Whole(ctx); err != nil {
 		return err
 	}
 	change, err := stageWorktree(ctx, folder, worktree)
@@ -136,7 +137,11 @@ func hasWork(ctx context.Context, folder, worktree, target, upstream string) (bo
 // remote has lost the work: these are named in lost. The caller creates the task, and calls
 // DropBranch then.
 func (r *Runner) TakeUp(ctx context.Context, id uuid.UUID, folders []string, handed map[string]teamboard.Work) (work store.Work, lost []string, err error) {
-	work = store.Work{Branch: branchOf(id), Worktrees: r.planWorktrees(id, folders), Targets: map[string]string{}, Pulls: map[string]store.PullRef{}}
+	planned, err := r.place.Plan(id.String(), folders)
+	if err != nil {
+		return store.Work{}, nil, err
+	}
+	work = store.Work{Branch: branchOf(id), Worktrees: planned, Targets: map[string]string{}, Pulls: map[string]store.PullRef{}}
 	for _, folder := range slices.Sorted(maps.Keys(work.Worktrees)) {
 		theirs, there := handed[folder]
 		if there {
@@ -145,7 +150,7 @@ func (r *Runner) TakeUp(ctx context.Context, id uuid.UUID, folders []string, han
 			}
 		}
 		if err == nil {
-			err = beginWith(ctx, folder, work, theirs, there)
+			err = r.beginWith(ctx, folder, work, theirs, there)
 		}
 		if err != nil {
 			r.CleanupWorktrees(id, work.Worktrees, work.Branch)
@@ -173,15 +178,12 @@ func fetchWork(ctx context.Context, folder string, w teamboard.Work) (there bool
 
 // beginWith makes the worktree of one folder: at the commit of somebody else's work, or as
 // that of any new task.
-func beginWith(ctx context.Context, folder string, work store.Work, theirs teamboard.Work, there bool) error {
-	if !there && !isRepository(folder) {
-		_, err := ensureFolderCopy(ctx, folder, folder, work.Worktrees[folder], true)
-		return err
-	}
+func (r *Runner) beginWith(ctx context.Context, folder string, work store.Work, theirs teamboard.Work, there bool) error {
+	copied, of := r.place.Copy(folder, work.Worktrees[folder]), place.Origin{Branch: work.Branch}
 	if !there {
-		made, err := newCopy(ctx, folder, work.Worktrees[folder], work.Branch, beginning{})
-		if made.target != "" {
-			work.Targets[folder] = made.target
+		target, err := copied.Make(ctx, of, "")
+		if target != "" {
+			work.Targets[folder] = target
 		}
 		return err
 	}
@@ -193,7 +195,7 @@ func beginWith(ctx context.Context, folder string, work store.Work, theirs teamb
 	if p := theirs.Pull; p != nil {
 		work.Pulls[folder] = store.PullRef{ID: p.ID, Number: p.Number, URL: p.URL, Branch: theirs.Branch, Head: theirs.Commit, Wanted: true}
 	}
-	_, err = newCopy(ctx, folder, work.Worktrees[folder], work.Branch, beginning{commit: theirs.Commit})
+	_, err = copied.Make(ctx, of, theirs.Commit)
 	return err
 }
 

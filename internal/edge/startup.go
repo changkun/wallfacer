@@ -105,7 +105,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	if err != nil {
 		return nil, err
 	}
-	code := computer.With(programsOfAgents(configDir, temporary.Path(), cfg.EnvFile, settings.Config))
+	code := computer.With(programsOfAgents(configDir, temporary.Path(), cfg.EnvFile, settings.Config), worktreesIn(configDir))
 	wsMgr := workspace.NewManager(workspace.Config{Code: code, ConfigDir: configDir, DataDir: cfg.DataDir, OpenStore: store.NewFileStore})
 	reg := metrics.NewRegistry()
 	connection := newGitHub(cfg.EnvFile)

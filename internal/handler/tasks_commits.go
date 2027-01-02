@@ -11,7 +11,6 @@ import (
 	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/reply"
-	"latere.ai/x/wallfacer/internal/runner"
 )
 
 var failTaskCommits = failure.New(failure.Fault, "task_commits_unreadable",
@@ -25,7 +24,7 @@ func (b *Board) TaskCommits(w http.ResponseWriter, r *http.Request, id uuid.UUID
 		fail(w, r, core.FailTaskNotFound, nil)
 		return
 	}
-	commits, err := runner.TaskCommits(r.Context(), s, id)
+	commits, err := b.Commits(r.Context(), id)
 	if err != nil {
 		fail(w, r, failTaskCommits, err)
 		return

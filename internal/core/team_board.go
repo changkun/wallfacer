@@ -19,7 +19,7 @@ import (
 	"latere.ai/x/wallfacer/internal/failure"
 	joining "latere.ai/x/wallfacer/internal/joining/client"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/teamboard"
 	teamboards "latere.ai/x/wallfacer/internal/teamboard/client"
@@ -418,8 +418,8 @@ func TeamRefusal(err error, other failure.Failure) *Refusal {
 		return &Refusal{Failure: failTeamBoardKey, Cause: err, Details: map[string]any{"repository": key.Repository}}
 	}
 	_, away := errors.AsType[*joining.Away](err)
-	_, half := errors.AsType[*runner.Unfinished](err)
-	_, nested := errors.AsType[*runner.Nested](err)
+	_, half := errors.AsType[*place.Unfinished](err)
+	_, nested := errors.AsType[*place.Nested](err)
 	switch {
 	case errors.Is(err, teamboards.ErrNoServer), errors.Is(err, joining.ErrGone):
 		return &Refusal{Failure: FailNoTeam, Cause: err}

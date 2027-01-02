@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/github"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -20,11 +21,15 @@ func (r *Runner) TakeOver(ctx context.Context, id uuid.UUID, folder, target stri
 	if err := fetchMissing(ctx, folder, pull.Head, pull.Ref()); err != nil {
 		return store.Work{}, err
 	}
+	planned, err := r.place.Plan(id.String(), []string{folder})
+	if err != nil {
+		return store.Work{}, err
+	}
 	work := store.Work{
-		Branch: branchOf(id), Worktrees: r.planWorktrees(id, []string{folder}), Targets: map[string]string{folder: target},
+		Branch: branchOf(id), Worktrees: planned, Targets: map[string]string{folder: target},
 		Pulls: map[string]store.PullRef{folder: {ID: pull.ID, Number: pull.Number, URL: pull.URL, Branch: pull.Branch, Wanted: true}},
 	}
-	if _, err := newCopy(ctx, folder, work.Worktrees[folder], work.Branch, beginning{commit: pull.Head}); err != nil {
+	if _, err := r.place.Copy(folder, work.Worktrees[folder]).Make(ctx, place.Origin{Branch: work.Branch}, pull.Head); err != nil {
 		r.CleanupWorktrees(id, work.Worktrees, work.Branch)
 		return store.Work{}, err
 	}

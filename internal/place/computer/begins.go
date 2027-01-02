@@ -25,6 +25,10 @@ func Target(ctx context.Context, task *store.Task, repo string) (string, error) 
 	if branch := task.Targets[repo]; branch != "" {
 		return branch, nil
 	}
+	return checkedOut(ctx, repo)
+}
+
+func checkedOut(ctx context.Context, repo string) (string, error) {
 	branch, err := gitbranch.CheckedOut(ctx, repo)
 	if err != nil {
 		return "", fmt.Errorf("find the branch that %s has checked out: %w", repo, err)

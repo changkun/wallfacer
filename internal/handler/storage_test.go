@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/preview"
 	"latere.ai/x/wallfacer/internal/preview/previewtest"
 	"latere.ai/x/wallfacer/internal/runner"
@@ -56,9 +57,9 @@ func TestStorage_FreesWhatNobodyUses(t *testing.T) {
 	a.r.Disk = append(a.r.Disk, runner.TaskFiles{Task: atWork, Bytes: 1, Here: true})
 	a.r.FilesStay = map[uuid.UUID]error{
 		idle[0]: runner.ErrFilesInUse, // since the list was made
-		idle[1]: runner.ErrFilesOnlyHere,
-		idle[2]: &runner.Nested{Folder: "/w/app", Inside: []string{"tool/"}},
-		idle[3]: &runner.Unfinished{Command: "rebase", Folder: "/w/app"},
+		idle[1]: place.ErrFilesOnlyHere,
+		idle[2]: &place.Nested{Folder: "/w/app", Inside: []string{"tool/"}},
+		idle[3]: &place.Unfinished{Command: "rebase", Folder: "/w/app"},
 	}
 	rec := a.do(http.MethodDelete, "/api/storage", "")
 	wantReply(t, rec, http.StatusOK, "")

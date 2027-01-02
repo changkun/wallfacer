@@ -39,8 +39,8 @@ func signsIn(t *testing.T, settings, script string) (h *Handler, envFile, dir st
 	}
 	t.Cleanup(s.WaitCompaction)
 	ws := t.TempDir()
-	r := runner.NewRunner(s, runner.RunnerConfig{
-		WorktreesDir: t.TempDir(), EnvFile: envFile, Workspaces: []string{ws}, Binaries: harness.Binaries{harness.Claude: bin},
+	r := newRunner(t, s, runner.RunnerConfig{
+		EnvFile: envFile, Workspaces: []string{ws}, Binaries: harness.Binaries{harness.Claude: bin},
 	})
 	t.Cleanup(r.Shutdown)
 	h = newHandler(t, s, r, t.TempDir(), []string{ws}, nil).api

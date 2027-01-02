@@ -24,6 +24,7 @@ import (
 	"github.com/coder/websocket"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
@@ -55,6 +56,7 @@ func newTerminalTestServer(t *testing.T, apiKey string, terminalEnabled bool, ot
 	}
 
 	r := runner.NewRunner(s, runner.RunnerConfig{
+		Code:       computer.New(),
 		EnvFile:    envPath,
 		Workspaces: []string{ws},
 	})

@@ -54,7 +54,7 @@ func withBuiltIn(t *testing.T, settings string, workspaces ...string) (*store.St
 	r.place = computer.With(executor.NewHostBackend(executor.HostBackendConfig{
 		AgentNice: -1, Sessions: t.TempDir(), EnvFile: r.envFile,
 		Binaries: harness.Binaries{harness.BuiltIn(): self, harness.Claude: "/no/such/agent"},
-	}))
+	}), r.worktreesDir)
 	return s, r
 }
 

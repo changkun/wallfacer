@@ -54,10 +54,9 @@ func newDefinitionHandler(t *testing.T) (*Board, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := runner.NewRunner(s, runner.RunnerConfig{
-		WorktreesDir: t.TempDir(),
-		AgentsDir:    filepath.Join(dir, "agents"),
-		FlowsDir:     filepath.Join(dir, "flows"),
+	r := newRunner(t, s, runner.RunnerConfig{
+		AgentsDir: filepath.Join(dir, "agents"),
+		FlowsDir:  filepath.Join(dir, "flows"),
 	})
 	// The runner also watches the folders and reloads them on a goroutine of its
 	// own. These tests are about the requests, so the watchers are stopped.

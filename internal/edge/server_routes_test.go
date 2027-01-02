@@ -15,6 +15,7 @@ import (
 	"latere.ai/x/pkg/metrics"
 
 	"latere.ai/x/wallfacer/internal/apicontract"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
@@ -36,6 +37,7 @@ func TestContractRoutes_AllRegisteredInMux(t *testing.T) {
 	defer s.Close()
 
 	r := runner.NewRunner(s, runner.RunnerConfig{
+		Code:         computer.With(nil, worktrees),
 		EnvFile:      filepath.Join(workdir, ".env"),
 		WorktreesDir: worktrees,
 		Workspaces:   []string{workdir},

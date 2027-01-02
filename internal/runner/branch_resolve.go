@@ -32,10 +32,14 @@ func (x *branchSync) handOver(ctx context.Context, at *branchesApart) (uuid.UUID
 		return task, err
 	}
 	id := uuid.New()
+	planned, err := x.r.place.Plan(id.String(), []string{x.Folder})
+	if err != nil {
+		return uuid.Nil, err
+	}
 	work := SyncWork{
 		ID:     id,
 		Syncs:  store.Syncs{Folder: x.Folder, Branch: at.branch, Commit: at.here, Onto: at.onto, Push: x.Push && strings.HasPrefix(at.onto, gitbranch.Remote(""))},
-		Branch: branchOf(id), Worktrees: x.r.planWorktrees(id, []string{x.Folder}), Targets: map[string]string{x.Folder: at.branch},
+		Branch: branchOf(id), Worktrees: planned, Targets: map[string]string{x.Folder: at.branch},
 	}
 	if err := copyToSync(ctx, work.Worktrees[x.Folder], x.Folder, work.Branch, at); err != nil {
 		x.r.dropCopies(context.WithoutCancel(ctx), work.Worktrees, work.Branch)

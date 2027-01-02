@@ -21,6 +21,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/gitpast"
 	"latere.ai/x/wallfacer/internal/pkg/gitpatch"
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workcopy"
@@ -29,7 +30,7 @@ import (
 // commitsOf returns the commits of a task as they are now: those of earlier attempts and of
 // work that has landed before as they were saved, and those of the present work as its working
 // copies have them. A rebase or an amend writes a commit anew, so what it has replaced goes.
-func commitsOf(ctx context.Context, task *store.Task, turn int, saved []store.TaskCommit) ([]store.TaskCommit, error) {
+func commitsOf(ctx context.Context, code place.Place, task *store.Task, turn int, saved []store.TaskCommit) ([]store.TaskCommit, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	commits := slices.Clone(saved)
@@ -40,7 +41,7 @@ func commitsOf(ctx context.Context, task *store.Task, turn int, saved []store.Ta
 		} else if err != nil {
 			return nil, err
 		}
-		found, err := commitsIn(ctx, task, repo, wt)
+		found, err := commitsIn(ctx, code, task, repo, wt)
 		if err != nil {
 			return nil, err
 		}
@@ -70,10 +71,10 @@ func commitsOf(ctx context.Context, task *store.Task, turn int, saved []store.Ta
 
 // commitsIn returns the commits that a working copy has on top of what the work builds on, the
 // first one first and without their patches.
-func commitsIn(ctx context.Context, task *store.Task, repo, wt string) ([]store.TaskCommit, error) {
+func commitsIn(ctx context.Context, code place.Place, task *store.Task, repo, wt string) ([]store.TaskCommit, error) {
 	var base string
 	var err error
-	if !isPlain(workcopy.Copy{Folder: repo, Dir: task.WorktreePaths[repo]}) {
+	if !code.Copy(repo, task.WorktreePaths[repo]).Plain() {
 		if base, err = computer.ForkPoint(ctx, task, repo); err != nil {
 			return nil, fmt.Errorf("commit history merge base: %w", err)
 		}
@@ -162,7 +163,7 @@ func (r *Runner) captureTaskCommits(ctx context.Context, id uuid.UUID, turn int)
 	if err != nil {
 		return err
 	}
-	commits, err := commitsOf(ctx, task, turn, saved)
+	commits, err := commitsOf(ctx, r.place, task, turn, saved)
 	if err != nil {
 		return err
 	}
@@ -176,7 +177,7 @@ func (r *Runner) captureTaskCommits(ctx context.Context, id uuid.UUID, turn int)
 }
 
 // TaskCommits returns the commits of a task without saving them.
-func TaskCommits(ctx context.Context, s *store.Store, id uuid.UUID) ([]store.TaskCommit, error) {
+func TaskCommits(ctx context.Context, code place.Place, s *store.Store, id uuid.UUID) ([]store.TaskCommit, error) {
 	task, err := s.GetTask(ctx, id)
 	if err != nil {
 		return nil, err
@@ -185,7 +186,7 @@ func TaskCommits(ctx context.Context, s *store.Store, id uuid.UUID) ([]store.Tas
 	if err != nil {
 		return nil, err
 	}
-	commits, err := commitsOf(ctx, task, task.Turns, saved)
+	commits, err := commitsOf(ctx, code, task, task.Turns, saved)
 	if err == nil {
 		return commits, nil
 	}

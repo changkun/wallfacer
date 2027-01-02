@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
@@ -170,10 +171,10 @@ func TestEdge_TwoFoldersOfOneRepository(t *testing.T) {
 	if len(task.WorktreePaths) != 1 || wt == "" {
 		t.Fatalf("the copies are %v, want one", task.WorktreePaths)
 	}
-	if got := runner.CopyOf(api, task.WorktreePaths); got != wt {
+	if got := computer.New().Work(task).CopyWith(api); got != wt {
 		t.Errorf("the copy of the second folder is %q, want %q", got, wt)
 	}
-	if got := runner.CopyOf(t.TempDir(), task.WorktreePaths); got != "" {
+	if got := computer.New().Work(task).CopyWith(t.TempDir()); got != "" {
 		t.Errorf("the copy of another folder is %q", got)
 	}
 	commit(t, wt, "web/a.txt", "web")
@@ -256,7 +257,7 @@ func TestEdge_TheCopyOfAFolder(t *testing.T) {
 	writeFile(t, filepath.Join(inside, "a.md"), "a")
 	copies := map[string]string{repo: "copy of all"}
 	for folder, want := range map[string]string{repo: "copy of all", inside: "copy of all", other: "", t.TempDir(): ""} {
-		if got := runner.CopyOf(folder, copies); got != want {
+		if got := computer.New().Work(&store.Task{WorktreePaths: copies}).CopyWith(folder); got != want {
 			t.Errorf("the copy of %s is %q, want %q", folder, got, want)
 		}
 	}

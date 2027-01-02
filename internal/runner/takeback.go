@@ -14,6 +14,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -35,7 +36,11 @@ func (r *Runner) TakeBack(ctx context.Context, id uuid.UUID, task *store.Task) (
 		Branch: branchOf(id), Worktrees: map[string]string{}, Targets: map[string]string{}, Conflicts: map[string][]string{},
 	}
 	h, undone := r.homeOf(task.ID), false
-	for folder, worktree := range r.planWorktrees(id, h.folders) {
+	planned, err := r.place.Plan(id.String(), h.folders)
+	if err != nil {
+		return TakenBack{}, err
+	}
+	for folder, worktree := range planned {
 		did, err := r.takeBackIn(ctx, h, task, folder, worktree, done)
 		if err != nil {
 			r.CleanupWorktrees(id, done.Worktrees, done.Branch)
@@ -68,7 +73,7 @@ func (r *Runner) takeBackIn(ctx context.Context, h home, task *store.Task, folde
 		return false, err
 	}
 	done.Worktrees[folder], done.Targets[folder] = worktree, target
-	if _, err := newCopy(ctx, folder, worktree, done.Branch, beginning{commit: start}); err != nil {
+	if _, err := r.place.Copy(folder, worktree).Make(ctx, place.Origin{Branch: done.Branch}, start); err != nil {
 		return false, err
 	}
 	undone := false

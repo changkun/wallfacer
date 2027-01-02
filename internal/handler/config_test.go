@@ -41,10 +41,9 @@ func newTestHandlerWithWorkspaces(t *testing.T) (*Board, string) {
 		t.Fatal(err)
 	}
 
-	r := runner.NewRunner(s, runner.RunnerConfig{
-		EnvFile:      envPath,
-		Workspaces:   []string{ws},
-		WorktreesDir: t.TempDir(),
+	r := newRunner(t, s, runner.RunnerConfig{
+		EnvFile:    envPath,
+		Workspaces: []string{ws},
 	})
 	t.Cleanup(r.Shutdown)
 	h := newHandler(t, s, r, configDir, []string{ws}, nil)
@@ -298,7 +297,7 @@ func newTestHandlerWithWorkspacesFromRepo(t *testing.T, repo string) (*Board, st
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := runner.NewRunner(s, runner.RunnerConfig{Workspaces: []string{repo}, WorktreesDir: t.TempDir()})
+	r := newRunner(t, s, runner.RunnerConfig{Workspaces: []string{repo}})
 	t.Cleanup(r.Shutdown)
 	return newHandler(t, s, r, configDir, []string{repo}, nil), repo
 }
@@ -321,9 +320,8 @@ func newTestHandlerWithRealWorkspaceManager(t *testing.T) (*Board, *workspace.Ma
 		t.Fatal(err)
 	}
 
-	r := runner.NewRunner(nil, runner.RunnerConfig{
+	r := newRunner(t, nil, runner.RunnerConfig{
 		EnvFile:          envFile,
-		WorktreesDir:     t.TempDir(),
 		WorkspaceManager: wsMgr,
 	})
 	return openTestBoard(t, NewHandler(core.New(wsMgr, r, configDir, nil)), ws.ID), wsMgr, folder
@@ -369,10 +367,9 @@ func TestConfigResponse_IncludesAgentSessionWindowDays(t *testing.T) {
 		t.Fatalf("write env: %v", err)
 	}
 
-	r := runner.NewRunner(s, runner.RunnerConfig{
-		WorktreesDir: t.TempDir(),
-		EnvFile:      envPath,
-		Workspaces:   []string{ws},
+	r := newRunner(t, s, runner.RunnerConfig{
+		EnvFile:    envPath,
+		Workspaces: []string{ws},
 	})
 	t.Cleanup(r.Shutdown)
 	h := newHandler(t, s, r, configDir, []string{ws}, nil)

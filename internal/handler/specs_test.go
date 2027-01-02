@@ -392,7 +392,7 @@ func newHandlerForFolders(t *testing.T, folders ...string) *Board {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := runner.NewRunner(s, runner.RunnerConfig{WorktreesDir: t.TempDir(), EnvFile: envPath, Workspaces: folders})
+	r := newRunner(t, s, runner.RunnerConfig{EnvFile: envPath, Workspaces: folders})
 	t.Cleanup(r.Shutdown)
 	return newHandler(t, s, r, configDir, folders, nil)
 }

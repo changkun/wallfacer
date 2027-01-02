@@ -44,7 +44,7 @@ func TestEdge_ThePersonSwitchesTheBranch(t *testing.T) {
 	if n, err := computer.Behind(t.Context(), task, repo, shipchoice.LandHere); n != 0 || err != nil {
 		t.Errorf("behind by %d (%v), want 0", n, err)
 	}
-	if commits, err := runner.TaskCommits(t.Context(), b.store, task.ID); len(commits) != 1 || err != nil {
+	if commits, err := runner.TaskCommits(t.Context(), computer.New(), b.store, task.ID); len(commits) != 1 || err != nil {
 		t.Errorf("the task has %d commits (%v), want its own", len(commits), err)
 	}
 
@@ -64,7 +64,7 @@ func TestEdge_TheTargetIsGoneAndNothingIsCommitted(t *testing.T) {
 	b := newBench(t, []string{repo}, nil)
 	task, _ := b.addWorktreeTask(store.TaskStatusWaiting)
 	git(t, repo, "branch", "-m", "main", "trunk")
-	if commits, err := runner.TaskCommits(t.Context(), b.store, task.ID); len(commits) != 0 || err != nil {
+	if commits, err := runner.TaskCommits(t.Context(), computer.New(), b.store, task.ID); len(commits) != 0 || err != nil {
 		t.Errorf("the task has %d commits (%v), want none", len(commits), err)
 	}
 }
@@ -105,7 +105,7 @@ func TestEdge_BehindTheRemote(t *testing.T) {
 	}
 	// What came in from the remote is not the work of the task.
 	git(t, wt, "rebase", "-q", "origin/main")
-	if commits, err := runner.TaskCommits(t.Context(), b.store, task.ID); len(commits) != 1 || err != nil {
+	if commits, err := runner.TaskCommits(t.Context(), computer.New(), b.store, task.ID); len(commits) != 1 || err != nil {
 		t.Errorf("the task has %d commits (%v), want its own", len(commits), err)
 	}
 }
@@ -128,7 +128,7 @@ func TestEdge_WorkWhoseTargetIsGone(t *testing.T) {
 	if got := b.review(task, hooks.OneReviewer); outcomes(got) != "Review: passed" {
 		t.Errorf("the runs are %q, and the task is %s", outcomes(got), got.Status)
 	}
-	if commits, err := runner.TaskCommits(t.Context(), b.store, task.ID); len(commits) != 1 || err != nil {
+	if commits, err := runner.TaskCommits(t.Context(), computer.New(), b.store, task.ID); len(commits) != 1 || err != nil {
 		t.Errorf("the task has %+v (%v), want its commit", commits, err)
 	}
 }

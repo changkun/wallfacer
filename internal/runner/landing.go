@@ -332,7 +332,7 @@ func (l *landing) shares(task *store.Task) ([]*share, error) {
 			folder: folder, worktree: task.WorktreePaths[folder], branch: task.BranchName, pull: task.Pulls[folder], wanted: task.WantsPull(folder),
 			landed: task.Landing.In[folder].Done, recorded: cmp.Or(task.CommitHashes[folder], task.BaseCommitHashes[folder]),
 		}
-		p.plain = isPlain(p.copy())
+		p.plain = l.r.place.Copy(folder, p.worktree).Plain()
 		if !p.plain && !p.landed {
 			var err error
 			if p.target, err = computer.Target(l.ctx, task, folder); err != nil {

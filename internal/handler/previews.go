@@ -17,7 +17,6 @@ import (
 	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/preview"
 	"latere.ai/x/wallfacer/internal/reply"
-	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
@@ -128,7 +127,7 @@ func (b *Board) StartPreview(w http.ResponseWriter, r *http.Request) {
 	for _, p := range ws.Programs {
 		root := p.Folder
 		if task != nil {
-			root = runner.CopyOf(p.Folder, task.WorktreePaths)
+			root = b.CopyWith(&task.Task, p.Folder)
 		}
 		if err := b.CheckFolder(root); err != nil {
 			fail(w, r, failPreviewNoCopy, fmt.Errorf("the folder of %s: %w", p.Name, err))

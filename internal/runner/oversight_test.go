@@ -15,6 +15,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 )
@@ -327,7 +328,7 @@ func TestGenerateOversightReportsAFailedOutputListing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := NewRunner(s, RunnerConfig{WorktreesDir: t.TempDir()})
+	r := NewRunner(s, RunnerConfig{Code: computer.New(), WorktreesDir: t.TempDir()})
 	t.Cleanup(r.Shutdown)
 
 	task, err := s.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "Add feature X"})

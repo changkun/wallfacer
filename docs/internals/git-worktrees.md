@@ -16,7 +16,7 @@ graph LR
     Worktree -->|"rebase, deliver the commits, move the branch forward"| Main
 ```
 
-The copies themselves are made, opened, put away and removed by `internal/workcopy`, which knows no tasks. What a task does with them is in `internal/runner`: `worktree.go` (create and repair), `files.go` (put files away, and what they take), `line.go` (whose turn it is to land), `landing.go` (one landing), `sync.go` (bring a working copy up to date) and `worktree_gc.go` (repair and removal in the background). The branch that the work belongs on, where the work begins and what it has changed are in `internal/place/computer`, for the runner and for [the core](architecture.md#the-border-to-the-code). The git commands are in `internal/pkg/gitbranch` (branches and rebases), `internal/pkg/gitfolder` (which repository a folder is in), `internal/pkg/gitref` (what a branch is at, read from the files of git), `internal/pkg/gitchanges` (which files the work has changed), `internal/pkg/gitorigin` (whether there is a remote, and where) and `internal/pkg/gitremote` (fetch and push).
+The copies themselves are made, opened, put away and removed by `internal/workcopy`, which knows no tasks. Wallfacer asks for them through [the border to the code](architecture.md#the-border-to-the-code), where `place.Copies` has the folders of all tasks and `place.Copy` is one copy. `internal/place/computer` does it on this computer: `rooms.go` (the folder of each task, and what is left in it), `copies.go` (make, open, repair and remove one copy) and `copied.go` (put the files of a task away). When a task needs its copies is in `internal/runner`: `worktree.go` (before a run), `files.go` (put files away, and what they take), `line.go` (whose turn it is to land), `landing.go` (one landing), `sync.go` (bring a working copy up to date) and `worktree_gc.go` (repair and removal in the background). The branch that the work belongs on, where the work begins and what it has changed are in `internal/place/computer` as well. The git commands are in `internal/pkg/gitbranch` (branches and rebases), `internal/pkg/gitfolder` (which repository a folder is in), `internal/pkg/gitref` (what a branch is at, read from the files of git), `internal/pkg/gitchanges` (which files the work has changed), `internal/pkg/gitorigin` (whether there is a remote, and where) and `internal/pkg/gitremote` (fetch and push).
 
 The start of git takes most of the time of a short question, above all on Windows. So three packages save it: `gitref` reads the refs from their files, `internal/pkg/gitsettings` lists the settings again only when one of their files has another content, and `internal/pkg/gitpast` keeps what follows from the hashes of commits alone. Each asks git where the files do not say enough: refs in another format, settings with conditions, or a history that was cloned with a limit. Where the number of starts matters, a test counts them with `testrepo.Starts`.
 
@@ -41,7 +41,7 @@ The work is known by the commit at which it begins, which is a ref in the copy. 
 
 A run begins with `EnsureTaskWorktrees`. For each folder it creates `~/.latere/worktrees/<task id>/<folder name>` on the branch `task/<first 8 characters of the task id>`, which exists in the copy alone. Two folders with the same name get a number, such as `api-2`. Two folders in one repository get one copy, which has all of the repository. The paths and the branch are stored on the task, and later runs use the same copies.
 
-When a stored working copy is not in order, the function repairs it and never replaces it with an empty one:
+`Copy.Stands` tells how a stored working copy is. When it is not in order, `Copy.Open` repairs it and never replaces it with an empty one:
 
 | What it finds | What it does |
 |---|---|
@@ -50,7 +50,7 @@ When a stored working copy is not in order, the function repairs it and never re
 | The repository without files | Writes the files, with the changes that were not committed when they were [put away](#putting-files-away) |
 | A worktree of version 0.8 or before | Turns it into a copy, with its files in place |
 | Files without a repository | Makes a repository again from where the work began. All that differs from there is not committed |
-| Nothing | Fails, because the work is lost. A task that starts from its first turn gets a new copy |
+| Nothing | Fails with `place.ErrLost`. A task that starts from its first turn gets a new copy |
 
 Each of these can be cut off at any point and is then done again. A test has every command of git fail once.
 
@@ -211,7 +211,7 @@ The files stay when they could not all be brought back or something uses them:
 | With an unfinished rebase, merge, cherry-pick or revert | The state of the operation would be lost |
 | Of a folder without git | What was left out of the copy is not known |
 
-Files that git ignores, such as installed packages, are not saved. The timeline says so. Some of them cannot be installed again, and nobody has asked for the files of an idle task to go. So when no user has asked, a copy also stays when `Copy.OnlyHere` finds a file in it that git ignores, whose name is that of a setting, a key or a database (`.env`, `*.local`, `*.pem`, `*.sqlite` and the like), and that is not the same in the user's folder. It looks at files on their own and at the first level of ignored folders, because packages bring files of such names deeper inside.
+Files that git ignores, such as installed packages, are not saved. The timeline says so. Some of them cannot be installed again, and nobody has asked for the files of an idle task to go. So when no user has asked, a copy also stays when `OnlyHere` finds a file in it that git ignores, whose name is that of a setting, a key or a database (`.env`, `*.local`, `*.pem`, `*.sqlite` and the like), and that is not the same in the user's folder. It looks at files on their own and at the first level of ignored folders, because packages bring files of such names deeper inside.
 
 `Runner.DiskUse` adds up what the copies take, for the same page.
 
@@ -223,7 +223,7 @@ Two background jobs cover what a crash or a stray command leaves behind.
 
 **The health watcher** runs at start and every 2 minutes. It repairs damaged working copies of tasks that are in progress, waiting or committing, in every open workspace, and notes it on the timeline. The files of a waiting task may be away. If the work cannot be found, it changes nothing, and the next run or commit of the task fails with the reason.
 
-**The collection** removes working copies that nobody needs. It runs when a workspace is opened or deleted, and once a day. `WALLFACER_WORKTREE_GC_INTERVAL` sets another interval, such as `6h`.
+**The collection** removes working copies that nobody needs. It looks at every folder that `Copies.Kept` names, when a workspace is opened or deleted, and once a day. `WALLFACER_WORKTREE_GC_INTERVAL` sets another interval, such as `6h`.
 
 | Task | Its working copies and branches |
 |---|---|

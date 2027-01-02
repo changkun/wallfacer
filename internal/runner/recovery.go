@@ -5,7 +5,6 @@ package runner
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -14,9 +13,8 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/hooks"
-	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 // RecoverOrphanedTasks settles the tasks of a store that were under way when
@@ -36,28 +34,28 @@ func (r *Runner) RecoverOrphanedTasks(ctx context.Context, s *store.Store) {
 		if task.Status == store.TaskStatusInProgress {
 			r.movePictures(task.ID, task.WorktreePaths)
 			t := r.recordIn(s, task.ID)
-			if _, open := hooksRan(&task); open && len(missingWorktrees(task)) == 0 {
-				t.openCopies(ctx, task)
+			if _, open := hooksRan(&task); open && len(r.missingWorktrees(ctx, task)) == 0 {
+				r.openCopies(ctx, t, task)
 				r.hooking.goesOn(task.ID)
 				continue
 			}
-			recoverRun(ctx, t, task)
+			r.recoverRun(ctx, t, task)
 		}
 	}
 	r.sendWhatIsLeft(tasks, s)
 	r.collectWorktrees(ctx, s)
 }
 
-func recoverRun(ctx context.Context, t taskRecord, task store.Task) {
+func (r *Runner) recoverRun(ctx context.Context, t taskRecord, task store.Task) {
 	t.cutOff()
 	t.evidenceIsOld()
-	if missing := missingWorktrees(task); len(missing) > 0 {
+	if missing := r.missingWorktrees(ctx, task); len(missing) > 0 {
 		t.failsFor(store.FailureCategoryWorktree)
 		t.event(store.EventTypeError, map[string]string{"error": fmt.Sprintf("The server was restarted, and the working copy of the task is gone for %s.", strings.Join(missing, ", "))})
 		_ = t.force(store.TaskStatusFailed, store.TriggerRecovery) // logged; the next start tries again
 		return
 	}
-	t.openCopies(ctx, task)
+	r.openCopies(ctx, t, task)
 	goesOn := task.IsPart() || task.Parts.Open() > 0
 	if !goesOn {
 		t.failsFor(store.FailureCategoryInterrupted)
@@ -81,11 +79,9 @@ func recoverRun(ctx context.Context, t taskRecord, task store.Task) {
 
 // openCopies puts the working copies of a task in order after a sync that has stopped in the
 // middle.
-func (t taskRecord) openCopies(ctx context.Context, task store.Task) {
+func (r *Runner) openCopies(ctx context.Context, t taskRecord, task store.Task) {
 	for folder, dir := range task.WorktreePaths {
-		if c := (workcopy.Copy{Folder: folder, Dir: dir}); c.State() != workcopy.Lost {
-			t.check("the end of a sync", errors.Join(c.Open(ctx), workcopy.Unlock(ctx, dir), gitbranch.Unpark(ctx, dir)))
-		}
+		t.check("the end of a sync", r.place.Copy(folder, dir).Resume(ctx))
 	}
 }
 
@@ -124,11 +120,10 @@ func (r *Runner) KeepHooks(ctx context.Context) {
 }
 
 // missingWorktrees returns the folders whose working copy is gone.
-func missingWorktrees(task store.Task) []string {
+func (r *Runner) missingWorktrees(ctx context.Context, task store.Task) []string {
 	var missing []string
 	for _, repo := range slices.Sorted(maps.Keys(task.WorktreePaths)) {
-		dir := task.WorktreePaths[repo]
-		if !onDisk(dir) && (workcopy.Copy{Folder: repo, Dir: dir}).State() == workcopy.Lost {
+		if r.place.Copy(repo, task.WorktreePaths[repo]).Stands(ctx) == place.Missing {
 			missing = append(missing, repo)
 		}
 	}

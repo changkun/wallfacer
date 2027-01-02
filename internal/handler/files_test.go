@@ -35,10 +35,9 @@ func newTestHandlerWithTwoWorkspaces(t *testing.T) (*Board, string, string) {
 	if err := os.WriteFile(envPath, []byte{}, 0644); err != nil {
 		t.Fatal(err)
 	}
-	r := runner.NewRunner(s, runner.RunnerConfig{
-		WorktreesDir: t.TempDir(),
-		EnvFile:      envPath,
-		Workspaces:   []string{ws1, ws2},
+	r := newRunner(t, s, runner.RunnerConfig{
+		EnvFile:    envPath,
+		Workspaces: []string{ws1, ws2},
 	})
 	t.Cleanup(r.Shutdown)
 	h := newHandler(t, s, r, configDir, []string{ws1, ws2}, nil)
