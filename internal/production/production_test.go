@@ -314,14 +314,15 @@ func TestACommandThatFailsSaysWhy(t *testing.T) {
 // ends is a place where a command prints something and ends in one way.
 type ends struct {
 	place.Commands
-	with func(ctx context.Context) error
+	with   func(ctx context.Context) error
+	prints string
 }
 
 func (e ends) Print(ctx context.Context, _, _ string, _ place.Most) (place.Printed, error) {
-	return place.Printed{Out: []byte(" half\n")}, e.with(ctx)
+	return place.Printed{Out: []byte(e.prints)}, e.with(ctx)
 }
 
-// A command that is too slow has not failed, and neither has one whose output was given up.
+// A command that is too slow has not failed.
 func TestHowACommandEnds(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
@@ -330,7 +331,6 @@ func TestHowACommandEnds(t *testing.T) {
 		says string
 	}{
 		"with a code":            {func(context.Context) error { return &place.Exited{Code: 3, Text: "exit status 3"} }, production.Failed, "failed: exit status 3"},
-		"with its output open":   {func(context.Context) error { return &place.Exited{Text: "still open"} }, production.NoCommand, "no_command: still open"},
 		"without having started": {func(context.Context) error { return errors.New("no shell") }, production.NoCommand, "no_command: no shell"},
 		"not in time":            {func(ctx context.Context) error { <-ctx.Done(); return context.Cause(ctx) }, production.TooSlow, "too_slow: the command did not end in time"},
 	} {
@@ -338,13 +338,27 @@ func TestHowACommandEnds(t *testing.T) {
 			t.Parallel()
 			data, keys := t.TempDir(), &keys{kept: map[string]string{}}
 			synctest.Test(t, func(t *testing.T) {
-				desk := production.Open(t.Context(), data, ends{with: c.with}, keys.of)
+				desk := production.Open(t.Context(), data, ends{with: c.with, prints: " half\n"}, keys.of)
 				_, err := desk.Connect(t.Context(), production.Source{Kind: production.Command, Command: "errors"}, "")
 				if production.ProblemOf(err) != c.want || err.Error() != c.says || production.SaidIn(err) != "half" {
 					t.Errorf("err = %v, which is %q, and it said %q", err, production.ProblemOf(err), production.SaidIn(err))
 				}
 			})
 		})
+	}
+}
+
+// What a command has left behind can hold its output open for ever. All that it had to say is there.
+func TestACommandThatLeavesSomethingBehind(t *testing.T) {
+	t.Parallel()
+	in := ends{with: func(context.Context) error { return &place.Exited{Text: "still open"} }, prints: `{"id":"1","title":"broken"}`}
+	desk := production.Open(t.Context(), t.TempDir(), in, (&keys{kept: map[string]string{}}).of)
+	s, err := desk.Connect(t.Context(), production.Source{Kind: production.Command, Command: "errors"}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if states, err := desk.Read(t.Context(), time.Hour); err != nil || len(states) != 1 || states[0].Source.ID != s.ID || len(states[0].Faults) != 1 {
+		t.Errorf("the sources are %+v (%v)", states, err)
 	}
 }
 

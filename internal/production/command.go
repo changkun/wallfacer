@@ -44,7 +44,8 @@ func (c command) read(ctx context.Context) ([]Fault, error) {
 	ctx, stop := context.WithTimeoutCause(ctx, endsIn, errSlow)
 	defer stop()
 	printed, err := c.in.Print(ctx, c.Folder, c.Command, mostRead)
-	if err != nil {
+	// One that ended well has said all, also when it has left something behind that holds its output.
+	if exit, ended := errors.AsType[*place.Exited](err); err != nil && (!ended || exit.Code != 0) {
 		// Some programs say what failed where their result should be.
 		return nil, c.failed(err, cmp.Or(strings.TrimSpace(string(printed.Said)), sanitize.Truncate(strings.TrimSpace(string(printed.Out)), mostRead.Said)))
 	}
@@ -60,7 +61,7 @@ var errSlow = errors.New("the command did not end in time")
 
 func (c command) failed(err error, said string) error {
 	of := problem(NoCommand, "%w", err)
-	if exit, ended := errors.AsType[*place.Exited](err); ended && exit.Code != 0 {
+	if _, ended := errors.AsType[*place.Exited](err); ended {
 		of.Problem = Failed
 	}
 	if errors.Is(err, errSlow) {
