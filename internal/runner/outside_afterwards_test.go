@@ -375,3 +375,25 @@ func TestReleasedHooks(t *testing.T) {
 		t.Error("hooks run after a release that is not there")
 	}
 }
+
+// TestReleased_ATagOnATag has the hooks run on the commit, however many tags are between.
+func TestReleased_ATagOnATag(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	brings(t, repo, hooks.Hooks{hooks.Released: {{Run: "git --version"}}})
+	b := asks(t, nil, repo)
+	b.allow(repo)
+	all, err := b.cfg.WorkspaceManager.ListWorkspaces()
+	if err != nil {
+		t.Fatal(err)
+	}
+	git(t, repo, "tag", "-a", "-m", "one", "candidate")
+	git(t, repo, "tag", "-a", "-m", "two", "v2.0.0", "candidate")
+	if err := b.Released(t.Context(), all[0].DataKey, repo, "v2.0.0"); err != nil {
+		t.Fatal(err)
+	}
+	b.settle()
+	if runs := b.store.Released().Runs(); len(runs) != 1 || runs[0].Commit != testrepo.Tip(t, repo, "main") || runs[0].Outcome != hooks.Passed {
+		t.Errorf("the runs are %+v", runs)
+	}
+}

@@ -444,14 +444,15 @@ func (r *Runner) RunAgainAfterLanding(ctx context.Context, taskID uuid.UUID, run
 // is about the commit of the tag, because the command of a release can make one of its own. Its
 // error means that not all of that begins.
 func (r *Runner) Released(ctx context.Context, key, folder, version string) error {
-	commit, err := r.place.Repository(folder).Commit(ctx, "refs/tags/"+version)
+	tags, err := r.place.Repository(folder).Tags(ctx, "")
 	if err != nil {
 		return err
 	}
-	if commit == "" {
+	tag := slices.IndexFunc(tags, func(tag place.Tag) bool { return tag.Name == version })
+	if tag < 0 {
 		return fmt.Errorf("%s has no tag %s", folder, version)
 	}
-	h, on := r.homeAt(key), published{at: hooks.Released, folder: folder, commit: commit, version: version}
+	h, on := r.homeAt(key), published{at: hooks.Released, folder: folder, commit: tags[tag].Commit, version: version}
 	commands, instructions, err := r.afterHooks(ctx, h, on)
 	if err != nil {
 		return err

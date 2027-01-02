@@ -40,10 +40,11 @@ func TestRepository_Tags(t *testing.T) {
 	git(t, folder, "switch", "-q", "-c", "side")
 	commit(t, folder, "aside.txt", "aside\n")
 	git(t, folder, "tag", "-a", "-m", "with a text", "v2")
+	git(t, folder, "tag", "-a", "-m", "on a tag", "v3", "v2")
 	aside := testrepo.Tip(t, folder, "HEAD")
 
 	for in, want := range map[string]map[string]string{
-		"":     {"v1": first, "v2": aside},
+		"":     {"v1": first, "v2": aside, "v3": aside},
 		"main": {"v1": first},
 		first:  {"v1": first},
 	} {
