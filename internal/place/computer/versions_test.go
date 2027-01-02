@@ -270,3 +270,27 @@ func TestRepository_Revert(t *testing.T) {
 		t.Errorf("a commit that is not here: %v", err)
 	}
 }
+
+// TestRepository_TopTextThatIsTooLong checks that a file is refused when it has more than was asked
+// for, and that every version of it is told from the others, in a commit and on the disk.
+func TestRepository_TopTextThatIsTooLong(t *testing.T) {
+	t.Parallel()
+	dir := testrepo.New(t, "rules.yaml", "first")
+	at := computer.New().Repository(dir)
+	seen := map[string]bool{}
+	for _, text := range []string{"first", "other"} {
+		write(t, dir, "rules.yaml", text)
+		testrepo.Git(t, dir, "commit", "-q", "--allow-empty", "-a", "-m", text)
+		for _, in := range []string{testrepo.Git(t, dir, "rev-parse", "HEAD"), ""} {
+			if got, err := at.TopText(t.Context(), in, "rules.yaml", len(text)); err != nil || string(got) != text {
+				t.Errorf("as long as allowed, %q has %q, %v", in, got, err)
+			}
+			_, err := at.TopText(t.Context(), in, "rules.yaml", len(text)-1)
+			long, ok := errors.AsType[*place.TooLong](err)
+			if !ok || long.Error() != "the file is too long" || seen[long.Version] {
+				t.Fatalf("one byte too long, %q leads to %v, want a version of its own", in, err)
+			}
+			seen[long.Version] = true
+		}
+	}
+}
