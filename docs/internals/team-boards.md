@@ -7,7 +7,7 @@ A board of a team is on the [server](auth-and-identity.md#people-and-organizatio
 | `internal/teamboard` | what a server and a computer say to each other about a board, and the limits of it |
 | `internal/teamboard/client` | asks the server, on behalf of a computer |
 | `internal/teamboard/desk` | keeps the tasks, projects and notes of a workspace in step with a board |
-| `internal/boardkey` | puts keys into repositories and finds them, for boards and for comments |
+| `internal/boardkey` | says what the keys in repositories are for, for boards and for comments, and how long one for comments is used. The [place](architecture.md#the-border-to-the-code) of the code makes and finds them (`Keys`) |
 | `internal/server/boards` | keeps the boards, in PostgreSQL or in memory, and decides who may do what |
 
 ## Who may see a board

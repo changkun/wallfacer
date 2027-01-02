@@ -7,6 +7,7 @@ affects:
   - internal/coordinator/
   - internal/boardkey/
   - internal/edge/
+  - internal/place/
   - internal/pkg/gitremote/
   - internal/store/postgres/migrations/
 effort: medium
@@ -91,7 +92,8 @@ writes has none. So comments of the team are complete once everybody has this ve
 
 | Where | What |
 |---|---|
-| `internal/boardkey/comments.go` | Makes the key, and reads it with the ones before it |
+| `internal/boardkey/comments.go` | What the key is for, how long it is used, and how many of those before it are read |
+| `internal/place/keys.go`, `computer/keys.go` | Makes the key, puts it in the place of the last one, and reads it with the ones before it |
 | `internal/edge/commentkeys.go`, `readable.go` | When a computer makes one, and what it tells the server |
 | `internal/coordinator/access.go` | The one check for everything that is done with a thread, and who binds it |
 | `spec_comment_threads.key_hash` | The hash, or nothing |

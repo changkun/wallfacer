@@ -109,6 +109,7 @@ Beside this server, the same program contains one for several people, who sign i
 | What the commits of a [pull request](shipping.md) change, and what an agent without tools [asks to see](automation.md) of a commit (`Committed`) | |
 | The history that [Shipping](shipping.md) shows: where a commit has got to, who wrote lines, and what the newest commits have changed (`Past`) | |
 | The tags and what came with each, and making a release with a tag or a command (`Releases`) | |
+| Which repository at a host a folder belongs to (`Address`), and the keys that it has there for [boards of a team](team-boards.md#who-may-see-a-board) and for [comments](auth-and-identity.md#the-key-for-comments) (`Keys`) | |
 | Starting an agent, for a task, a chat or anything else, and following what it does ([Starting one](agents.md#starting-one)) | |
 | Running the command of a hook, and reading the hooks that a repository brings ([Hooks](hooks.md#how-a-command-runs)) | |
 | Running the programs of a [preview](preview.md) and finding free ports for them, and the command that prints the [faults of production](shipping.md#what-comes-back-from-production) | |
