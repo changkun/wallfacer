@@ -23,7 +23,7 @@ func failsWithoutATrace(t *testing.T, dir string, calls ...string) {
 	all := map[string]func() error{
 		"changed": func() error { _, err := Changed(t.Context(), dir); return err },
 		"some":    func() error { _, err := Uncommitted(t.Context(), dir, []string{"specs"}); return err },
-		"files":   func() error { _, err := Files(t.Context(), dir, "no", []string{"edited.txt"}); return err },
+		"files":   func() error { _, err := commitFiles(t.Context(), dir, "no", []string{"edited.txt"}); return err },
 		"edit": func() error {
 			_, err := FilesAndEdit(t.Context(), dir, workcopy.PersonOf(t.Context(), dir), "no", nil, edit)
 			return err

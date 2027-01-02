@@ -132,7 +132,7 @@ func pathsOf(changes []change) []string {
 	return paths
 }
 
-// Uncommitted returns the ones of the given files that [Files] would commit: those that have
+// Uncommitted returns the ones of the given files that [FilesAndEdit] would commit: those that have
 // changed, without the ones that git ignores.
 func Uncommitted(ctx context.Context, dir string, paths []string) ([]string, error) {
 	r, ok := open(ctx, dir)
@@ -143,20 +143,14 @@ func Uncommitted(ctx context.Context, dir string, paths []string) ([]string, err
 	return pathsOf(changes), err
 }
 
-// Files commits the given files as they are on disk, including deleted ones,
-// and returns the ones that had changed. Without a change, and outside a
-// repository, it commits nothing. The commit is from the person who works in dir.
-// flags are added to git commit.
-func Files(ctx context.Context, dir, message string, paths []string, flags ...string) ([]string, error) {
-	return FilesAndEdit(ctx, dir, workcopy.PersonOf(ctx, dir), message, paths, Edit{}, flags...)
-}
-
-// FilesAndEdit commits the given files as they are on disk, as [Files] does, and
-// makes the edit to the others as they are in the last commit. What is staged
-// stays staged, with the edit in it. A file that is not in the last commit is
-// not in the new one either, unless it is one of the given files. The commit is from
-// by, whom a caller that commits the work of an agent has asked for before that
-// began.
+// FilesAndEdit commits the given files as they are on disk, including deleted ones, and makes the edit
+// to the others as they are in the last commit. It returns the files that had changed. Without a
+// change, and outside a repository, it commits nothing. What is staged stays staged, with the edit in
+// it. A file that is not in the last commit is not in the new one either, unless it is one of the given
+// files.
+//
+// The commit is from by, whom a caller that commits the work of an agent has asked for before that
+// began. flags are added to git commit.
 func FilesAndEdit(ctx context.Context, dir string, by workcopy.Person, message string, paths []string, edit Edit, flags ...string) ([]string, error) {
 	r, ok := open(ctx, dir)
 	if !ok || len(paths)+len(edit.Paths) == 0 {

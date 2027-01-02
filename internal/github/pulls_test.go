@@ -83,9 +83,6 @@ func TestWhatBecameOfAPullRequest(t *testing.T) {
 		if err != nil || got.ID != id || got.Number != want.Number || got.State != want.State || got.Merged != want.Merged || got.Head != "aa" {
 			t.Errorf("%s: %+v, %v; want %+v", id, got, err, want)
 		}
-		if ref := fmt.Sprintf("refs/pull/%d/head", want.Number); got.Ref() != ref {
-			t.Errorf("%s has the ref %s, want %s", id, got.Ref(), ref)
-		}
 	}
 	for _, id := range []string{"I5", "gone"} {
 		if _, err := c.Pull(t.Context(), id); !errors.Is(err, github.ErrNotFound) {

@@ -32,7 +32,7 @@ func namesIn(t *testing.T, dir string) []string {
 func TestFiles_Killed(t *testing.T) {
 	const repoVar, begunVar = "WALLFACER_GITCOMMIT_TEST_REPO", "WALLFACER_GITCOMMIT_TEST_BEGUN"
 	if dir := os.Getenv(repoVar); dir != "" { // the process that is killed
-		files, err := Files(t.Context(), dir, "x", []string{"specs/a.md"})
+		files, err := commitFiles(t.Context(), dir, "x", []string{"specs/a.md"})
 		t.Fatalf("files %q, error %v, want no end before the process is killed", files, err)
 	}
 	t.Parallel()
@@ -71,7 +71,7 @@ func TestFiles_Killed(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := Files(t.Context(), dir, "x", []string{"specs/a.md"}); err != nil {
+	if _, err := commitFiles(t.Context(), dir, "x", []string{"specs/a.md"}); err != nil {
 		t.Fatal(err)
 	}
 	wantOnly(t, dir, "specs/a.md")

@@ -163,7 +163,7 @@ func TestFilesAndEdit(t *testing.T) {
 	t.Parallel()
 	dir := newRepo(t)
 	write(t, dir, "specs/b.md", "say\n1\n")
-	if _, err := Files(t.Context(), dir, "b", []string{"specs/b.md"}); err != nil {
+	if _, err := commitFiles(t.Context(), dir, "b", []string{"specs/b.md"}); err != nil {
 		t.Fatal(err)
 	}
 	write(t, dir, "specs/a.md", "written by the caller\n")
@@ -186,7 +186,7 @@ func TestNothingIsStaged(t *testing.T) {
 	t.Parallel()
 	dir := newRepo(t)
 	write(t, dir, "specs/b.md", "say\n")
-	if _, err := Files(t.Context(), dir, "b", []string{"specs/b.md"}); err != nil {
+	if _, err := commitFiles(t.Context(), dir, "b", []string{"specs/b.md"}); err != nil {
 		t.Fatal(err)
 	}
 	git(t, dir, "commit", "-qm", "what was staged")
@@ -221,7 +221,7 @@ func TestAHookThatChangesAFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	write(t, dir, "specs/a.md", "two\n")
-	if _, err := Files(t.Context(), dir, "x", []string{"specs/a.md"}); err != nil {
+	if _, err := commitFiles(t.Context(), dir, "x", []string{"specs/a.md"}); err != nil {
 		t.Fatal(err)
 	}
 	if got := git(t, dir, "show", "HEAD:specs/a.md"); got != "two\nformatted" {
@@ -239,7 +239,7 @@ func TestEditOfATakenFile(t *testing.T) {
 	dir := newRepo(t)
 	write(t, dir, "door.md", "open\n")
 	write(t, dir, "list.md", "the door is open\n")
-	if _, err := Files(t.Context(), dir, "seed", []string{"door.md", "list.md"}); err != nil {
+	if _, err := commitFiles(t.Context(), dir, "seed", []string{"door.md", "list.md"}); err != nil {
 		t.Fatal(err)
 	}
 	write(t, dir, "door.md", "shut\nwritten by the caller\n")
@@ -265,7 +265,7 @@ func TestEditRefusedByAHook(t *testing.T) {
 	t.Parallel()
 	dir := newRepo(t)
 	write(t, dir, "specs/a.md", "say\n")
-	if _, err := Files(t.Context(), dir, "say", []string{"specs/a.md"}); err != nil {
+	if _, err := commitFiles(t.Context(), dir, "say", []string{"specs/a.md"}); err != nil {
 		t.Fatal(err)
 	}
 	rejectCommits(t, dir)
@@ -283,7 +283,7 @@ func TestEditKeepsLineBreaks(t *testing.T) {
 	t.Parallel()
 	dir := newRepo(t)
 	write(t, dir, "specs/a.md", "say\r\n")
-	if _, err := Files(t.Context(), dir, "say", []string{"specs/a.md"}); err != nil {
+	if _, err := commitFiles(t.Context(), dir, "say", []string{"specs/a.md"}); err != nil {
 		t.Fatal(err)
 	}
 	git(t, dir, "config", "core.autocrlf", "true")

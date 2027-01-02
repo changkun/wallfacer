@@ -317,10 +317,6 @@ func (c *Connection) Pull(ctx context.Context, id string) (Pull, error) {
 	return answer.Node.pull(""), nil
 }
 
-// Ref returns the name under which git can fetch the last commit of a pull
-// request, also after its branch was deleted.
-func (p Pull) Ref() string { return fmt.Sprintf("refs/pull/%d/head", p.Number) }
-
 // pullREST is a pull request as the REST API has it. It has fewer facts, and the
 // next question about the state has the rest.
 type pullREST struct {

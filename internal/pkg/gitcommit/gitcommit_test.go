@@ -4,6 +4,7 @@
 package gitcommit
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -16,6 +17,7 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
+	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 func git(t *testing.T, dir string, args ...string) string {
@@ -93,7 +95,7 @@ func TestFilesCommitsWhatItIsGiven(t *testing.T) {
 	write(t, dir, special, "new\n")
 	write(t, dir, "specs/gone.md", "x\n")
 
-	changed, err := Files(t.Context(), dir, "first", []string{"specs/a.md", special, "specs/gone.md", "specs/never.md"})
+	changed, err := commitFiles(t.Context(), dir, "first", []string{"specs/a.md", special, "specs/gone.md", "specs/never.md"})
 	if err != nil || len(changed) != 3 {
 		t.Fatalf("changed = %q, err = %v", changed, err)
 	}
@@ -102,13 +104,13 @@ func TestFilesCommitsWhatItIsGiven(t *testing.T) {
 	if err := os.Rename(filepath.Join(dir, "specs/gone.md"), filepath.Join(dir, "specs/moved.md")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Files(t.Context(), dir, "second", []string{"specs/gone.md", "specs/moved.md"}); err != nil {
+	if _, err := commitFiles(t.Context(), dir, "second", []string{"specs/gone.md", "specs/moved.md"}); err != nil {
 		t.Fatal(err)
 	}
 	wantOnly(t, dir, "specs/gone.md", "specs/moved.md")
 
 	head := git(t, dir, "rev-parse", "HEAD")
-	if changed, err := Files(t.Context(), dir, "third", []string{"specs/a.md"}); err != nil || changed != nil {
+	if changed, err := commitFiles(t.Context(), dir, "third", []string{"specs/a.md"}); err != nil || changed != nil {
 		t.Errorf("without a change: changed = %q, err = %v", changed, err)
 	}
 	if git(t, dir, "rev-parse", "HEAD") != head {
@@ -121,7 +123,7 @@ func TestFilesBelowTheRoot(t *testing.T) {
 	dir := newRepo(t)
 	git(t, dir, "config", "diff.relative", "true") // git then shows only what is below a folder
 	write(t, dir, "sub/specs/a.md", "x\n")
-	changed, err := Files(t.Context(), filepath.Join(dir, "sub"), "first", []string{"specs/a.md"})
+	changed, err := commitFiles(t.Context(), filepath.Join(dir, "sub"), "first", []string{"specs/a.md"})
 	if err != nil || !slices.Equal(changed, []string{"specs/a.md"}) {
 		t.Fatalf("changed = %q, err = %v", changed, err)
 	}
@@ -131,13 +133,13 @@ func TestFilesBelowTheRoot(t *testing.T) {
 func TestFilesInANewRepository(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	if changed, err := Files(t.Context(), dir, "none", []string{"a.md"}); err != nil || changed != nil {
+	if changed, err := commitFiles(t.Context(), dir, "none", []string{"a.md"}); err != nil || changed != nil {
 		t.Errorf("outside a repository: changed = %q, err = %v", changed, err)
 	}
 	testrepo.Init(t, dir)
 	write(t, dir, "a.md", "x\n")
 	write(t, dir, "b.md", "x\n")
-	if _, err := Files(t.Context(), dir, "first", []string{"a.md"}); err != nil {
+	if _, err := commitFiles(t.Context(), dir, "first", []string{"a.md"}); err != nil {
 		t.Fatal(err)
 	}
 	if got := git(t, dir, "ls-files"); got != "a.md" {
@@ -154,7 +156,7 @@ func TestFilesAreFromThePersonOfTheRepository(t *testing.T) {
 	git(t, dir, "config", "user.name", "Ada")
 	git(t, dir, "config", "--unset", "user.email")
 	write(t, dir, "specs/a.md", "two\n")
-	if _, err := Files(t.Context(), dir, "first", []string{"specs/a.md"}); err != nil {
+	if _, err := commitFiles(t.Context(), dir, "first", []string{"specs/a.md"}); err != nil {
 		t.Fatal(err)
 	}
 	if got := git(t, dir, "log", "-1", "--format=%an <%ae>, %cn <%ce>"); got != "Ada <account@example.com>, Ada <account@example.com>" {
@@ -175,9 +177,9 @@ func TestFilesAtTheSameTime(t *testing.T) {
 		write(t, dir, "specs/"+name, "x\n")
 		wg.Go(func() {
 			if i%2 == 0 {
-				_, errs[i] = Files(t.Context(), dir, name, []string{"specs/" + name})
+				_, errs[i] = commitFiles(t.Context(), dir, name, []string{"specs/" + name})
 			} else {
-				_, errs[i] = Files(t.Context(), filepath.Join(dir, "specs"), name, []string{name})
+				_, errs[i] = commitFiles(t.Context(), filepath.Join(dir, "specs"), name, []string{name})
 			}
 		})
 	}
@@ -204,14 +206,14 @@ func TestFilesRefusedByAHook(t *testing.T) {
 	rejectCommits(t, dir)
 	write(t, dir, "specs/a.md", "two\n")
 	write(t, dir, "specs/b.md", "new\n")
-	if _, err := Files(t.Context(), dir, "x", []string{"specs/a.md", "specs/b.md"}); err == nil || !strings.Contains(err.Error(), "no commits today") {
+	if _, err := commitFiles(t.Context(), dir, "x", []string{"specs/a.md", "specs/b.md"}); err == nil || !strings.Contains(err.Error(), "no commits today") {
 		t.Errorf("err = %v, want the words of the hook", err)
 	}
 	want := " M edited.txt\n M specs/a.md\nM  staged.txt\n?? new.txt\n?? specs/b.md"
 	if got := git(t, dir, "status", "--porcelain"); got != want {
 		t.Errorf("status:\n%s\nwant:\n%s", got, want)
 	}
-	if _, err := Files(t.Context(), dir, "x", []string{"specs/a.md", "specs/b.md"}, "--no-verify"); err != nil {
+	if _, err := commitFiles(t.Context(), dir, "x", []string{"specs/a.md", "specs/b.md"}, "--no-verify"); err != nil {
 		t.Errorf("past the hook: %v", err)
 	}
 }
@@ -260,7 +262,7 @@ func TestFilesDuringAMerge(t *testing.T) {
 			begin(t, dir)
 			write(t, dir, "b.md", "new\n")
 			head, status := git(t, dir, "rev-parse", "HEAD"), git(t, dir, "status", "--porcelain")
-			if _, err := Files(t.Context(), dir, "x", []string{"b.md"}); err == nil {
+			if _, err := commitFiles(t.Context(), dir, "x", []string{"b.md"}); err == nil {
 				t.Error("the commit was made")
 			}
 			if got := git(t, dir, "rev-parse", "HEAD"); got != head {
@@ -282,7 +284,7 @@ func TestFilesBesideAConflict(t *testing.T) {
 	git(t, dir, "add", "twice.md")
 	write(t, dir, "twice.md", "edited\n")
 	write(t, dir, "b.md", "new\n")
-	if changed, err := Files(t.Context(), dir, "x", []string{"b.md"}); err != nil || !slices.Equal(changed, []string{"b.md"}) {
+	if changed, err := commitFiles(t.Context(), dir, "x", []string{"b.md"}); err != nil || !slices.Equal(changed, []string{"b.md"}) {
 		t.Errorf("changed = %q, err = %v", changed, err)
 	}
 	if got := git(t, dir, "status", "--porcelain"); got != "UU a.md\nAM twice.md" {
@@ -299,7 +301,7 @@ func commitToRevert(t *testing.T, dir string) string {
 	t.Helper()
 	write(t, dir, "specs/a.md", "one\n2\n3\n4\n5\n6\n7\n8\n")
 	write(t, dir, "specs/old.md", "status: live\n"+long)
-	if _, err := Files(t.Context(), dir, "base", []string{"specs/a.md", "specs/old.md"}); err != nil {
+	if _, err := commitFiles(t.Context(), dir, "base", []string{"specs/a.md", "specs/old.md"}); err != nil {
 		t.Fatal(err)
 	}
 	write(t, dir, "specs/a.md", "ONE\n2\n3\n4\n5\n6\n7\n8\n")
@@ -308,7 +310,7 @@ func commitToRevert(t *testing.T, dir string) string {
 		t.Fatal(err)
 	}
 	write(t, dir, "specs/moved.md", "status: moved\n"+long)
-	if _, err := Files(t.Context(), dir, "to revert", []string{"specs/a.md", "specs/b.md", "specs/old.md", "specs/moved.md"}); err != nil {
+	if _, err := commitFiles(t.Context(), dir, "to revert", []string{"specs/a.md", "specs/b.md", "specs/old.md", "specs/moved.md"}); err != nil {
 		t.Fatal(err)
 	}
 	return git(t, dir, "rev-parse", "HEAD")
@@ -374,13 +376,13 @@ func TestRevertLeavesEverythingWhenItCannot(t *testing.T) {
 	}{
 		{"changed later", func(t *testing.T, dir string) {
 			write(t, dir, "specs/a.md", "another\n2\n3\n4\n5\n6\n7\n8\n")
-			if _, err := Files(t.Context(), dir, "later", []string{"specs/a.md"}); err != nil {
+			if _, err := commitFiles(t.Context(), dir, "later", []string{"specs/a.md"}); err != nil {
 				t.Fatal(err)
 			}
 		}, true},
 		{"moved file changed later", func(t *testing.T, dir string) {
 			write(t, dir, "specs/moved.md", "status: changed\n"+long)
-			if _, err := Files(t.Context(), dir, "later", []string{"specs/moved.md"}); err != nil {
+			if _, err := commitFiles(t.Context(), dir, "later", []string{"specs/moved.md"}); err != nil {
 				t.Fatal(err)
 			}
 		}, true},
@@ -419,4 +421,9 @@ func TestRevertLeavesEverythingWhenItCannot(t *testing.T) {
 			}
 		})
 	}
+}
+
+// commitFiles commits files for the person who works in a folder, and changes no others.
+func commitFiles(ctx context.Context, dir, message string, paths []string, flags ...string) ([]string, error) {
+	return FilesAndEdit(ctx, dir, workcopy.PersonOf(ctx, dir), message, paths, Edit{}, flags...)
 }
