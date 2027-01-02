@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"latere.ai/x/wallfacer/internal/boardkey"
-	"latere.ai/x/wallfacer/internal/pkg/gitremote"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
@@ -24,7 +24,7 @@ var git = testrepo.Git
 
 func renew(t *testing.T, folder, was string) boardkey.Comments {
 	t.Helper()
-	made, err := boardkey.RenewComments(t.Context(), folder, was)
+	made, err := boardkey.RenewComments(t.Context(), in(folder), was)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,19 +35,19 @@ func renew(t *testing.T, folder, was string) boardkey.Comments {
 func TestTheKeysForComments(t *testing.T) {
 	host := testrepo.New(t, "a.txt", "a\n")
 	ada, bo := member(t, host, testrepo.Write), member(t, host, testrepo.Read)
-	if _, err := boardkey.Put(t.Context(), ada, "b1", ""); err != nil {
+	if _, err := boardkey.Put(t.Context(), in(ada), "b1", ""); err != nil {
 		t.Fatal(err)
 	}
 	reads := func() boardkey.Comments {
 		t.Helper()
-		found, err := boardkey.Find(t.Context(), bo)
+		found, err := boardkey.Find(t.Context(), in(bo))
 		if err != nil || len(found.Boards) != 1 || found.Boards["b1"] == "" {
 			t.Fatalf("the keys are %v, %v, want one for a board", found, err)
 		}
 		if found.Comments == "" {
 			return boardkey.Comments{}
 		}
-		all, err := boardkey.ReadComments(t.Context(), bo, found.Comments)
+		all, err := boardkey.ReadComments(t.Context(), in(bo), found.Comments)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -84,7 +84,7 @@ func TestTheKeysForComments(t *testing.T) {
 
 	// What is here is not asked for again.
 	testrepo.Behind(t, bo, address, host, testrepo.Nothing)
-	if got, err := boardkey.ReadComments(t.Context(), bo, third.Present()); err != nil || !slices.Equal(got.Keys, third.Keys) {
+	if got, err := boardkey.ReadComments(t.Context(), in(bo), third.Present()); err != nil || !slices.Equal(got.Keys, third.Keys) {
 		t.Errorf("without the host the keys are %v, %v", got.Keys, err)
 	}
 
@@ -104,15 +104,15 @@ func TestTheKeyForCommentsIsMadeOnce(t *testing.T) {
 	ada, bo := member(t, host, testrepo.Write), member(t, host, testrepo.Write)
 	first := renew(t, ada, "")
 	for _, was := range []string{"", renew(t, ada, first.Present()).Keys[1]} {
-		_, err := boardkey.RenewComments(t.Context(), bo, was)
-		if refused, ok := errors.AsType[*gitremote.Refused](err); !ok || !refused.Moved {
+		_, err := boardkey.RenewComments(t.Context(), in(bo), was)
+		if refused, ok := errors.AsType[*place.Refused](err); !ok || !refused.Moved {
 			t.Errorf("a key that somebody else has made since was replaced: %v", err)
 		}
 	}
-	if _, err := boardkey.RenewComments(t.Context(), member(t, host, testrepo.Read), ""); err == nil {
+	if _, err := boardkey.RenewComments(t.Context(), in(member(t, host, testrepo.Read)), ""); err == nil {
 		t.Error("somebody who may only read has made a key")
 	}
-	if _, err := boardkey.RenewComments(t.Context(), t.TempDir(), ""); err == nil {
+	if _, err := boardkey.RenewComments(t.Context(), in(t.TempDir()), ""); err == nil {
 		t.Error("a folder without a repository has a key")
 	}
 }
@@ -128,11 +128,11 @@ func TestAKeyForCommentsIsDueAfterAWeek(t *testing.T) {
 		at := time.Now().Add(-c.age).Format(time.RFC3339)
 		t.Setenv("GIT_COMMITTER_DATE", at)
 		renew(t, member(t, host, testrepo.Write), "")
-		found, err := boardkey.Find(t.Context(), bo)
+		found, err := boardkey.Find(t.Context(), in(bo))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, err := boardkey.ReadComments(t.Context(), bo, found.Comments); err != nil || got.Due() != c.due {
+		if got, err := boardkey.ReadComments(t.Context(), in(bo), found.Comments); err != nil || got.Due() != c.due {
 			t.Errorf("a key made at %s is due: %v, %v, want %v", at, got.Due(), err, c.due)
 		}
 	}
@@ -145,8 +145,8 @@ func TestAnErrorDoesNotNameAKey(t *testing.T) {
 	renew(t, bo, "")
 	const none = "1234567890123456789012345678901234567890"
 	for _, run := range []func() (boardkey.Comments, error){
-		func() (boardkey.Comments, error) { return boardkey.ReadComments(t.Context(), bo, none) },
-		func() (boardkey.Comments, error) { return boardkey.RenewComments(t.Context(), bo, none) },
+		func() (boardkey.Comments, error) { return boardkey.ReadComments(t.Context(), in(bo), none) },
+		func() (boardkey.Comments, error) { return boardkey.RenewComments(t.Context(), in(bo), none) },
 	} {
 		if _, err := run(); err == nil || strings.Contains(err.Error(), none) {
 			t.Errorf("the error is %v", err)

@@ -113,7 +113,7 @@ func (a *App) BoardsOfTeam(organization string) *teamboards.Client {
 			return t.Server()
 		}
 		return "", "", false
-	})
+	}, a.place)
 }
 
 // Why a workspace cannot belong to an organization.

@@ -12,7 +12,7 @@ import (
 	"latere.ai/x/wallfacer/internal/coordinator/client"
 	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/gitremote"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/speccomment"
 )
 
@@ -38,7 +38,7 @@ func (r *readable) commentKeys(ctx context.Context, repo, folder, present string
 	case "":
 		return boardkey.Comments{}
 	}
-	all, err := boardkey.ReadComments(ctx, folder, present)
+	all, err := boardkey.ReadComments(ctx, r.code.Repository(folder), present)
 	if err != nil {
 		logger.Main.WarnContext(ctx, "comments on the specs of a repository can be missing until its host is asked again", "repository", repo, "error", err)
 		return last
@@ -52,12 +52,12 @@ func (r *readable) commentKeys(ctx context.Context, repo, folder, present string
 func (r *readable) makeKey(ctx context.Context, repo string, folders []string) {
 	last := r.last(repo).comments.Present()
 	for _, folder := range folders {
-		made, err := boardkey.RenewComments(ctx, folder, last)
+		made, err := boardkey.RenewComments(ctx, r.code.Repository(folder), last)
 		if err == nil {
 			r.change(repo, func(said *hostAnswer) { said.comments = made })
 			return
 		}
-		if refused, ok := errors.AsType[*gitremote.Refused](err); ok && refused.Moved {
+		if refused, ok := errors.AsType[*place.Refused](err); ok && refused.Moved {
 			r.askAbout(ctx, repo, folders) // another computer has made one since
 			return
 		}

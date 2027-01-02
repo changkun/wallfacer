@@ -12,7 +12,6 @@ import (
 	"sync"
 	"time"
 
-	"latere.ai/x/wallfacer/internal/boardkey"
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/coordinator/client"
 	"latere.ai/x/wallfacer/internal/core"
@@ -117,10 +116,10 @@ func (l *links) connect(id string, has func(workspace.Workspace) bool, access fu
 	for _, b := range []*bell{&one.bells.begun, &one.bells.reads, &one.bells.news, &one.bells.keys, &one.bells.ruled} {
 		*b = make(bell, 1)
 	}
-	one.reads = &readable{code: l.workspaces.Code, ask: boardkey.Find, workspaces: func() ([]workspace.Workspace, error) {
+	one.reads = newReadable(l.workspaces.Code, func() ([]workspace.Workspace, error) {
 		list, err := l.workspaces.ListWorkspaces()
 		return slices.DeleteFunc(list, func(ws workspace.Workspace) bool { return !has(ws) }), err
-	}}
+	})
 	relay := l.app.NewCommentRelay()
 	one.connector = client.NewConnector(client.Config{
 		Access:   access,
@@ -161,7 +160,7 @@ func (l *links) follow(one *organization) {
 	l.loop(func() { one.connector.Run(one.ctx) })
 	keys := keyShower{one.connector, nil, one.reads, func() {}}
 	if one.team.ID != "" {
-		keys.boards, keys.shown = boards.New(one.team.Server), func() {
+		keys.boards, keys.shown = boards.New(one.team.Server, l.workspaces.Code), func() {
 			one.proof.set(time.Now())
 			one.bells.news.ring()
 		}

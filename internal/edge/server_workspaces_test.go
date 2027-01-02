@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	joining "latere.ai/x/wallfacer/internal/joining/client"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/store"
@@ -122,7 +123,7 @@ func (s *workspaceServer) boards() *boards.Client {
 			s.t.Error(err)
 		}
 		return all[0].Server, token, true
-	})
+	}, computer.New())
 }
 
 func (s *workspaceServer) ask(method, target string) *httptest.ResponseRecorder {

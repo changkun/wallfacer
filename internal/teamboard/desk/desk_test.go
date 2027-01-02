@@ -19,6 +19,7 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	thiscomputer "latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/project"
 	"latere.ai/x/wallfacer/internal/server/servertest"
 	"latere.ai/x/wallfacer/internal/store"
@@ -123,7 +124,7 @@ func (o *office) computer(board string, of servertest.Computer) *computer {
 	}
 	o.t.Cleanup(tasks.Close)
 	c := &computer{t: o.t, tasks: tasks, joined: true}
-	c.at = client.New(func() (joining.Server, string, bool) { return joining.Server(o.URL), of.Token, c.joined })
+	c.at = client.New(func() (joining.Server, string, bool) { return joining.Server(o.URL), of.Token, c.joined }, thiscomputer.New())
 	c.Desk = desk.New(board, c.at, tasks, c)
 	return c
 }
@@ -652,7 +653,7 @@ func TestATaskOfAnotherBoardIsNewOnThisOne(t *testing.T) {
 	mine := o.hers.write("Work")
 	o.hers.sync()
 	c := o.ada.Computer()
-	other := desk.New(o.Share("Other", c), client.New(func() (joining.Server, string, bool) { return joining.Server(o.URL), c.Token, true }), o.hers.tasks, o.hers)
+	other := desk.New(o.Share("Other", c), client.New(func() (joining.Server, string, bool) { return joining.Server(o.URL), c.Token, true }, thiscomputer.New()), o.hers.tasks, o.hers)
 	if err := other.Sync(t.Context(), true); err != nil {
 		t.Fatal(err)
 	}
@@ -784,7 +785,7 @@ func (c *computer) sees(view func() teamboard.View) (*desk.Desk, func() []string
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.MarshalWrite(w, view(), jsonopt.Write)
 	})
-	at := client.New(func() (joining.Server, string, bool) { return joining.Server(address), "token", true })
+	at := client.New(func() (joining.Server, string, bool) { return joining.Server(address), "token", true }, thiscomputer.New())
 	return desk.New("board", at, c.tasks, c), func() []string {
 		mu.Lock()
 		defer mu.Unlock()

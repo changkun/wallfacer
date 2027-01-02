@@ -53,9 +53,9 @@ func reading(t *testing.T, host string, access testrepo.Access) (r *readable, fo
 	t.Helper()
 	folder = testrepo.New(t, "a.md", "A")
 	testrepo.Behind(t, folder, commentedAt, host, access)
-	return &readable{code: computer.New(), ask: boardkey.Find, workspaces: func() ([]workspace.Workspace, error) {
+	return newReadable(computer.New(), func() ([]workspace.Workspace, error) {
 		return []workspace.Workspace{{Folders: []string{folder}}}, nil
-	}}, folder
+	}), folder
 }
 
 // shown returns the keys that the server is told.
@@ -123,7 +123,7 @@ func TestCommentKeys_TwoAtOnce(t *testing.T) {
 	cy, _ := reading(t, testrepo.New(t, "a.md", "A"), testrepo.Write)
 	cy.look(t.Context(), false)
 	cy.ask = func(ctx context.Context, folder string) (boardkey.Keys, error) {
-		found, err := boardkey.Find(ctx, folder)
+		found, err := boardkey.Find(ctx, computer.New().Repository(folder))
 		cy.makeFirstKey(ctx, commentedRepo)
 		return found, err
 	}
@@ -142,7 +142,7 @@ func TestCommentKeys_ANewOneEachWeek(t *testing.T) {
 	func() {
 		_, folder := reading(t, host, testrepo.Write)
 		t.Setenv("GIT_COMMITTER_DATE", time.Now().Add(-8*24*time.Hour).Format(time.RFC3339))
-		if _, err := boardkey.RenewComments(t.Context(), folder, ""); err != nil {
+		if _, err := boardkey.RenewComments(t.Context(), computer.New().Repository(folder), ""); err != nil {
 			t.Fatal(err)
 		}
 		t.Setenv("GIT_COMMITTER_DATE", time.Now().Format(time.RFC3339))

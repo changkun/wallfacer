@@ -50,11 +50,11 @@ func TestKeysOfABoard(t *testing.T) {
 		return bob.Ask(http.MethodGet, "/boards/"+id, nil, nil) == http.StatusOK
 	})
 
-	before, err := boardkey.Find(t.Context(), folder)
+	before, err := boardkey.Find(t.Context(), computer.New().Repository(folder))
 	if err != nil {
 		t.Fatal(err)
 	}
-	reads := &readable{code: computer.New(), workspaces: hers.workspaces, ask: boardkey.Find}
+	reads := newReadable(computer.New(), hers.workspaces)
 	shower := keyShower{boards: hers.boards(), reads: reads}
 	if err := shower.renew(t.Context(), teamboard.Board{ID: id, Repositories: []string{"example.com/acme/other"}}); err == nil {
 		t.Error("a board gets new keys without one of its repositories")
@@ -62,7 +62,7 @@ func TestKeysOfABoard(t *testing.T) {
 	if err := shower.renew(t.Context(), teamboard.Board{ID: id, Repositories: []string{coordinator.RepoKey(computer.New().Repository(folder))}}); err != nil {
 		t.Fatal(err)
 	}
-	after, err := boardkey.Find(t.Context(), folder)
+	after, err := boardkey.Find(t.Context(), computer.New().Repository(folder))
 	if err != nil || after.Boards[id] == before.Boards[id] || after.Boards[id] == "" {
 		t.Errorf("the key was %s and is %s, %v", before.Boards[id], after.Boards[id], err)
 	}

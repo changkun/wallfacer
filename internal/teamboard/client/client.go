@@ -18,6 +18,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/boardkey"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/teamboard"
 
 	joining "latere.ai/x/wallfacer/internal/joining/client"
@@ -27,7 +28,8 @@ import (
 // [ErrNoServer] while there is none, with [ErrOld], with [joining.ErrGone] when the computer is no longer
 // connected there, with a [joining.Refusal], or because the server cannot be reached.
 type Client struct {
-	at func() (server joining.Server, token string, joined bool)
+	at   func() (server joining.Server, token string, joined bool)
+	code place.Place // where the folders of the repositories are
 }
 
 // ErrNoServer says that this computer has joined no server.
@@ -36,8 +38,11 @@ var ErrNoServer = errors.New("this computer has not joined a server")
 // ErrOld says that the server is of a version from before teams shared boards.
 var ErrOld = errors.New("the server knows no boards of a team")
 
-// New returns a client of the server that at returns each time.
-func New(at func() (server joining.Server, token string, joined bool)) *Client { return &Client{at} }
+// New returns a client of the server that at returns each time. The keys of boards go into the
+// repositories at a place.
+func New(at func() (server joining.Server, token string, joined bool), code place.Place) *Client {
+	return &Client{at, code}
+}
 
 const root = "/api/edge/boards"
 
@@ -200,12 +205,12 @@ func (e *KeyError) Unwrap() error { return e.Err }
 // returns its ID. Without a key in all of them there is no board.
 func (c *Client) Share(ctx context.Context, name string, folders map[string]string) (string, error) {
 	id := uuid.NewString()
-	keys, err := putKeys(ctx, id, folders)
+	keys, err := c.putKeys(ctx, id, folders)
 	if err == nil {
 		err = c.send(ctx, http.MethodPost, "", teamboard.NewBoard{ID: id, Name: name, Keys: keys}, nil)
 	}
 	if err != nil {
-		removeKeys(context.WithoutCancel(ctx), id, folders)
+		c.removeKeys(context.WithoutCancel(ctx), id, folders)
 		return "", err
 	}
 	return id, nil
@@ -219,7 +224,7 @@ func (c *Client) Change(ctx context.Context, board string, change teamboard.Boar
 // Renew gives a board new keys. When this ends half way, the next time makes all of them
 // again: the server goes by the last ones that it was told.
 func (c *Client) Renew(ctx context.Context, board string, folders map[string]string) error {
-	keys, err := putKeys(ctx, board, folders)
+	keys, err := c.putKeys(ctx, board, folders)
 	if err != nil {
 		return err
 	}
@@ -231,16 +236,17 @@ func (c *Client) TakeDown(ctx context.Context, board string, folders map[string]
 	if err := c.send(ctx, http.MethodDelete, "/"+board, nil, nil); err != nil {
 		return err
 	}
-	removeKeys(ctx, board, folders)
+	c.removeKeys(ctx, board, folders)
 	return nil
 }
 
-func putKeys(ctx context.Context, board string, folders map[string]string) (map[string]string, error) {
+func (c *Client) putKeys(ctx context.Context, board string, folders map[string]string) (map[string]string, error) {
 	keys := map[string]string{}
 	for repository, folder := range folders {
-		found, err := boardkey.Find(ctx, folder)
+		repo := c.code.Repository(folder)
+		found, err := boardkey.Find(ctx, repo)
 		if err == nil {
-			keys[repository], err = boardkey.Put(ctx, folder, board, found.Boards[board])
+			keys[repository], err = boardkey.Put(ctx, repo, board, found.Boards[board])
 		}
 		if err != nil {
 			return nil, &KeyError{repository, err}
@@ -251,11 +257,12 @@ func putKeys(ctx context.Context, board string, folders map[string]string) (map[
 
 // removeKeys takes the keys of a board away that is not at the server. One that stays
 // opens nothing, so it is only noted.
-func removeKeys(ctx context.Context, board string, folders map[string]string) {
+func (c *Client) removeKeys(ctx context.Context, board string, folders map[string]string) {
 	for repository, folder := range folders {
-		found, err := boardkey.Find(ctx, folder)
+		repo := c.code.Repository(folder)
+		found, err := boardkey.Find(ctx, repo)
 		if key := found.Boards[board]; err == nil && key != "" {
-			err = boardkey.Remove(ctx, folder, board, key)
+			err = repo.RemoveKey(ctx, board, key)
 		}
 		if err != nil {
 			logger.Main.WarnContext(ctx, "the key of a board that is gone stays in a repository, where it opens nothing", "repository", repository, "error", err)

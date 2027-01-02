@@ -37,14 +37,21 @@ const (
 // a folder is not enough: anybody can write one there. The workspaces that are not open count
 // as well, because the person can look at the server without having one open here.
 type readable struct {
-	code       place.Place
+	code       place.Place // where the folders are
 	workspaces func() ([]workspace.Workspace, error)
-	// ask asks the host of the repository in a folder for the keys in it. It is boardkey.Find.
+	// ask asks the host of the repository in a folder for the keys in it, see boardkey.Find.
 	ask func(ctx context.Context, folder string) (boardkey.Keys, error)
 
 	mu    sync.Mutex
 	asked map[string]hostAnswer      // by coordinator.RepoKey
 	said  []coordinator.WorkspaceRef // what the server was told last
+}
+
+// newReadable returns what knows of no repository yet, in the workspaces whose folders are at a place.
+func newReadable(code place.Place, workspaces func() ([]workspace.Workspace, error)) *readable {
+	return &readable{code: code, workspaces: workspaces, ask: func(ctx context.Context, folder string) (boardkey.Keys, error) {
+		return boardkey.Find(ctx, code.Repository(folder))
+	}}
 }
 
 // A hostAnswer is what a host has said about a repository.

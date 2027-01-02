@@ -26,7 +26,7 @@ const address = "git@example.com:acme/app.git"
 // of returns the client of a computer that a member has joined with.
 func of(team *servertest.Team, m servertest.Member) *client.Client {
 	c := m.Computer()
-	return client.New(func() (joining.Server, string, bool) { return joining.Server(team.URL), c.Token, true })
+	return client.New(func() (joining.Server, string, bool) { return joining.Server(team.URL), c.Token, true }, computer.New())
 }
 
 func repositoryOf(folder string) string {
@@ -43,7 +43,7 @@ func clone(t *testing.T, host string, access testrepo.Access) (folder string, fo
 
 func found(t *testing.T, folder string) teamboard.Found {
 	t.Helper()
-	keys, err := boardkey.Find(t.Context(), folder)
+	keys, err := boardkey.Find(t.Context(), computer.New().Repository(folder))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +149,7 @@ func TestShare_LeavesNothingHalfDone(t *testing.T) {
 }
 
 func TestWithoutAServer(t *testing.T) {
-	alone := client.New(func() (joining.Server, string, bool) { return "", "", false })
+	alone := client.New(func() (joining.Server, string, bool) { return "", "", false }, computer.New())
 	if _, err := alone.Show(t.Context(), teamboard.Found{}); !errors.Is(err, client.ErrNoServer) {
 		t.Errorf("err = %v", err)
 	}
@@ -166,11 +166,11 @@ func TestWithoutAServer(t *testing.T) {
 	if _, err := hers.List(t.Context()); err != nil {
 		t.Errorf("err = %v", err)
 	}
-	stranger := client.New(func() (joining.Server, string, bool) { return joining.Server(team.URL), "guessed", true })
+	stranger := client.New(func() (joining.Server, string, bool) { return joining.Server(team.URL), "guessed", true }, computer.New())
 	if _, err := stranger.Look(t.Context(), "none", 0); !errors.Is(err, joining.ErrGone) {
 		t.Errorf("err = %v", err)
 	}
-	if _, err := client.New(func() (joining.Server, string, bool) { return "http://127.0.0.1:1", "x", true }).List(t.Context()); err == nil {
+	if _, err := client.New(func() (joining.Server, string, bool) { return "http://127.0.0.1:1", "x", true }, computer.New()).List(t.Context()); err == nil {
 		t.Error("nobody is there, and it is no error")
 	}
 }
@@ -181,7 +181,7 @@ func TestWhatGoesWithTheTasks(t *testing.T) {
 	bob := team.Add("Bob")
 	adas, bobs := ada.Computer(), bob.Computer()
 	at := func(c servertest.Computer) *client.Client {
-		return client.New(func() (joining.Server, string, bool) { return joining.Server(team.URL), c.Token, true })
+		return client.New(func() (joining.Server, string, bool) { return joining.Server(team.URL), c.Token, true }, computer.New())
 	}
 	id, ctx := team.Share("App", adas, bobs), t.Context()
 	hers, his := at(adas), at(bobs)

@@ -28,6 +28,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/place"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/server/servertest"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
@@ -86,7 +87,7 @@ func (o *office) mate(t *testing.T, of servertest.Member) *mate {
 		}
 		return joining.Server(server), c.Token, true
 	}
-	m.at = teamboards.New(at)
+	m.at = teamboards.New(at, computer.New())
 	m.proven.Store(new(time.Time))
 	ctx, leave := context.WithCancel(t.Context())
 	t.Cleanup(leave)
@@ -135,7 +136,7 @@ func (o *office) shareWithBob() string {
 // proves shows the server the keys that the computer finds.
 func (m *mate) proves() {
 	m.t.Helper()
-	found, err := boardkey.Find(m.t.Context(), m.folder)
+	found, err := boardkey.Find(m.t.Context(), computer.New().Repository(m.folder))
 	must(m.t, err)
 	_, err = m.at.Show(m.t.Context(), teamboard.Found{Keys: map[string]map[string]string{teamRepo: found.Boards}})
 	must(m.t, err)
@@ -319,7 +320,7 @@ func TestTeamBoard_ServerFromBefore(t *testing.T) {
 	o.URL = before.URL
 	wantReply(t, o.hers.do(http.MethodPost, "/team", `{}`), http.StatusConflict, `team_server_outdated`)
 	wantReply(t, o.hers.do(http.MethodGet, "/api/team/boards", ""), http.StatusOK, `{"boards":[]}`)
-	keys, err := boardkey.Find(t.Context(), o.hers.folder)
+	keys, err := boardkey.Find(t.Context(), computer.New().Repository(o.hers.folder))
 	must(t, err)
 	if len(keys.Boards) > 0 {
 		t.Errorf("the repository keeps the key of a board that there is not: %v", keys)
@@ -706,7 +707,7 @@ func TestTeamBoard_Leave(t *testing.T) {
 	if status := bob.Ask(http.MethodGet, "/boards/"+id, nil, nil); status != http.StatusNotFound {
 		t.Errorf("the board that was taken down is answered with %d", status)
 	}
-	if found, err := boardkey.Find(t.Context(), ada.folder); err != nil || len(found.Boards) != 0 {
+	if found, err := boardkey.Find(t.Context(), computer.New().Repository(ada.folder)); err != nil || len(found.Boards) != 0 {
 		t.Errorf("the repository still has the keys %v, %v", found, err)
 	}
 }
