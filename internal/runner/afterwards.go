@@ -84,7 +84,7 @@ type published struct {
 // instructions, which are tasks of their own. The file of the repository counts as it is in the
 // commit of the work. The error can be a [*hookfile.Held].
 func (r *Runner) afterHooks(ctx context.Context, h home, on published) (commands, instructions []hooks.Hook, err error) {
-	file, err := hookfile.Read(ctx, on.folder, on.commit)
+	file, err := hookfile.Read(ctx, r.place, on.folder, on.commit)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -366,7 +366,7 @@ func (r *Runner) execAfter(ctx context.Context, hook hooks.Hook, run string, on 
 	defer cancel()
 	live, leave := r.hooking.begin(run)
 	defer leave()
-	end := execHook(ctx, hook, on, live)
+	end := r.execHook(ctx, hook, on, live)
 	if end.err != nil && ctx.Err() != nil {
 		end.err = context.Cause(ctx)
 	}

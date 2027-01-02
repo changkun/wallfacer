@@ -89,11 +89,11 @@ func (l *landing) allowLookedAt(ctx context.Context, p *share, files []look.File
 	if !slices.ContainsFunc(files, func(f look.File) bool { return f.Path == hookfile.Name }) {
 		return nil
 	}
-	before, err := hookfile.Read(ctx, p.folder, p.base)
+	before, err := hookfile.Read(ctx, l.r.place, p.folder, p.base)
 	if err != nil {
 		return err
 	}
-	made, err := hookfile.Read(ctx, p.worktree, p.tip)
+	made, err := hookfile.Read(ctx, l.r.place, p.worktree, p.tip)
 	if err != nil || made == nil || made.Fault != "" {
 		return err
 	}

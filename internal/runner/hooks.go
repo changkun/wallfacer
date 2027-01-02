@@ -56,7 +56,7 @@ func (r *Runner) runHook(ctx context.Context, t taskRecord, hook hooks.Hook, on 
 	if task.HasPassed(run) {
 		return hookEnd{Outcome: hooks.Passed}, nil
 	}
-	end, err := r.keepHook(t, run, func(live io.Writer) hookEnd { return execHook(ctx, hook, on, live) })
+	end, err := r.keepHook(t, run, func(live io.Writer) hookEnd { return r.execHook(ctx, hook, on, live) })
 	end.before = failedBefore(task, run)
 	return end, err
 }
@@ -74,9 +74,9 @@ func failedBefore(task *store.Task, run store.HookRun) time.Time {
 const findOutWhy = "Find out why. If it is because of your work, change it so that it passes. " +
 	"If it is because of something else, such as a server that does not answer, change nothing, and say what it is."
 
-func execHook(ctx context.Context, hook hooks.Hook, on hooks.Work, live io.Writer) hookEnd {
+func (r *Runner) execHook(ctx context.Context, hook hooks.Hook, on hooks.Work, live io.Writer) hookEnd {
 	var printed hooks.Output
-	how, err := hook.Exec(ctx, on, io.MultiWriter(&printed, live))
+	how, err := r.place.Check(ctx, hook, on, io.MultiWriter(&printed, live))
 	return hookEnd{Outcome: how, Outputs: []string{printed.String()}, err: err}
 }
 

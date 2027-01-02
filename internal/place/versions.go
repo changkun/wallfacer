@@ -31,6 +31,11 @@ type Versions interface {
 	Log(ctx context.Context, which Which) ([]Logged, error)
 	// Text returns a file as a commit has it.
 	Text(ctx context.Context, commit, file string) ([]byte, error)
+	// TopText returns a file at the top of the repository, whichever folder of it this one is, as a
+	// commit has it. Without a commit it is the one that lies in the folder, for a folder that is in no
+	// repository. The error is [fs.ErrNotExist] when there is none, [ErrNoFile] when it is a folder or
+	// a link, and a [*TooLong] when it has more than most bytes.
+	TopText(ctx context.Context, commit, name string, most int) ([]byte, error)
 	// Added returns the files at and below a path that a commit has added.
 	Added(ctx context.Context, commit, path string) ([]string, error)
 	// Compare returns what is different in a later commit, in these files or in all. Without a
@@ -69,7 +74,16 @@ var (
 	// ErrEditsStashed is returned when a commit was undone and what the person had edited in its
 	// files does not fit any more. It is in the newest entry of the stash.
 	ErrEditsStashed = errors.New("uncommitted edits are kept in the stash")
+	// ErrNoFile is returned for what has the name of a file and is none.
+	ErrNoFile = errors.New("this is no regular file")
 )
+
+// TooLong is why a text was not read.
+type TooLong struct {
+	Version string // tells this version of the file from any other one
+}
+
+func (*TooLong) Error() string { return "the file is too long" }
 
 // A Person is who works in a folder, by the name and the address that git has for them there. What
 // git does not have is empty.

@@ -471,7 +471,7 @@ func (l *landing) findHooks(ctx context.Context, p *share) error {
 	if p.empty || p.published || p.merged {
 		return nil
 	}
-	file, err := hookfile.Read(ctx, p.folder, p.base) // a plain folder has no base
+	file, err := hookfile.Read(ctx, l.r.place, p.folder, p.base) // a plain folder has no base
 	if err != nil {
 		return err
 	}

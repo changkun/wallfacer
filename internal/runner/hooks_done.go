@@ -319,7 +319,7 @@ func (x *taskRun) command(ctx context.Context, task *store.Task, d due, run stor
 	return x.r.keepHook(x.taskRecord, run, func(live io.Writer) hookEnd {
 		ctx, cancel := context.WithTimeout(ctx, d.Limit(hooks.Done))
 		defer cancel()
-		end := execHook(ctx, d.Hook, hooks.Work{
+		end := x.r.execHook(ctx, d.Hook, hooks.Work{
 			Task: x.id.String(), Moment: hooks.Done, Folder: d.folder, Copy: x.worktrees[d.folder], Base: base,
 		}, live)
 		end.Trees = x.hookChanged(d.Hook, run.Trees)

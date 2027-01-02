@@ -16,6 +16,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/hookfile"
 	"latere.ai/x/wallfacer/internal/hooks"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
@@ -28,7 +29,7 @@ func write(t *testing.T, folder, content string) {
 
 func read(t *testing.T, folder, commit string) *hookfile.File {
 	t.Helper()
-	f, err := hookfile.Read(t.Context(), folder, commit)
+	f, err := hookfile.Read(t.Context(), computer.New(), folder, commit)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,7 +148,7 @@ func TestRead_OfACommit(t *testing.T) {
 	if f := read(t, inside, ""); f != nil {
 		t.Errorf("the folder has %+v", f)
 	}
-	if f, err := hookfile.Read(t.Context(), repo, "no-such-branch"); err == nil {
+	if f, err := hookfile.Read(t.Context(), computer.New(), repo, "no-such-branch"); err == nil {
 		t.Errorf("a commit that is not there has %+v", f)
 	}
 }
@@ -207,6 +208,41 @@ func TestRead_WhatIsNoFile(t *testing.T) {
 	large := testrepo.New(t, hookfile.Name, "#"+strings.Repeat("a", 64<<10))
 	if f := read(t, large, "HEAD"); f == nil || f.Fault != "wallfacer.yaml is larger than 64 KB." {
 		t.Errorf("a large file is read as %+v", f)
+	}
+}
+
+// The mark that some editors write at the beginning counts as well, in a commit and on the disk.
+func TestRead_TooLargeWithAMark(t *testing.T) {
+	t.Parallel()
+	repo := testrepo.New(t, hookfile.Name, "\uFEFFhooks: {done: [{run: make}]}\n#"+strings.Repeat("a", 64<<10))
+	for _, commit := range []string{"HEAD", ""} {
+		if f := read(t, repo, commit); f == nil || f.Fault != "wallfacer.yaml is larger than 64 KB." {
+			t.Errorf("at %q it is read as %+v", commit, f)
+		}
+	}
+}
+
+// Nobody reads a file that is too large, and still its versions are told from each other.
+func TestRead_VersionsThatAreTooLarge(t *testing.T) {
+	t.Parallel()
+	const line = "#"
+	repo := testrepo.New(t, hookfile.Name, line+strings.Repeat("a", 64<<10))
+	seen := map[string]string{}
+	for _, letter := range []string{"a", "b"} {
+		write(t, repo, line+strings.Repeat(letter, 64<<10))
+		git(t, repo, "commit", "-q", "--allow-empty", "-a", "-m", letter)
+		for _, commit := range []string{"HEAD", ""} {
+			f := read(t, repo, commit)
+			if f == nil || f.Fault != "wallfacer.yaml is larger than 64 KB." || len(f.Hooks) != 0 {
+				t.Fatalf("with %s at %q it is read as %+v", letter, commit, f)
+			}
+			for _, in := range []*hookfile.File{f, f.In("/elsewhere")} {
+				if before, known := seen[in.Sum]; known {
+					t.Errorf("with %s at %q in %s it is the same version as with %s", letter, commit, in.Folder, before)
+				}
+				seen[in.Sum] = letter
+			}
+		}
 	}
 }
 

@@ -83,10 +83,7 @@ var (
 // parse returns the hooks of a file. Its error is a [fault].
 func parse(content []byte) (hooks.Hooks, error) {
 	content = bytes.TrimPrefix(content, []byte("\uFEFF")) // which some editors on Windows write
-	switch {
-	case len(content) > largest:
-		return nil, errTooLong
-	case !utf8.Valid(content):
+	if !utf8.Valid(content) {
 		return nil, faultf("%s is not a text in UTF-8.", Name)
 	}
 	at := 0

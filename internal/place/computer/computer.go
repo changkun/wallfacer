@@ -4,8 +4,10 @@
 // Package computer is this computer as a [place.Place]: the repositories of the person, and the
 // working copies of tasks beside them.
 //
-// It also answers where the work of a task begins, see [WorkBegins]. Everything that is done to a
-// working copy still is in [latere.ai/x/wallfacer/internal/runner], which asks this package as well.
+// Agents and the commands of hooks run here, in the working copy of a task or in another folder. It
+// also answers where the work of a task begins, see [WorkBegins]. What makes, repairs, lands and
+// removes working copies still is in [latere.ai/x/wallfacer/internal/runner], which asks this
+// package as well.
 package computer
 
 import (

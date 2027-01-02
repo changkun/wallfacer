@@ -166,7 +166,7 @@ func (m making) exec(ctx context.Context, task *store.Task, folder string, hook 
 	limited, cancel := context.WithTimeout(ctx, hook.Limit(hooks.Made))
 	defer cancel()
 	run := hookRunOf(hook, hooks.Made, folder, trees{folder: before})
-	end, err := m.r.keepHook(m.taskRecord, run, func(live io.Writer) hookEnd { return execHook(limited, hook, on, io.MultiWriter(live, m.beside)) })
+	end, err := m.r.keepHook(m.taskRecord, run, func(live io.Writer) hookEnd { return m.r.execHook(limited, hook, on, io.MultiWriter(live, m.beside)) })
 	if err != nil || m.tidy == nil {
 		return end, err
 	}

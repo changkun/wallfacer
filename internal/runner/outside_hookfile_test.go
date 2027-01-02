@@ -12,6 +12,7 @@ import (
 	"latere.ai/x/wallfacer/internal/hookfile"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
@@ -66,7 +67,7 @@ func commits(name, content string) reply {
 // allow allows the version of the file that a repository has on its branch now.
 func (b *bench) allow(repo string) {
 	b.t.Helper()
-	file, err := hookfile.Read(b.t.Context(), repo, "HEAD")
+	file, err := hookfile.Read(b.t.Context(), computer.New(), repo, "HEAD")
 	if err == nil {
 		err = b.cfg.HookFiles.Allow(file)
 	}
@@ -274,7 +275,7 @@ func TestRepositoryHooks_AChangeOnTopOfWhatNobodyKnows(t *testing.T) {
 	task := b.addWork("work.txt", "yes")
 	brings(t, task.WorktreePaths[repo], hooks.Hooks{hooks.Landing: {{Run: command + " old"}, {Run: command + " new"}}})
 	wantDone(t, b.acceptAs(task, store.Acceptance{By: store.TriggerUser, LookedAt: b.toLookAt(task)}))
-	file, err := hookfile.Read(t.Context(), repo, "main")
+	file, err := hookfile.Read(t.Context(), computer.New(), repo, "main")
 	if err != nil || b.cfg.HookFiles.To(file) != hookfile.Asks || ran() != "" {
 		t.Errorf("the answer is %q (%v), and ran %s", b.cfg.HookFiles.To(file), err, ran())
 	}
@@ -342,7 +343,7 @@ func TestRepositoryHooks_InAFolderWithoutHistory(t *testing.T) {
 	b := asks(t, taskRules(commits(hookfile.Name, `hooks: {done: [{run: git log}]}`)), folder)
 	task := b.starts()
 	b.wantHeld(task, hooks.Done, folder)
-	read, err := hookfile.Read(t.Context(), folder, "")
+	read, err := hookfile.Read(t.Context(), computer.New(), folder, "")
 	if err == nil {
 		err = b.cfg.HookFiles.Allow(read)
 	}
@@ -353,7 +354,7 @@ func TestRepositoryHooks_InAFolderWithoutHistory(t *testing.T) {
 		t.Errorf("ran %s", outcomes(task))
 	}
 	wantDone(t, b.acceptAs(task, store.Acceptance{By: store.TriggerUser, LookedAt: b.toLookAt(task)}))
-	if read, err = hookfile.Read(t.Context(), folder, ""); err != nil || b.cfg.HookFiles.To(read) != hookfile.Allowed || !strings.Contains(readFile(file), "git log") {
+	if read, err = hookfile.Read(t.Context(), computer.New(), folder, ""); err != nil || b.cfg.HookFiles.To(read) != hookfile.Allowed || !strings.Contains(readFile(file), "git log") {
 		t.Errorf("the version that was looked at is %q (%v)", b.cfg.HookFiles.To(read), err)
 	}
 }

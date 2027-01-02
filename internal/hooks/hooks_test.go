@@ -4,7 +4,6 @@
 package hooks_test
 
 import (
-	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -15,73 +14,7 @@ import (
 	"time"
 
 	"latere.ai/x/wallfacer/internal/hooks"
-	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
-
-// run runs a hook in a repository of its own, with script as its command.
-func run(ctx context.Context, t *testing.T, hook hooks.Hook, script string) (hooks.Outcome, string, error) {
-	t.Helper()
-	repo := testrepo.New(t, "app/src/a.txt", "a\n")
-	hook.Run = testrepo.Command(t, repo, script)
-	var out hooks.Output
-	how, err := hook.Exec(ctx, hooks.Work{
-		Task: "t-1", Moment: hooks.Landing, Folder: "/of/the/person", Copy: repo, Base: "b1", Commit: "c1",
-	}, &out)
-	return how, out.String(), err
-}
-
-func TestExec_WhatACommandIsGiven(t *testing.T) {
-	t.Setenv("WALLFACER_SERVER_API_KEY", "ours")
-	t.Setenv("OF_THE_PERSON", "theirs")
-	how, said, err := run(t.Context(), t, hooks.Hook{}, `echo "$WALLFACER_MOMENT|$WALLFACER_TASK|$WALLFACER_FOLDER|$WALLFACER_BASE|$WALLFACER_COMMIT"; `+
-		`echo "[$WALLFACER_SERVER_API_KEY] $OF_THE_PERSON $NO_COLOR $GIT_TERMINAL_PROMPT"; printf '\033[31mred\033[0m\n'`)
-	if want := "landing|t-1|/of/the/person|b1|c1\n[] theirs 1 0\nred"; how != hooks.Passed || err != nil || said != want {
-		t.Errorf("%s, %v:\n%s\nwant\n%s", how, err, said, want)
-	}
-}
-
-func TestExec_RunsBelowTheRepository(t *testing.T) {
-	repo := testrepo.New(t, "app/src/a.txt", "a\n")
-	var out hooks.Output
-	how, err := hooks.Hook{Run: "git rev-parse --show-prefix", Within: "app/src"}.Exec(t.Context(), hooks.Work{Copy: repo}, &out)
-	if how != hooks.Passed || out.String() != "app/src/" {
-		t.Errorf("%s, %v in %q", how, err, out.String())
-	}
-	how, err = hooks.Hook{Run: "git status", Within: "gone"}.Exec(t.Context(), hooks.Work{Copy: repo}, &out)
-	if how != hooks.Impossible || !errors.Is(err, os.ErrNotExist) || !strings.Contains(err.Error(), "gone") {
-		t.Errorf("in a folder that is not there: %s, %v", how, err)
-	}
-}
-
-func TestExec_HowARunEnds(t *testing.T) {
-	late, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
-	defer cancel()
-	stopped, stop := context.WithCancelCause(t.Context())
-	stop(errors.New("taken out"))
-	for name, c := range map[string]struct {
-		ctx    context.Context
-		script string
-		want   hooks.Outcome
-		says   string
-	}{
-		"passes":           {t.Context(), "echo fine", hooks.Passed, ""},
-		"fails":            {t.Context(), "echo wrong; exit 3", hooks.Failed, "3"},
-		"has no program":   {t.Context(), "exit 127", hooks.Impossible, "127"},
-		"may not run it":   {t.Context(), "exit 126", hooks.Impossible, "126"},
-		"takes too long":   {late, "sleep 60", hooks.Impossible, "deadline"},
-		"is ended by hand": {stopped, "echo fine", hooks.Stopped, "taken out"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			how, said, err := run(c.ctx, t, hooks.Hook{}, c.script)
-			if how != c.want {
-				t.Errorf("%s, want %s (%v, %s)", how, c.want, err, said)
-			}
-			if (err == nil) != (c.says == "") || err != nil && !strings.Contains(err.Error(), c.says) {
-				t.Errorf("error %v, want one with %q", err, c.says)
-			}
-		})
-	}
-}
 
 func TestOutput_KeepsTheBeginningAndTheEnd(t *testing.T) {
 	var out hooks.Output
@@ -178,6 +111,23 @@ func TestTidy(t *testing.T) {
 	}
 	if _, known := hooks.Failure(errors.New("of another kind")); known {
 		t.Error("an error of another kind has an answer")
+	}
+}
+
+func TestTidy_AfterTheWorkHasLanded(t *testing.T) {
+	full := filepath.Join(t.TempDir(), "a.env")
+	got, err := hooks.Hooks{
+		hooks.Landed:   {{Run: "a", Variables: " " + full + " "}, {Ask: "b", Changes: true, Minutes: 5, Variables: full}},
+		hooks.Released: {{Run: "a", Variables: "~/a.env"}},
+	}.Tidy()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first, second := got[hooks.Landed][0], got[hooks.Landed][1]; first.Variables != full || second.Variables != "" || second.Changes || second.Minutes != 0 {
+		t.Errorf("%+v and %+v", first, second)
+	}
+	if got[hooks.Released][0].Variables != "~/a.env" {
+		t.Errorf("%+v", got[hooks.Released][0])
 	}
 }
 

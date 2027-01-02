@@ -163,7 +163,6 @@ var besidePlaces = map[string][]string{
 	"codebase":    {"pkg/gitrun"},
 	"coordinator": {"pkg/gitorigin"},
 	"handler":     {"pkg/gitbranch", "pkg/gitremote"},
-	"hookfile":    {"pkg/gitref"},
 	"look":        {"pkg/gitchanges", "pkg/gitrun"},
 	"release":     {"pkg/gitorigin", "pkg/gitpast", "pkg/gitref", "pkg/gitremote"},
 	"runner": {
@@ -206,8 +205,8 @@ func theCodeIsReachedThroughAPlace(t *testing.T, all map[string][]string) {
 			t.Errorf("there is no package %s any more; take it out of the list", name)
 		}
 	}
-	for _, pkg := range []string{core, api, inside + "agentsession", inside + "spec", inside + "specplace"} {
-		for _, runs := range []string{"os/exec", "latere.ai/x/pkg/cmdexec"} {
+	for _, pkg := range []string{core, api, inside + "agentsession", inside + "hookfile", inside + "hooks", inside + "spec", inside + "specplace"} {
+		for _, runs := range []string{"os/exec", "latere.ai/x/pkg/cmdexec", inside + "pkg/shell"} {
 			if slices.Contains(all[pkg], runs) {
 				t.Errorf("%s imports %s; what runs a program is behind internal/place", pkg, runs)
 			}

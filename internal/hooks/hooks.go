@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-// Package hooks is what a person has set to run at a moment in the life of a task, and how
-// it runs. When a moment is there, and what follows from how a hook ends, is decided by
-// package runner.
+// Package hooks is what a person has set to run at a moment in the life of a task. When a moment
+// is there, and what follows from how a hook ends, is decided by package runner. A command runs
+// where the code is, see [latere.ai/x/wallfacer/internal/place.Checks].
 package hooks
 
 import (

@@ -53,7 +53,7 @@ func (r *Runner) hookFileFor(ctx context.Context, h home, task *store.Task, fold
 	if err != nil {
 		return nil, err
 	}
-	return hookfile.Read(ctx, folder, commit)
+	return hookfile.Read(ctx, r.place, folder, commit)
 }
 
 // hookFileToJudge returns the version of the file that counts for work that is checked or reviewed
@@ -102,7 +102,7 @@ func (r *Runner) HookFiles(ctx context.Context, key, folder string, commits ...s
 		return nil, err
 	}
 	for _, commit := range commits {
-		file, err := hookfile.Read(ctx, folder, commit)
+		file, err := hookfile.Read(ctx, r.place, folder, commit)
 		if err != nil {
 			return nil, err
 		}
@@ -160,7 +160,7 @@ func (r *Runner) hookFilesNow(ctx context.Context, h home, folder string) ([]*ho
 	}
 	var all []*hookfile.File
 	for _, commit := range commits {
-		file, err := hookfile.Read(ctx, folder, commit)
+		file, err := hookfile.Read(ctx, r.place, folder, commit)
 		if err != nil {
 			return nil, err
 		}

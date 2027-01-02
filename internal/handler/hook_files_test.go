@@ -19,6 +19,7 @@ import (
 	"latere.ai/x/wallfacer/internal/hookfile"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/notice"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -45,7 +46,7 @@ func (a *api) hooksBecome(t *testing.T, content string) *hookfile.File {
 	t.Helper()
 	folder := a.folders(t)[0]
 	must(t, os.WriteFile(filepath.Join(folder, hookfile.Name), []byte(content), 0o600))
-	file, err := hookfile.Read(t.Context(), folder, "")
+	file, err := hookfile.Read(t.Context(), computer.New(), folder, "")
 	must(t, err)
 	a.r.Files = map[string][]*hookfile.File{folder: {file}}
 	return file
