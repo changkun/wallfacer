@@ -33,8 +33,9 @@ func (r repository) Tags(ctx context.Context, in string) ([]place.Tag, error) {
 		}
 		filter = []string{"--merged=" + commit}
 	}
-	// An annotated tag is an object of its own; *objectname is its commit.
-	const format = "%(refname:strip=2)%00%(objectname)%00%(*objectname)%00%(creatordate:unix)"
+	// An annotated tag is an object of its own; *objectname is its commit. For a tag on another tag, an
+	// older git names that one there.
+	const format = "%(refname:strip=2)%00%(objectname)%00%(*objectname)%00%(*objecttype)%00%(creatordate:unix)"
 	out, err := gitpast.AskWith(ctx, string(r), tagRefs, slices.Concat([]string{"for-each-ref", "--sort=-creatordate", "--format=" + format}, filter, []string{tagRefs})...)
 	if err != nil {
 		return nil, fmt.Errorf("list the tags of %s: %w", r, err)
@@ -42,14 +43,21 @@ func (r repository) Tags(ctx context.Context, in string) ([]place.Tag, error) {
 	var tags []place.Tag
 	for line := range strings.Lines(out) {
 		fields := strings.Split(strings.TrimSpace(line), "\x00")
-		if len(fields) != 4 {
+		if len(fields) != 5 {
 			continue
 		}
 		commit := fields[2]
 		if commit == "" {
 			commit = fields[1]
 		}
-		tags = append(tags, place.Tag{Name: fields[0], Commit: commit, At: unix(fields[3])})
+		if fields[3] == "tag" {
+			tip, err := gitref.Tip(ctx, string(r), tagRefs+"/"+fields[0])
+			if err != nil {
+				return nil, fmt.Errorf("find the commit of the tag %s of %s: %w", fields[0], r, err)
+			}
+			commit = tip
+		}
+		tags = append(tags, place.Tag{Name: fields[0], Commit: commit, At: unix(fields[4])})
 	}
 	return tags, nil
 }
