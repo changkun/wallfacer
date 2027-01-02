@@ -46,13 +46,13 @@ func validSpec(title string) string {
 		"# " + title + "\n"
 }
 
-func TestFilterSeverity_ErrorsOnly(t *testing.T) {
+func TestOnlyErrors(t *testing.T) {
 	results := []spec.Result{
 		{Severity: spec.SeverityError, Rule: "r1"},
 		{Severity: spec.SeverityWarning, Rule: "r2"},
 		{Severity: spec.SeverityError, Rule: "r3"},
 	}
-	got := filterSeverity(results, spec.SeverityError)
+	got := onlyErrors(results)
 	if len(got) != 2 {
 		t.Fatalf("got %d results, want 2", len(got))
 	}

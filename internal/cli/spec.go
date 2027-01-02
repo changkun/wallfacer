@@ -83,7 +83,7 @@ func runSpecValidate(configDir string, args []string) {
 		os.Exit(2)
 	}
 	if !*warnings {
-		results = filterSeverity(results, spec.SeverityError)
+		results = onlyErrors(results)
 	}
 
 	errCount, warnCount := countSeverities(results)
@@ -195,10 +195,7 @@ func filterResults(results []spec.Result, wanted map[string]bool) []spec.Result 
 	return out
 }
 
-func filterSeverity(results []spec.Result, minSeverity spec.Severity) []spec.Result {
-	if minSeverity != spec.SeverityError {
-		return results
-	}
+func onlyErrors(results []spec.Result) []spec.Result {
 	out := make([]spec.Result, 0, len(results))
 	for _, r := range results {
 		if r.Severity == spec.SeverityError {
