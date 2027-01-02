@@ -65,7 +65,7 @@ func (r *Runner) ensureTaskWorktrees(taskID uuid.UUID, existing map[string]strin
 	targets, made := map[string]string{}, map[string]string{}
 	err = func() error {
 		for _, folder := range slices.Sorted(maps.Keys(planned)) {
-			of := place.Origin{Branch: branchName, Target: task.Targets[folder], From: begins[folder].from}
+			of := place.Origin{Branch: branchName, Target: task.Targets[folder], From: begins[folder].from, Begins: begins[folder].after}
 			isNew, target, err := r.ensureCopy(t.ctx, folder, planned[folder], of, begins[folder], startOver)
 			if err != nil {
 				return err
@@ -100,6 +100,7 @@ func branchOf(taskID uuid.UUID) string { return "task/" + taskID.String()[:8] }
 type beginning struct {
 	target, commit string
 	from           string // the copy whose files a folder without a repository begins with; empty: the folder
+	after          string // the commits up to commit that come after this one are work already; empty: none is
 }
 
 // whereItBegins returns the folders in which a task works, and where its work begins in those
@@ -114,11 +115,26 @@ func (r *Runner) whereItBegins(t taskRecord, task *store.Task, isNew bool) (fold
 		return nil, nil, nil
 	}
 	if task.Syncs != nil {
-		s := task.Syncs
-		return []string{s.Folder}, map[string]beginning{s.Folder: {target: s.Branch, commit: s.Commit}}, nil
+		begin, err := r.whereItSyncs(t.ctx, task.Syncs)
+		return []string{task.Syncs.Folder}, map[string]beginning{task.Syncs.Folder: begin}, err
 	}
 	begins, err = r.whereItLanded(t, task)
 	return r.homeOf(t.id).folders, begins, err
+}
+
+// whereItSyncs returns where a task begins that brings a branch and that of its remote together: at the
+// last commit that only this computer has. All of those are its work, also when the person has taken
+// them out of the branch meanwhile. Without the branch of the remote nothing says which they are.
+func (r *Runner) whereItSyncs(ctx context.Context, s *store.Syncs) (beginning, error) {
+	repo, begin := r.place.Repository(s.Folder), beginning{target: s.Branch, commit: s.Commit}
+	there, err := repo.Commit(ctx, s.Onto)
+	if err == nil && there != "" {
+		begin.after, err = repo.Fork(ctx, s.Commit, there)
+	}
+	if err != nil {
+		return beginning{}, fmt.Errorf("find where %s and its remote part: %w", s.Branch, err)
+	}
+	return begin, nil
 }
 
 // whereItsLeadIs returns where a part begins in each folder: at the last commit that the task has

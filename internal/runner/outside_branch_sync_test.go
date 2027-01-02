@@ -432,6 +432,27 @@ func TestSyncBranch_TheAgentFails(t *testing.T) {
 	wantBoth(t, origin, repo, "change README.md", "change README.md", "change more.txt")
 }
 
+// TestSyncBranch_TheBranchGoesBack has the only copy of the commits in the task: its person has put the
+// branch back to where the remote is, and the task begins anew. The commits are its work all the same.
+func TestSyncBranch_TheBranchGoesBack(t *testing.T) {
+	t.Parallel()
+	repo, origin := inConflict(t)
+	rules := resolving("I kept both.")
+	rules[0].Replies = append([]reply{{Exit: 3, Stderr: "broken"}}, rules[0].Replies...)
+	b := newBench(t, []string{repo}, append(rules, rule{Match: "sync", Replies: []reply{says("Nothing to do.")}}))
+	task := b.resolves(repo)
+	b.CleanupWorktrees(task.ID, task.WorktreePaths, task.BranchName)
+	if err := b.store.ResetTaskForRetry(t.Context(), task.ID, task.Prompt, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.store.UpdateTaskStatus(t.Context(), task.ID, store.TaskStatusInProgress); err != nil {
+		t.Fatal(err)
+	}
+	git(t, repo, "reset", "-q", "--hard", "origin/main")
+	wantDone(t, b.land(b.run(b.task(task))))
+	wantBoth(t, origin, repo, "change README.md", "change README.md", "change more.txt")
+}
+
 // TestSyncBranch_ThePersonCancelsTheTask leaves the branch as it was, and the next sync begins anew.
 func TestSyncBranch_ThePersonCancelsTheTask(t *testing.T) {
 	t.Parallel()
