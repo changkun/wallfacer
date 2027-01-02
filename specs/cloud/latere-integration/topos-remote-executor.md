@@ -95,9 +95,9 @@ Add a hosted run to the runner beside the run of a process. `runOn`
 (`internal/runner/agent.go`) has the place start a process for each agent. The
 runner already forwards live events onto the task timeline, persists the final
 text and the events, classifies failure, and walks the task through
-`in_progress`, `waiting`, `committing` and `done`. A hosted run supplies the
-same `(*agentResult, error)` and the same `harness.Event` values from a session
-on the platform instead of from the output of a process.
+`in_progress`, `waiting`, `committing` and `done`. A hosted run tells the runner
+the same `harness.Event` values. They come from a session on the platform instead
+of from the output of a process.
 
 The platform calls live in a new package, planned as `internal/hostedagents`,
 which imports nothing from the embedded runtime. `internal/builtin` stays the
@@ -127,8 +127,7 @@ the initial value for new tasks; the composer shows the choice only when the
 instance is signed in. A task pinned to a CLI harness runs in the cloud in the
 other way.
 
-A hosted session is one agent. A task on a user-authored fleet has no `hosted`
-option.
+A hosted session is one agent.
 
 The harness is a part of the choice of a model
 ([a person chooses a model](../../shared/models-not-programs.md)), and this one
@@ -298,7 +297,7 @@ use and get a specific sentence in the UI:
 ### Re-attach after a restart
 
 A session keeps running when wallfacer stops. The task stores the session id
-(in `SessionID`, which the native harness leaves unused) and the last event
+(in `SessionID`, as for a conversation with every other agent) and the last event
 sequence it applied. On startup the runner lists `in_progress` and `waiting`
 tasks whose target is `hosted`, reads each session's state, and follows the
 stream from the stored sequence plus one. Events are applied at most once

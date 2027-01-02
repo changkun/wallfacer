@@ -72,7 +72,7 @@ condition is false (the data-boundary gate, realized here).
 
 On dial the connector sets `Authorization: Bearer <jwt>` on the WSS handshake.
 The coordinator validates it on the **same** `internal/auth` path as every API
-request (`auth.Auth`, `PrincipalFromContext`). A failed validation is answered
+request (`latere.Auth`, `auth.PrincipalFromContext`). A failed validation is answered
 with HTTP 401 before a socket opens, and the connector reports the refusal; this
 is not an auth bypass. The
 principal of a connection (`Sub`, `OrgID`) is the validated one, never a value

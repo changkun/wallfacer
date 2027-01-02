@@ -186,7 +186,7 @@ seam is inert and local behavior is byte-identical to a build without it.
 ## Phasing
 
 - **Phase 1, done.** Identity sign-in, JWT validation, the principal and
-  organization model, per-account isolation of local projects and tasks.
+  organization model.
 - **Phase 2, in progress: Axis A.** The outbound connection and
   cloud-resident spec comments shipped. Presence, the metadata projection and
   remote control are drafted on the same connection.

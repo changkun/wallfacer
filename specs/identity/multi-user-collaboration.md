@@ -114,7 +114,7 @@ Local authenticated benefits from the identity plumbing (event timeline shows *"
 
 ## Identity Model
 
-Wallfacer consumes identity produced by the platform auth service. The principal surfaced to handlers is `auth.Identity` (from `auth.PrincipalFromContext`, internal/auth), carrying `Sub`, `OrgID`, whether it is a service, and whether it administers the installation. The roles in the organization stay in the token, which `internal/auth/latere` reads. This spec is **purely a consumer** of those claims; it adds no user model, no org model, no password storage, no invite flow.
+Wallfacer consumes identity produced by the platform auth service. The principal surfaced to handlers is `auth.Identity` (from `auth.PrincipalFromContext`, internal/auth), carrying `Sub`, `OrgID` and whether it is a service. The roles in the organization stay in the token, which `internal/auth/latere` reads. This spec is **purely a consumer** of those claims; it adds no user model, no org model, no password storage, no invite flow.
 
 ### Identity types wallfacer persists
 
@@ -153,7 +153,9 @@ In deployments where the auth service is not configured, wallfacer continues to 
 
 ## Data Model Changes
 
-The identity-plumbing portion exists. Every record that represents a user action needs an actor field; the high-traffic records already have one. Records that represent org-scoped data need an org field; while nobody is signed in that field stays empty.
+The identity-plumbing portion exists. Every record that represents a user action needs an actor
+field; the high-traffic records already have one. Org-scoped data belongs to the organization of its
+workspace, which is a field of the workspace (`Workspace.Organization`) and of no task.
 
 The canonical shape is two flat fields per record (`...Sub string` for the principal and `...Type store.ActorType`, or a single `...By string` for the principal sub where the type is implied). The fields are flat, without an `Actor{ID, Kind}` struct, so they travel with every JSON snapshot without a sub-object.
 
@@ -619,7 +621,7 @@ Each child is `large` or smaller and dispatchable as a single agent task once it
 1. **Spec should be broken down into children before dispatch.** Steps 1-2 (identity plumbing + actor fields) are done, so the breakdown should start from `rbac-matrix.md` (steps 3-4), which everything downstream gates on. See the Dispatch split for the full child list.
 2. **Authentication has no spec any more.** It is built, and [Accounts](../../docs/internals/auth-and-identity.md) describes it. Compare this spec with that page before the breakdown.
 3. **Service-actor naming vs `ActorType`.** The spec wants `service:<name>` sentinel **subs** to distinguish automation loops, but `ActorService` (`"service"`) means "service-account JWT", and the loops have no type at all. Reconcile: probably `ActorType "system"` plus a `service:<name>` sub, decided in `service-actors.md`.
-4. **Roles vs scopes.** A token of the platform has roles (`platform_admin`, and `owner`, `admin` or `member` in the organization) and no scopes, and `auth.Identity` keeps only whether the caller is the administrator. The admin/editor/viewer model must be defined as a scope-to-permission mapping in `rbac-matrix.md`; confirm the platform issues scopes granular enough to express the three groups. In the code: it issues none to Wallfacer.
+4. **Roles vs scopes.** A token of the platform has roles (`platform_admin`, and `owner`, `admin` or `member` in the organization) and no scopes, and `auth.Identity` keeps none of them. The admin/editor/viewer model must be defined as a scope-to-permission mapping in `rbac-matrix.md`; confirm the platform issues scopes granular enough to express the three groups. In the code: it issues none to Wallfacer.
 5. **`/api/org/members` vs `/api/me`.** Org *listing* and switching exist at `wallfacer web`
    (`GET /api/me/profile`, `PUT /api/me/organization`). This spec's `/api/org/members` (members of
    one org) is related but distinct; confirm the auth service exposes a members endpoint to proxy,

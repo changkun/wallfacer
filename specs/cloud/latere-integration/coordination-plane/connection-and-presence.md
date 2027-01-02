@@ -87,7 +87,7 @@ The connector opens when **both** hold:
 
 On dial the connector sends the principal JWT (WSS handshake `Authorization`
 header). The coordinator validates it on the **same** `internal/auth` path as
-every API request (`auth.Auth`, `PrincipalFromContext`). A failed validation
+every API request (`latere.Auth`, `auth.PrincipalFromContext`). A failed validation
 opens no socket; this is not an auth bypass.
 
 ### Manifest registration
