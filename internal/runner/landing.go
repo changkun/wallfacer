@@ -737,9 +737,7 @@ func (l *landing) canPublish(shares []*share) error {
 		if p.empty || p.merged || p.way != shipchoice.LandHere {
 			continue
 		}
-		home := p.home()
-		home.Instead = ""
-		err := l.inTheWay(p, l.r.place.Copy(p.folder, p.worktree).CanLand(l.ctx, home))
+		err := l.inTheWay(p, l.r.place.Copy(p.folder, p.worktree).CanLand(l.ctx, p.home()))
 		if _, isBlocked := errors.AsType[*toPerson](err); isBlocked {
 			blocked = append(blocked, err)
 		} else if err != nil {

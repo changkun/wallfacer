@@ -196,6 +196,51 @@ func TestSyncBranch_AnAgentResolvesAConflict(t *testing.T) {
 	}
 }
 
+// TestSyncBranch_AConflictWithoutAPush has the task land on this computer alone. The branch has its own
+// commits in another form then, and a draft of the person that is not in the way stays.
+func TestSyncBranch_AConflictWithoutAPush(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	origin := testrepo.Publish(t, repo)
+	remoteHas(t, origin, "a.txt", "theirs\n")
+	commit(t, repo, "a.txt", "mine\n")
+	writeFile(t, filepath.Join(repo, "draft.txt"), "not committed\n")
+	b := newBench(t, []string{repo}, resolving("Both are in."))
+	wantDone(t, b.resolves(repo, func(s *runner.BranchSync) { s.Push = false }))
+	if got := strings.Join(history(t, repo, "main"), ","); got != "start,change a.txt,change a.txt" {
+		t.Errorf("this computer has %s", got)
+	}
+	if got := git(t, repo, "status", "--porcelain"); got != "?? draft.txt" {
+		t.Errorf("the folder has the changes %q", got)
+	}
+	if got := len(history(t, origin, "main")); got != 2 {
+		t.Errorf("the remote has %d commits, want the 2 that it had", got)
+	}
+}
+
+// TestSyncBranch_NewerCommitsConflict leaves the branch as it is when the person has changed the same
+// file while the agent worked, and says what to do.
+func TestSyncBranch_NewerCommitsConflict(t *testing.T) {
+	t.Parallel()
+	repo, _ := inConflict(t)
+	rules := resolving("done", alias("echo both > README.md"), []string{"add", "."}, amend)
+	rules[0].Replies[0].Hold = true
+	b := newBench(t, []string{repo}, rules)
+	first, err := b.syncs(repo, func(s *runner.BranchSync) { s.Push = false })
+	if err != nil {
+		t.Fatal(err)
+	}
+	runner.WaitUntil(t, "the agent works", func() bool { return len(b.launches()) == 1 })
+	commit(t, repo, "README.md", "mine once more\n")
+	here := testrepo.Tip(t, repo, "main")
+	b.release()
+	b.settle()
+	wantStop(t, b.task(&store.Task{ID: first.Task}), store.ProblemConflict, "newer commits that conflict with this work")
+	if testrepo.Tip(t, repo, "main") != here || readFile(filepath.Join(repo, "README.md")) != "mine once more\n" {
+		t.Error("the branch was changed")
+	}
+}
+
 // TestSyncBranch_APersonLooksFirst has an agent that did more than the conflict asks for. Nobody
 // gets its work before the person has merged it.
 func TestSyncBranch_APersonLooksFirst(t *testing.T) {
