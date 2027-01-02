@@ -21,7 +21,8 @@ import (
 )
 
 // seedPlanningCommit stages all changes under specs/ and commits them with the
-// trailers of a round of the active chat, as CommitRound does.
+// trailers of a round of the active chat, as
+// agentsession.WrittenSpecs.Commit does.
 func seedPlanningCommit(t *testing.T, h *Board, ws string, n int, summary string) {
 	t.Helper()
 	seedPlanningCommitWithThread(t, ws, n, summary, h.Chats.Sessions().ActiveID())
@@ -84,11 +85,8 @@ func TestUndoPlanningRound_Success(t *testing.T) {
 }
 
 // TestUndoPlanningRound_RepeatedUndo exercises the spec-mode (git-revert) undo
-// path across consecutive undos. Before findLatestThreadPlanCommit skipped
-// already-reverted rounds in its selection loop, the second undo re-selected
-// the round it had just reverted, so `git revert` of an already-reverted commit
-// aborted with a 409 conflict and spec-mode undo could never walk back past the
-// first round.
+// path across consecutive undos. Each undo walks back past the rounds that are
+// already undone: reverting one of them again would end in a 409 conflict.
 func TestUndoPlanningRound_RepeatedUndo(t *testing.T) {
 	t.Parallel()
 	ws := initGitTestRepo(t)
@@ -118,7 +116,7 @@ func TestUndoPlanningRound_RepeatedUndo(t *testing.T) {
 		t.Errorf("undo1 round = %d, want 2", r1.Round)
 	}
 
-	// Second undo must reach back to round 1 (regression: previously 409).
+	// Second undo must reach back to round 1.
 	rec = undo()
 	if rec.Code != http.StatusOK {
 		t.Fatalf("undo2 status = %d, want 200\nbody: %s", rec.Code, rec.Body.String())

@@ -133,7 +133,7 @@ func TestDirectiveScanner_NoPathDirectiveDropped(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// scaffoldDirective / processDirectives — file-system integration.
+// scaffoldDirective — file-system integration.
 // ---------------------------------------------------------------------------
 
 func TestScaffoldDirective_CreatesFileWithFrontmatter(t *testing.T) {

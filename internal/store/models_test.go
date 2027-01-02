@@ -24,7 +24,7 @@ var allStatuses = []TaskStatus{
 }
 
 func TestTaskMachine_Validate(t *testing.T) {
-	// valid transitions derived from allowedTransitions map.
+	// valid transitions of TaskMachine.
 	valid := []struct {
 		from, to TaskStatus
 	}{

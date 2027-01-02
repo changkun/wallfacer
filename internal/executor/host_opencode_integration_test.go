@@ -10,8 +10,8 @@
 //
 //	go test -tags opencode_integration ./internal/executor/ -run TestOpenCode_Integration
 //
-// Unlike cursor, opencode emits no terminal result event in its JSON stream,
-// so this drives the full launchOpenCode path (which synthesizes the result)
+// opencode emits no terminal result event in its JSON stream, so this drives
+// the full path of HostBackend.Launch (which synthesizes the result)
 // rather than the events of the harness alone — that is the only place a
 // terminal KindResult-shaped line is produced.
 package executor

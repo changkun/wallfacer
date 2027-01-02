@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-// Tests for tasks.go: all task CRUD operations and clampTimeout.
+// Tests of how tasks are created, read, changed, deleted and restored.
 package store
 
 import (

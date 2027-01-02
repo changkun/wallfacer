@@ -18,7 +18,7 @@ import (
 )
 
 // newAgentSessionHandlerWithThreads returns a handler backed by an agent session
-// whose ThreadManager is rooted at a temp directory. Tests use this to
+// whose agentsession.Manager is rooted at a temp directory. Tests use this to
 // exercise the thread CRUD routes without spinning up a real sandbox.
 func newAgentSessionHandlerWithThreads(t *testing.T) *Board {
 	t.Helper()
@@ -575,8 +575,8 @@ func TestCascade_ManuallyUnarchivedThreadStaysAfterTaskReArchive(t *testing.T) {
 }
 
 // seedPlanningCommitWithThread creates a planning commit carrying both
-// Plan-Round and Plan-Thread trailers. Mirrors the output of the
-// production CommitRound path once the revert change landed.
+// Plan-Round and Plan-Thread trailers, as agentsession.WrittenSpecs.Commit
+// writes them.
 func seedPlanningCommitWithThread(t *testing.T, ws string, round int, summary, threadID string) {
 	t.Helper()
 	runGit(t, ws, "add", "specs/")

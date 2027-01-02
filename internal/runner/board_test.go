@@ -148,8 +148,8 @@ func TestCanMountWorktree(t *testing.T) {
 	}
 }
 
-// TestBuildSiblingMounts verifies that buildSiblingMounts returns eligible
-// sibling worktrees and excludes the self task and ineligible statuses.
+// TestBuildSiblingMounts verifies that generateBoardContextAndMounts returns
+// eligible sibling worktrees and excludes the self task and ineligible statuses.
 func TestBuildSiblingMounts(t *testing.T) {
 	t.Parallel()
 	s, r := setupRunnerWithCmd(t, nil, program("echo"))

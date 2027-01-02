@@ -22,7 +22,7 @@ type LaunchResponse struct {
 	Panic bool
 }
 
-// MockSandboxBackend implements SandboxBackend for tests. It pops pre-configured
+// MockSandboxBackend implements [executor.Backend] for tests. It pops pre-configured
 // LaunchResponse entries from a queue and records all Launch calls so tests
 // can assert on what each agent was asked.
 type MockSandboxBackend struct {

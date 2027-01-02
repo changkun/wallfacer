@@ -257,7 +257,7 @@ func TestTaskDiffNonGitWorkspaceLiveSnapshot(t *testing.T) {
 	// Use a plain (non-git) directory as the workspace.
 	ws := t.TempDir()
 
-	// Create a snapshot with an initial commit (simulating setupNonGitSnapshot).
+	// Create a snapshot with an initial commit (simulating foldercopy.Make).
 	snapshotPath := filepath.Join(t.TempDir(), "snapshot")
 	_ = os.MkdirAll(snapshotPath, 0755)
 	_ = os.WriteFile(filepath.Join(snapshotPath, "file.txt"), []byte("original\n"), 0644)

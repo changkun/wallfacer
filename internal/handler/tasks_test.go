@@ -1101,8 +1101,6 @@ func TestCancelTask_RemovesOnlyOrphanedEntry(t *testing.T) {
 	}
 }
 
-// TestAutoPromote_PromotesAfterOrphanedDepCleared verifies that after A and B are
-// both cancelled (removing them from C.DependsOn), the auto-promoter promotes C.
 // startWhatCan switches on that tasks start by themselves, and waits until those have that can.
 func startWhatCan(t *testing.T, h *Board) {
 	t.Helper()
@@ -1110,6 +1108,8 @@ func startWhatCan(t *testing.T, h *Board) {
 	testwait.For(t, func() bool { return len(h.PendingBackground()) == 0 })
 }
 
+// TestAutoPromote_PromotesAfterOrphanedDepCleared verifies that after A and B are
+// both cancelled (removing them from C.DependsOn), the auto-promoter promotes C.
 func TestAutoPromote_PromotesAfterOrphanedDepCleared(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)

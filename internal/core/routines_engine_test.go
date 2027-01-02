@@ -384,7 +384,7 @@ func TestReconcileRoutines_UnregistersDoneRoutines(t *testing.T) {
 // the engine so it starts firing again. We use Failed → Backlog because
 // the state machine does not permit a direct Done → Backlog transition
 // (Done → Cancelled → Backlog is the closest valid sequence); Failed →
-// Backlog exercises the same scheduleForTask / reconcile branches.
+// Backlog exercises the same branches of reconcileRoutines.
 func TestReconcileRoutines_BacklogReregistersFailedRoutine(t *testing.T) {
 	t.Parallel()
 	mock := &runnertest.MockRunner{}

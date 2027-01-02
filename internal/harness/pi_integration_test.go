@@ -32,7 +32,7 @@ func TestPi_Integration_OneShot(t *testing.T) {
 	defer cancel()
 
 	h, _ := Lookup(Pi)
-	// PermissionFull mirrors what the executor's launchPi sets (all four tools
+	// PermissionFull mirrors what the runner asks for (all four tools
 	// enabled). A model can be supplied via PI_INTEGRATION_MODEL ("provider/id");
 	// otherwise pi falls back to its default provider.
 	req := Request{

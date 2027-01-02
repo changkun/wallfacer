@@ -537,10 +537,8 @@ func (m *MockRunner) Computer(in string, _ ...string) harness.Computer {
 // EnvFile returns the configured env file path.
 func (m *MockRunner) EnvFile() string { return m.EnvFilePath }
 
-// Prompts returns a default prompts manager (empty overrides dir) so tests
-// that construct a Handler with a MockRunner don't panic calling
-// h.runner.Prompts().PromptsDir(). Override via m.PromptsFn if a test needs
-// a specific manager.
+// Prompts returns a default prompts manager (empty overrides dir), so that
+// code which reads a prompt does not panic with a MockRunner.
 func (m *MockRunner) Prompts() *prompts.Manager { return prompts.NewManager("") }
 
 // GenerateCommitMessage delegates to GenerateCommitMessageFn when set; the
