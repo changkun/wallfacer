@@ -170,7 +170,7 @@ var besidePlaces = map[string][]string{
 	"handler":     {"pkg/gitbranch", "pkg/gitremote"},
 	"look":        {"cmdexec", "pkg/gitchanges", "pkg/gitrun"},
 	"runner": {
-		"cmdexec", "pkg/gitbranch", "pkg/gitchanges", "pkg/gitcommit", "pkg/gitfolder", "pkg/gitorigin", "pkg/gitpast",
+		"cmdexec", "pkg/gitbranch", "pkg/gitchanges", "pkg/gitcommit", "pkg/gitfolder", "pkg/gitorigin",
 		"pkg/gitref", "pkg/gitremote", "place/computer", "workcopy",
 	},
 }

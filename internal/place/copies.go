@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -206,6 +207,12 @@ type CopiedWork interface {
 	// not, in the order of their names. Work that has no history in common with its target has no such
 	// place, which is an error here and not in Begins.
 	Changed(ctx context.Context, folder string) ([]string, error)
+	// Commits returns what was committed in a folder since the work has begun, the first one first.
+	// Those that are known come without their patch. The error is [ErrLost] when there is no copy.
+	Commits(ctx context.Context, folder string, known ...string) ([]TaskCommit, error)
+	// Replaced returns those of some commits that the history of the work in a folder does not have
+	// any more, because they were written anew.
+	Replaced(ctx context.Context, folder string, commits ...string) ([]string, error)
 	// CanGo reports whether files are on the disk that could come back after PutAway.
 	CanGo() bool
 	// OnlyHere returns the files, by folder, that git ignores, that somebody seems to have made and
@@ -244,4 +251,14 @@ func (t Target) On(land shipchoice.Land) []string {
 	default:
 		return []string{t.Here, t.Remote}
 	}
+}
+
+// TaskCommit is a commit of a task.
+type TaskCommit struct {
+	Hash    string
+	Subject string
+	Author  string
+	At      time.Time // when it was written first, which a rebase keeps
+	Patch   string    // what it changes, as git writes it, of no more than anybody reads
+	Cut     bool      // the patch is longer, and its end is missing
 }
