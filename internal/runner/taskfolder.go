@@ -15,6 +15,8 @@ import (
 
 	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/comments"
+	"latere.ai/x/wallfacer/internal/evidence"
+	"latere.ai/x/wallfacer/internal/parts"
 	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -39,16 +41,17 @@ const (
 	budgetFile     = "budget.md"
 	hooksFolder    = "hooks"
 	evidenceFolder = "evidence"
+	planFile       = "parts/" + parts.FileName
+	evidenceFile   = evidenceFolder + "/" + evidence.FileName
 )
 
 func (r *Runner) folderOf(task uuid.UUID) taskFolder {
 	return taskFolder{r.place.Beside(task.String())}
 }
 
-func (f taskFolder) board() string    { return f.Path(boardFile) }
-func (f taskFolder) budget() string   { return f.Path(budgetFile) }
-func (f taskFolder) hooks() string    { return f.Path(hooksFolder) }
-func (f taskFolder) evidence() string { return f.Path(evidenceFolder) }
+func (f taskFolder) board() string  { return f.Path(boardFile) }
+func (f taskFolder) budget() string { return f.Path(budgetFile) }
+func (f taskFolder) hooks() string  { return f.Path(hooksFolder) }
 
 // put writes one file.
 func (f taskFolder) put(name string, content []byte) error {

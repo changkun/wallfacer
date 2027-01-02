@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"io"
 	"maps"
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -202,8 +201,8 @@ func (v *reviewers) work(ctx context.Context) review.Work {
 	if v.task.Result != nil {
 		w.Report = strings.TrimSpace(*v.task.Result)
 	}
-	if file := filepath.Join(v.r.folderOf(v.id).evidence(), evidence.FileName); onDisk(file) {
-		w.Evidence = file
+	if folder := v.r.folderOf(v.id); folder.has(evidenceFile) {
+		w.Evidence = folder.Path(evidenceFile)
 	}
 	return w
 }

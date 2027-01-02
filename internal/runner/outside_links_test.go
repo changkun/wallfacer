@@ -56,3 +56,34 @@ func TestEdge_NoLetterGoesThroughALink(t *testing.T) {
 		t.Errorf("the other task has %+v", got)
 	}
 }
+
+// An agent that has made a link of the folder for its evidence shows nothing of what lies there, and
+// what it hands in with its answer does not get there.
+func TestEdge_NoEvidenceGoesThroughALink(t *testing.T) {
+	t.Parallel()
+	const shown = `{"requirements": [{"says": "It is dark", "by": "picture", "file": "dark.gif"}]}`
+	b := newBench(t, []string{runner.NewRepo(t)}, among(rule{Match: "", Replies: []reply{
+		showing("first", shown, map[string]string{"a.css": "dark", "$WALLFACER_TASK_DIR/evidence/dark.gif": aPicture}),
+		showing("second", "", map[string]string{"b.css": "dark"}), says("I cannot show it."),
+		showing("third\n--- evidence\n"+shown, "", map[string]string{"c.css": "dark", ".wallfacer-evidence/dark.gif": aPicture}), says("I cannot show it."),
+		says("fourth"),
+	}}))
+	task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}))
+	theirs := map[string]string{"evidence.json": `{"requirements": [{"says": "A secret", "by": "picture", "file": "secret.gif"}]}`, "secret.gif": "theirs"}
+	files := b.leadOut(task, "evidence", theirs)
+	b.tell(task, "go on")
+	b.tell(task, "go on")
+	if got := files(); !maps.Equal(got, theirs) {
+		t.Errorf("the folder behind the evidence has %q, want that nothing has changed", got)
+	}
+	if got := b.evidenceOf(task); got != "picture: It is dark (old)\n" {
+		t.Errorf("stored is %q, want what it had shown before", got)
+	}
+
+	question := map[string]string{"evidence.json": `{"question": "Which one?"}`}
+	files = b.leadOut(task, "evidence", question)
+	b.tell(task, "go on")
+	if got := files(); !maps.Equal(got, question) || b.task(task).Question != "" {
+		t.Errorf("the folder behind the evidence has %q, and the task asks %q", got, b.task(task).Question)
+	}
+}

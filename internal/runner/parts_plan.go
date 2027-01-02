@@ -10,7 +10,6 @@ import (
 	"io/fs"
 	"maps"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/google/uuid"
@@ -130,7 +129,7 @@ func (x *taskRun) takePlan(ctx context.Context) (wrong string, err error) {
 func (x *taskRun) plan() string { return x.r.folderOf(x.id).parts().plan() }
 
 func (x *taskRun) readPlan() (content string, found bool, err error) {
-	read, err := readFileIn(filepath.Dir(x.plan()), parts.FileName, mostPlanFile)
+	read, err := x.r.folderOf(x.id).Read(planFile, mostPlanFile)
 	if errors.Is(err, fs.ErrNotExist) {
 		return "", false, nil
 	}

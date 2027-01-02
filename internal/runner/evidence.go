@@ -7,10 +7,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"maps"
-	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -21,9 +20,7 @@ import (
 	"latere.ai/x/wallfacer/internal/evidence"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/material"
-	"latere.ai/x/wallfacer/internal/pkg/folderlist"
 	"latere.ai/x/wallfacer/internal/pkg/marked"
-	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -83,20 +80,20 @@ func (x *taskRun) openEvidence(ctx context.Context) {
 // layOutEvidence writes the file of the agents as it is stored, when there is none or when the
 // numbers in it are those of other requirements by now.
 func (x *taskRun) layOutEvidence(before []evidence.Entry) error {
-	folder := x.r.folderOf(x.id).evidence()
-	file := filepath.Join(folder, evidence.FileName)
-	if len(before) == 0 || onDisk(file) && slices.Equal(before, x.shows.entries) {
+	folder := x.r.folderOf(x.id)
+	if len(before) == 0 || folder.has(evidenceFile) && slices.Equal(before, x.shows.entries) {
 		return nil
 	}
 	for _, e := range x.shows.entries {
-		if e.File == "" || onDisk(filepath.Join(folder, e.File)) {
+		name := path.Join(evidenceFolder, e.File)
+		if e.File == "" || folder.has(name) {
 			continue
 		}
 		content, err := x.store.EvidencePicture(x.id, e.File)
 		if err != nil {
 			return err
 		}
-		if err := wholefile.Write(filepath.Join(folder, e.File), content, 0o644); err != nil {
+		if err := folder.put(name, content); err != nil {
 			return err
 		}
 	}
@@ -104,12 +101,12 @@ func (x *taskRun) layOutEvidence(before []evidence.Entry) error {
 	if err != nil {
 		return err
 	}
-	return wholefile.Write(file, content, 0o644)
+	return folder.put(evidenceFile, content)
 }
 
 // evidenceFile returns the file that the agents of the task write.
 func (x *taskRun) evidenceFile() string {
-	return filepath.Join(x.r.folderOf(x.id).evidence(), evidence.FileName)
+	return x.r.folderOf(x.id).Path(evidenceFile)
 }
 
 // sayEvidence returns what an agent that changes files is told about the evidence that it hands
@@ -121,7 +118,7 @@ func (x *taskRun) sayEvidence(w *worker) string {
 	return prompts.Default.Evidence(prompts.EvidenceData{
 		File: x.evidenceFile(), Mark: evidenceMark, InCopy: evidenceInCopy,
 		Most: evidence.Most, MostPicture: evidence.MostPicture >> 20,
-		Programs: x.sayPrograms(), Given: sayGiven(x.r.folderOf(x.id).evidence(), x.shows.given),
+		Programs: x.sayPrograms(), Given: sayGiven(x.r.folderOf(x.id), x.shows.given),
 	})
 }
 
@@ -130,7 +127,7 @@ func (x *taskRun) onlyReads() bool { return x.task.IsPart() && x.task.Part.Reads
 
 // sayGiven numbers the requirements that a task was given. Long ones are in a file, which the
 // agent reads.
-func sayGiven(folder string, given []string) string {
+func sayGiven(folder taskFolder, given []string) string {
 	lines := make([]string, len(given))
 	for i, says := range given {
 		lines[i] = fmt.Sprintf("%d. %s", i+1, says)
@@ -139,8 +136,9 @@ func sayGiven(folder string, given []string) string {
 	if utf8.RuneCountInString(list) <= material.Limit {
 		return list
 	}
-	file := filepath.Join(folder, "requirements.md")
-	if err := wholefile.Write(file, []byte(list+"\n"), 0o644); err != nil {
+	name := path.Join(evidenceFolder, "requirements.md")
+	file := folder.Path(name)
+	if err := folder.put(name, []byte(list+"\n")); err != nil {
 		logger.Runner.Warn("long requirements stand in a prompt", "file", file, "error", err)
 		return list
 	}
@@ -162,7 +160,7 @@ func (x *taskRun) sayPrograms() (said []string) {
 // takeEvidence stores what an agent shows at the end of its turn, and takes it out of the answer.
 // Of one that was stopped nothing is missing. The caller holds x.mu.
 func (x *taskRun) takeEvidence(ctx context.Context, w *worker, out *agentOutput, ended bool) {
-	s, folder := &x.shows, x.r.folderOf(x.id).evidence()
+	s, folder := &x.shows, x.r.folderOf(x.id)
 	x.r.movePictures(x.id, x.worktrees)
 	files := readTrees(ctx, x.r.place, x.worktrees)
 	changed := x.haveChanged(ctx, files)
@@ -213,7 +211,7 @@ func (x *taskRun) partEvidence(answer string) (rest string) {
 	if handed == "" {
 		return answer
 	}
-	if err := wholefile.Write(x.evidenceFile(), []byte(handed), 0o644); err != nil {
+	if err := x.r.folderOf(x.id).put(evidenceFile, []byte(handed)); err != nil {
 		logger.Runner.Warn("the evidence stays in the answer of an agent", "task", x.id, "error", err)
 		return answer
 	}
@@ -224,68 +222,21 @@ func (x *taskRun) partEvidence(answer string) (rest string) {
 // or lands what is there.
 func (r *Runner) movePictures(task uuid.UUID, copies map[string]string) {
 	for _, dir := range slices.Sorted(maps.Values(copies)) {
-		if err := movePictures(filepath.Join(dir, evidenceInCopy), r.folderOf(task).evidence()); err != nil {
+		if err := r.folderOf(task).TakeFrom(dir, evidenceInCopy, evidenceFolder); err != nil {
 			logger.Runner.Warn("take the pictures of an agent out of its working copy", "task", task, "worktree", dir, "error", err)
 		}
 	}
 }
 
-func movePictures(from, to string) error {
-	info, err := os.Lstat(from)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	if info.IsDir() {
-		entries, err := folderlist.Read(from)
-		if err != nil {
-			return err
-		}
-		for _, e := range entries {
-			if !e.Type().IsRegular() {
-				continue
-			}
-			if err := wholefile.Rename(filepath.Join(from, e.Name()), filepath.Join(to, e.Name())); err != nil {
-				return err
-			}
-		}
-	}
-	return os.RemoveAll(from)
-}
-
 // readHanded reads what an agent has handed in.
-func readHanded(folder string, given []string) (evidence.Handed, error) {
-	content, err := readFileIn(folder, evidence.FileName, mostEvidenceFile)
+func readHanded(folder taskFolder, given []string) (evidence.Handed, error) {
+	content, err := folder.Read(evidenceFile, mostEvidenceFile)
 	if err != nil {
 		return evidence.Handed{}, err
 	}
 	return evidence.Read(content, given, func(name string) ([]byte, error) {
-		return readFileIn(folder, filepath.Base(filepath.FromSlash(name)), evidence.MostPicture+1)
+		return folder.Read(path.Join(evidenceFolder, filepath.Base(filepath.FromSlash(name))), evidence.MostPicture+1)
 	})
-}
-
-// readFileIn returns at most the first bytes of a file in a folder that an agent writes to.
-func readFileIn(folder, name string, most int64) ([]byte, error) {
-	root, err := os.OpenRoot(folder) // no link leads out of it
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = root.Close() }() // it was only read
-	info, err := root.Lstat(name)
-	if err != nil {
-		return nil, err
-	}
-	if !info.Mode().IsRegular() { // to open a pipe would wait for its other end
-		return nil, fmt.Errorf("%s is no file", name)
-	}
-	f, err := root.Open(name)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = f.Close() }() // it was only read
-	return io.ReadAll(io.LimitReader(f, most))
 }
 
 // whatIsWrong says why nothing could be read, in words for the agent.
@@ -300,7 +251,7 @@ func whatIsWrong(err error) string {
 // missing yet, and what was shown before still stands. The question goes from the folder, so that
 // it does not count for the next turn too.
 func (x *taskRun) pause(handed evidence.Handed) evidence.Handed {
-	if err := os.Remove(x.evidenceFile()); err != nil {
+	if err := x.r.folderOf(x.id).Remove(evidenceFile); err != nil {
 		logger.Runner.Warn("a question of an agent stays in the place of its evidence", "task", x.id, "error", err)
 	}
 	return evidence.Handed{Question: handed.Question, Entries: slices.Clone(x.shows.entries)}

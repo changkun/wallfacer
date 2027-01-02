@@ -8,15 +8,12 @@ import (
 	"context"
 	"errors"
 	"io/fs"
-	"os"
-	"path/filepath"
 	"slices"
 
 	"latere.ai/x/wallfacer/internal/evidence"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
-	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/store"
@@ -53,7 +50,7 @@ func (x *taskRun) haveChanged(ctx context.Context, files trees) bool {
 // It has seen the work as it is then, and what it left as it was still stands. An answer to the
 // contrary costs a whole turn, so nothing that is not known counts as checked.
 func (x *taskRun) checkedLast(ctx context.Context) bool {
-	written, err := os.Stat(x.evidenceFile())
+	written, err := x.r.folderOf(x.id).Look(evidenceFile)
 	if err != nil {
 		return false // it is missing, which the agent is told
 	}
@@ -68,7 +65,7 @@ func (x *taskRun) checkedLast(ctx context.Context) bool {
 			logger.Runner.Warn("the evidence counts as older than the files", "task", x.id, "folder", folder, "error", err)
 			return false
 		}
-		if last, err := x.r.place.Copy(folder, worktree).LastChange(ctx, files...); err != nil || last.After(written.ModTime()) {
+		if last, err := x.r.place.Copy(folder, worktree).LastChange(ctx, files...); err != nil || last.After(written.At) {
 			return false
 		}
 	}
@@ -129,13 +126,13 @@ func (x *taskRun) markOld() {
 	if !slices.ContainsFunc(s.entries, func(e evidence.Entry) bool { return e.Old }) {
 		return
 	}
-	if err := markOld(x.r.folderOf(x.id).evidence(), s.given, s.entries); err != nil {
+	if err := markOld(x.r.folderOf(x.id), s.given, s.entries); err != nil {
 		logger.Runner.Warn("an agent does not see which evidence is old", "task", x.id, "error", err)
 	}
 }
 
-func markOld(folder string, given []string, entries []evidence.Entry) error {
-	content, err := readFileIn(folder, evidence.FileName, mostEvidenceFile)
+func markOld(folder taskFolder, given []string, entries []evidence.Entry) error {
+	content, err := folder.Read(evidenceFile, mostEvidenceFile)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil // it is written with the marks when an agent goes on
 	}
@@ -146,5 +143,5 @@ func markOld(folder string, given []string, entries []evidence.Entry) error {
 	if err != nil || bytes.Equal(marked, content) {
 		return err
 	}
-	return wholefile.Write(filepath.Join(folder, evidence.FileName), marked, 0o644)
+	return folder.put(evidenceFile, marked)
 }

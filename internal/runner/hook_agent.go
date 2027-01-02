@@ -10,13 +10,11 @@ import (
 	"fmt"
 	"io"
 	"maps"
-	"path/filepath"
 	"strconv"
 	"strings"
 
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/constants"
-	"latere.ai/x/wallfacer/internal/evidence"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
@@ -150,8 +148,8 @@ func (i *instruction) prompt(ctx context.Context) string {
 	if i.task.Result != nil {
 		d.Report = strings.TrimSpace(*i.task.Result)
 	}
-	if file := filepath.Join(i.r.folderOf(i.id).evidence(), evidence.FileName); onDisk(file) {
-		d.Evidence = file
+	if folder := i.r.folderOf(i.id); folder.has(evidenceFile) {
+		d.Evidence = folder.Path(evidenceFile)
 	}
 	return prompts.Default.Hook(d)
 }
