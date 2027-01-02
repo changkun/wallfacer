@@ -289,7 +289,6 @@ type Updates struct {
 	OAuthToken    *string
 	APIKey        *string
 	BaseURL       *string
-	ServerAPIKey  *string
 	OpenAIAPIKey  *string
 	OpenAIBaseURL *string
 	XAIAPIKey     *string
@@ -328,7 +327,6 @@ func (u Updates) byName() map[string]*string {
 		"CLAUDE_CODE_OAUTH_TOKEN":     u.OAuthToken,
 		"ANTHROPIC_API_KEY":           u.APIKey,
 		"ANTHROPIC_BASE_URL":          u.BaseURL,
-		"WALLFACER_SERVER_API_KEY":    u.ServerAPIKey,
 		"OPENAI_API_KEY":              u.OpenAIAPIKey,
 		"OPENAI_BASE_URL":             u.OpenAIBaseURL,
 		"XAI_API_KEY":                 u.XAIAPIKey,

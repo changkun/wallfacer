@@ -186,22 +186,6 @@ func TestUpdateAppendsNewKeys(t *testing.T) {
 	}
 }
 
-// TestUpdateServerAPIKey verifies that the server API key can be set via Update.
-func TestUpdateServerAPIKey(t *testing.T) {
-	path := writeEnvFile(t, "CLAUDE_CODE_OAUTH_TOKEN=tok\n")
-	value := "server-secret"
-	if err := envconfig.Update(path, envconfig.Updates{ServerAPIKey: &value}); err != nil {
-		t.Fatalf("Update: %v", err)
-	}
-	cfg, err := envconfig.Parse(path)
-	if err != nil {
-		t.Fatalf("Parse after update: %v", err)
-	}
-	if cfg.ServerAPIKey != "server-secret" {
-		t.Fatalf("ServerAPIKey = %q; want server-secret", cfg.ServerAPIKey)
-	}
-}
-
 // TestParseCodexFields verifies parsing of all OpenAI Codex-related env keys.
 func TestParseCodexFields(t *testing.T) {
 	content := `OPENAI_API_KEY=sk-openai-abc
