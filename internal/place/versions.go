@@ -14,6 +14,8 @@ import (
 // the folder, with slashes, and a commit by its hash or what else git takes for one, such as HEAD.
 // A hash with a ^ behind it is the commit before.
 type Versions interface {
+	Committed
+
 	// Keep makes the folder a repository of Wallfacer's own, unless it is one, which begins with a
 	// commit of this message. No hook and no signature of the person counts in it.
 	Keep(ctx context.Context, begin string) error

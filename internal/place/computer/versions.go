@@ -172,7 +172,12 @@ func (r repository) names(ctx context.Context, args ...string) ([]string, error)
 	if err != nil {
 		return nil, fmt.Errorf("git %s: %w", args[0], err)
 	}
-	return strings.FieldsFunc(string(out), func(r rune) bool { return r == 0 }), nil
+	return byZero(out), nil
+}
+
+// byZero returns the names that git has written with a zero behind each.
+func byZero(names []byte) []string {
+	return strings.FieldsFunc(string(names), func(r rune) bool { return r == 0 })
 }
 
 // History compares the address of each author with that of the person, and gives none of them away.
