@@ -11,7 +11,7 @@ export const ChatsPage = defineComponent(() => {
   return () => [
     h('h2', { class: 'open-chat' }, chats.nameOf(chats.open)),
     h(ChatHistory, { onChoose: chats.choose }),
-    h(ConversationView, { chat: chats.open, start: 'What should we work on?', above: true }),
+    h(ConversationView, { chat: chats.open }),
   ];
 });
 /** The name of the chat that is open. */

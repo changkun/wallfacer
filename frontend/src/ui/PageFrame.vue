@@ -8,8 +8,7 @@
 // while the title is still the name of the page and something is said below it. On a narrow
 // screen the controls go under the heading, or with "actionsInBar" into a tight bar. With "fill" the page is at least as high as the
 // window, and the panel of its tabs takes what the heading leaves. A page whose name is
-// changed in its place has the fields for that in the slot "name". What a person has to see
-// before the heading is in "before".
+// changed in its place has the fields for that in the slot "name".
 import { computed, useSlots } from 'vue';
 import { barIsTight, nameInBar, usePageHeading } from './bar';
 import InBar from './InBar.vue';
@@ -26,7 +25,6 @@ usePageHeading(() => !!slots.name || !!heading.value.trim());
 
 <template>
   <main class="page" :class="[`page--${width}`, { 'page--fill': fill, 'page--headless': !hasHead }]">
-    <slot name="before" />
     <header v-if="hasHead" class="page__head">
       <div class="page__name">
         <slot name="name">

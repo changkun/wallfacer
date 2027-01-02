@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The name of an agent or a workflow and what it is for, in the place where a page says them.
 // They look like text until the person goes to them.
-defineProps<{ placeholder: string; about: string }>();
+defineProps<{ placeholder: string }>();
 const name = defineModel<string>('name', { required: true });
 const description = defineModel<string>('description', { required: true });
 </script>
@@ -10,7 +10,7 @@ const description = defineModel<string>('description', { required: true });
   <div class="name-fields">
     <div v-if="$slots.mark" class="name-fields__mark"><slot name="mark" /></div>
     <div class="name-fields__texts"><h1><input v-model="name" type="text" class="name-fields__name" aria-label="Name" :placeholder="placeholder" autocomplete="off"></h1>
-    <input v-model="description" type="text" class="name-fields__about" :aria-label="about" :placeholder="about" autocomplete="off"></div>
+    <input v-model="description" type="text" class="name-fields__about" aria-label="Description" placeholder="Description" autocomplete="off"></div>
   </div>
 </template>
 

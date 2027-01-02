@@ -34,9 +34,9 @@ describe('what an agent does', () => {
   });
 
   it('has not failed when it goes on after a fault, or is asked a second time', () => {
-    expect(readTurn(lines(failed(), said('Again.'), result('Again.')))).toMatchObject({ failure: null, complete: true });
-    expect(readTurn(lines(failed(), { kind: 'system_init' }, said('Again.')))).toMatchObject({ failure: null, complete: false });
-    expect(readTurn(lines(said('First.'), failed()))).toMatchObject({ failure: { text: 'No credit left.', detail: '', notStarted: false }, complete: true });
+    expect(readTurn(lines(failed(), said('Again.'), result('Again.')))).toMatchObject({ failure: null });
+    expect(readTurn(lines(failed(), { kind: 'system_init' }, said('Again.')))).toMatchObject({ failure: null });
+    expect(readTurn(lines(said('First.'), failed()))).toMatchObject({ failure: { text: 'No credit left.', detail: '', notStarted: false } });
   });
 
   it('reads the same in pieces as in one', () => {

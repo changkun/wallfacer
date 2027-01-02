@@ -34,7 +34,6 @@ export interface PromptOptions {
   initial?: string;
   placeholder?: string;
   confirmLabel?: string;
-  cancelLabel?: string;
   merges?: boolean;
 }
 
@@ -97,7 +96,7 @@ export const useDialogStore = defineStore('dialog', () => {
       title: opts.title,
       message: opts.message,
       confirmLabel: opts.confirmLabel ?? 'OK',
-      cancelLabel: opts.cancelLabel ?? t('Cancel'),
+      cancelLabel: t('Cancel'),
       danger: false,
       merges: opts.merges ?? false,
       alert: false,

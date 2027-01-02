@@ -53,10 +53,11 @@ export function dropped(data: DataTransfer | null): { files: File[]; folder: boo
  * wants: a program for tables or texts adds a picture of what was copied. A system
  * that copies files adds their names.
  */
-export function pasted(data: DataTransfer | null, now = new Date()): File[] {
+export function pasted(data: DataTransfer | null): File[] {
   const files = [...data?.files ?? []];
   const lines = data?.getData('text/plain').split(/[\r\n]+/).filter((line) => line.trim()) ?? [];
   if (!lines.every((line) => files.some((f) => f.name === line))) return [];
+  const now = new Date();
   return files.map((f) => named(f, now));
 }
 

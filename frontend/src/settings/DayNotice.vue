@@ -22,7 +22,7 @@ const change = (part: Partial<Morning>) => emit('change', { ...last.value, ...pa
   <div v-if="day.at" class="row day-notice">
     <!-- An empty time is one that is being typed. -->
     <input type="time" class="field" :value="day.at" aria-label="Time" @change="($event.target as HTMLInputElement).value && change({ at: ($event.target as HTMLInputElement).value })">
-    <DaysField :model-value="day.days ?? []" label="Days" @update:model-value="change({ days: $event })" />
+    <DaysField :model-value="day.days ?? []" @update:model-value="change({ days: $event })" />
   </div>
 </template>
 

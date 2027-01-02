@@ -5,7 +5,8 @@ import { REPOSITORY } from './outside';
 import { PULLS } from './stories/changes';
 
 const at = () => new Date().toISOString();
-const commit = () => Array.from(crypto.getRandomValues(new Uint8Array(20)), (n) => n.toString(16).padStart(2, '0')).join('');
+/** The ID of a commit that the demo has made up. */
+export const commitId = () => Array.from(crypto.getRandomValues(new Uint8Array(20)), (n) => n.toString(16).padStart(2, '0')).join('');
 
 /** One that is ready to merge, and that no task has made. */
 const READY = 40;
@@ -91,13 +92,13 @@ export const pullOf = (page: ShippingPage, number: number): ShippingComing | und
 type Kinded = ShippingChange & { kind?: string };
 const kindOf = (change: Kinded) => change.kind ?? '';
 
-interface Merged { title: string; kind: string; pull?: number; task?: Task; tested?: string; commit?: string }
+interface Merged { title: string; kind: string; pull?: number; task?: Task; commit?: string }
 
 /** Puts what was merged at the top of what waits for a release. Its checks still run. */
-export function merged(page: ShippingPage, { title, kind, pull = 0, task, tested = 'by an agent, `make check`', commit: id = commit() }: Merged): ShippingChange {
+export function merged(page: ShippingPage, { title, kind, pull = 0, task, commit: id = commitId() }: Merged): ShippingChange {
   const change: Kinded = {
     task: task ? { id: task.id, title } : null, title, commit: id, came_with: id, at: at(), checks: 'running', author: 'Changkun Ou', commits: 1, pull, kind, breaking: false,
-    entries: [{ task: task?.id.slice(0, 8) ?? '', title, by: 'Changkun Ou', tested, reviewed: '', looked_at: '', except: [] }],
+    entries: [{ task: task?.id.slice(0, 8) ?? '', title, by: 'Changkun Ou', tested: 'by an agent, `make check`', reviewed: '', looked_at: '', except: [] }],
   };
   const [repository] = page.repositories;
   repository.waiting = [change, ...repository.waiting];

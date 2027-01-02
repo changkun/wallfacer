@@ -42,12 +42,12 @@ export const MERGED: { label: string; tone: Tone; glyph: Glyph } = { label: GLYP
 export const ROUTINE: { label: string; glyph: Glyph } = { label: t('Routine'), glyph: 'ready' };
 
 /** How a turn of an agent has ended. */
-export const STEP_OUTCOME: Record<StepOutcome, { label: string; tone: Tone; glyph: Glyph }> = {
-  done: { label: t('Done'), tone: 'ok', glyph: 'done' },
-  passed: { label: t('Passed'), tone: 'ok', glyph: 'done' },
-  not_passed: { label: t('Not passed'), tone: 'warn', glyph: 'wait' },
-  failed: { label: t('Failed'), tone: 'err', glyph: 'failed' },
-  stopped: { label: t('Stopped'), tone: 'neutral', glyph: 'cancelled' },
+export const STEP_OUTCOME: Record<StepOutcome, { label: string; glyph: Glyph }> = {
+  done: { label: t('Done'), glyph: 'done' },
+  passed: { label: t('Passed'), glyph: 'done' },
+  not_passed: { label: t('Not passed'), glyph: 'wait' },
+  failed: { label: t('Failed'), glyph: 'failed' },
+  stopped: { label: t('Stopped'), glyph: 'cancelled' },
 };
 
 /** What an agent shows for a requirement. */

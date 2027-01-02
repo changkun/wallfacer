@@ -30,7 +30,7 @@ const change = (part: Partial<Daily>) => { daily.value = { ...daily.value!, ...p
     <AppSegments v-model="way" label="Repeat" :options="WAYS" compact />
     <template v-if="daily">
       <input type="time" class="field" :value="daily.at" aria-label="Time" @input="change({ at: ($event.target as HTMLInputElement).value })">
-      <DaysField :model-value="daily.days ?? []" label="Days" @update:model-value="change({ days: $event })" />
+      <DaysField :model-value="daily.days ?? []" @update:model-value="change({ days: $event })" />
     </template>
     <MinutesField v-else v-model="every" :presets="INTERVALS" :describe="interval" label="Repeat every" block />
   </div>

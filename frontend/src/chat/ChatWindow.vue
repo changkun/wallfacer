@@ -77,7 +77,7 @@ watch(() => subject.left, (it) => {
         <AppIcon name="close" />
       </button>
     </header>
-    <ConversationView ref="talk" class="chat-window-talk" :chat="key" :visible="visible" start="What should we work on?" />
+    <ConversationView ref="talk" class="chat-window-talk" :chat="key" :visible="visible" />
     <FootPlace :of="foot" />
     <template v-if="movable">
       <span

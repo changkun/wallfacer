@@ -10,7 +10,6 @@ import { costOfTurns } from '../task/turns';
 export interface AgentState {
   label: string;
   glyph: Glyph;
-  working: boolean;
   /** Its turns, how long they took and what they cost. */
   numbers: string;
 }
@@ -29,7 +28,7 @@ export function statesOf(task: TaskRecord, usage: readonly TurnUsageRecord[], no
     }, 0);
     const paid = turns.reduce((sum, s) => sum + (costs.get(s.turn) ?? 0), 0);
     all[agent] = {
-      ...working ? { label: t('Working'), glyph: 'run' as const } : STEP_OUTCOME[last.outcome || 'stopped'], working,
+      ...working ? { label: t('Working'), glyph: 'run' as const } : STEP_OUTCOME[last.outcome || 'stopped'],
       numbers: [turns.length > 1 && tn(turns.length, '{0} turn', '{0} turns'), took >= 1000 && duration(Math.floor(took / 1000) * 1000), paid && cost(paid)].filter(Boolean).join(' · '),
     };
   }

@@ -39,8 +39,6 @@ const props = withDefaults(defineProps<{
   chat: string;
   /** False while the part of the console that holds it is out of sight. */
   visible?: boolean;
-  /** What the field of an empty chat asks. */
-  start?: string;
 }>(), { visible: true });
 
 const chats = useChatStore();
@@ -80,7 +78,6 @@ watch([() => props.chat, () => props.visible], follow);
 let sizes: ResizeObserver | null = null;
 watch([scroller, content], () => {
   sizes?.disconnect();
-  if (typeof ResizeObserver === 'undefined') return;
   sizes = new ResizeObserver(end.toEnd);
   for (const el of [scroller.value, content.value]) if (el) sizes.observe(el);
 }, { flush: 'post', immediate: true });
@@ -152,7 +149,7 @@ defineExpose({ focus: () => composer.value?.focus() });
         <div :class="{ 'talk__beside scrollfade': !there }">
           <div class="talk__line talk__write">
             <WaitingList :chat="chat" @edit="composer?.focus()" />
-            <ChatComposer ref="composer" :chat="chat" :asks="empty ? start : undefined" @sent="follow" />
+            <ChatComposer ref="composer" :chat="chat" :asks="empty ? t('What should we work on?') : undefined" @sent="follow" />
           </div>
         </div>
       </div>

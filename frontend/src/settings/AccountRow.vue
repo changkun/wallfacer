@@ -105,7 +105,7 @@ const removing = useAction(async (f: AccountField) => {
 
 <template>
   <OpenRow v-model:open="open" :name="name" :note="install ? '' : uses.title">
-    <template #icon><AccountLogo :account="of.id" :size="18" /></template>
+    <template #icon><AccountLogo :account="of.id" /></template>
     <template #state><span class="account-status" role="status"><span v-if="state" class="state account-state" :class="state.look">{{ state.label }}</span></span></template>
 
     <div v-if="install" class="row">

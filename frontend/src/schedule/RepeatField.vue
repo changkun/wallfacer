@@ -26,7 +26,7 @@ const text = computed(() => (again.value ? onDays(days.value) : ''));
         </button>
       </div>
       <div v-if="again" class="repeat-field__times">
-        <DaysField v-model="days" label="Days" />
+        <DaysField v-model="days" />
         <label><span>Until</span> <input v-model="until" type="date" class="field" :min="from"></label>
       </div>
     </div>

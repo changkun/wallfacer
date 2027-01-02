@@ -104,8 +104,6 @@ const look = (name, words) => async (page) => {
   if (!await field.isVisible()) await press(name)(page);
   await field.fill(words);
 };
-/** Adds something to a field, which has one button for all of it at the foot of a phone. */
-const adds = (name) => (page) => press(page.viewportSize().width <= 600 ? 'Add' : name)(page);
 /** Opens what else can be done with what the page shows. */
 const more = (name) => (page) => press(page.viewportSize().width > 600 ? name : 'More actions')(page);
 

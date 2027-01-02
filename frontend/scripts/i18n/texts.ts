@@ -11,7 +11,7 @@ const OF_PARTS = new Set(['about', 'description', 'failed', 'help', 'leave', 'li
 
 /** Those whose name is that of something else at another part. */
 const OF_ONE_PART: Record<string, string[]> = {
-  ChangedSetting: ['value'], ConversationView: ['start'], DayChart: ['unit'], FigureTable: ['of'], LineGroup: ['name'], NumberSetting: ['name'], OpenRow: ['name'], OverviewRow: ['name'],
+  ChangedSetting: ['value'], DayChart: ['unit'], FigureTable: ['of'], LineGroup: ['name'], NumberSetting: ['name'], OpenRow: ['name'], OverviewRow: ['name'],
   PanelRow: ['facts'], SelectButton: ['row'], ShipSettings: ['of'],
 };
 

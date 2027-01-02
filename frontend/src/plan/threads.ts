@@ -32,17 +32,20 @@ export function besideText(threads: Thread[], shown: Shown): Beside[] {
     .sort((a, b) => a.from - b.from || a.id.localeCompare(b.id));
 }
 
+/** The room between two cards. */
+const GAP = 8;
+
 /**
  * Where each card goes: at the height of its lines, or under the card above it
  * when there is no room. Nothing starts above `from`.
  */
-export function stacked(cards: { id: string; top: number; height: number }[], from = 0, gap = 8): Map<string, number> {
+export function stacked(cards: { id: string; top: number; height: number }[], from = 0): Map<string, number> {
   const tops = new Map<string, number>();
   let free = from;
   for (const card of [...cards].sort((a, b) => a.top - b.top)) {
     const top = Math.max(card.top, free);
     tops.set(card.id, top);
-    free = top + card.height + gap;
+    free = top + card.height + GAP;
   }
   return tops;
 }

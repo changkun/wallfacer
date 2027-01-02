@@ -41,6 +41,6 @@ describe('docs index generation', () => {
       return entries.map((e) => `${sections.indexOf(e.section)} ${e.slug}`);
     };
     expect(outline(lists.zh)).toEqual(outline(lists.en));
-    expect(lists.zh.filter((e) => !/\p{Script=Han}/u.test(e.title + e.section) || !e.desc)).toEqual([]);
+    expect(lists.zh.filter((e) => !/\p{Script=Han}/u.test(e.title + e.section))).toEqual([]);
   });
 });

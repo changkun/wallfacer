@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Chooses who works on a task: a workflow, or one of the person's agents alone.
+// The row that chooses who works on a task: a workflow, or one of the person's agents alone.
 import { computed } from 'vue';
 import { alone, nameOf, ownAgents, USUAL, useDefinitions } from '../agents/definitions';
 import { inWords } from '../agents/workflow';
@@ -11,7 +11,7 @@ import AppSelect from '../ui/AppSelect.vue';
 const workflow = defineModel<string>({ required: true });
 /** Its list. */
 const open = defineModel<boolean>('open', { default: false });
-defineProps<{ /** A row of a sheet. */ row?: boolean; disabled?: boolean; title?: string }>();
+defineProps<{ disabled?: boolean; title?: string }>();
 
 const workspace = useOpenWorkspaceStore();
 const all = useDefinitions();
@@ -31,20 +31,11 @@ const options = computed(() => {
 
 <template>
   <AppSelect
-    v-model="chosen" v-model:open="open" :options="options" aria-label="Workflow" :placeholder="row ? '' : undefined" :block="!row" :row="row"
+    v-model="chosen" v-model:open="open" :options="options" aria-label="Workflow" placeholder="" row
     :disabled="disabled" :title="title"
   />
-  <p v-if="all.error.value" :class="row ? 'sheet-error' : 'workflow-field__error'" role="alert">
+  <p v-if="all.error.value" class="sheet-error" role="alert">
     The workflows could not be loaded. {{ all.error.value }}
     <button type="button" class="btn quiet" :disabled="all.loading.value" @click="all.reload()">Retry</button>
   </p>
 </template>
-
-<style scoped>
-.workflow-field__error {
-  flex: 1 0 100%;
-  margin: 0;
-  font-size: var(--fs-sm);
-  color: var(--err-ink);
-}
-</style>

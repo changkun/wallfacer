@@ -36,11 +36,9 @@ export interface Turn {
   model: string;
   /** What the agent is at. */
   now: Now;
-  /** Whether the agent has ended. */
-  complete: boolean;
 }
 
-export const nothingYet = (): Turn => ({ steps: [], answer: '', failure: null, usage: null, used: 0, startedWith: '', model: '', now: NOT_BEGUN, complete: false });
+export const nothingYet = (): Turn => ({ steps: [], answer: '', failure: null, usage: null, used: 0, startedWith: '', model: '', now: NOT_BEGUN });
 
 const OPEN = '<task-prompt>';
 const CLOSE = '</task-prompt>';
@@ -83,19 +81,16 @@ export function createTurnReader(): TurnReader {
   let usage: Usage | null = null;
   let startedWith = '';
   let model = '';
-  let complete = false;
 
   const events = createEventReader((event) => {
     // The server asks a second time when the agent has forgotten the chat.
     if (event.kind === 'system_init') {
       startedWith ||= event.model ?? '';
-      complete = false;
       failure = null;
     }
     // A message that the program wrote itself has "<synthetic>" in the place of a model.
     if (event.kind === 'assistant' && !event.model?.startsWith('<')) model = event.model || model;
     if (event.kind !== 'result' && event.kind !== 'error') return;
-    complete = true;
     usage = usageOf(event.usage) ?? usage;
     // What went wrong on the way to a result does not matter any more.
     failure = event.kind === 'result' ? null
@@ -109,7 +104,7 @@ export function createTurnReader(): TurnReader {
       // The failure is told on its own, and is no step.
       steps: events.rows().filter((r) => r.kind !== 'problem'),
       answer: withoutPromptMarks(events.answer()),
-      failure, usage, startedWith, model, complete,
+      failure, usage, startedWith, model,
       now: events.now(),
       used: events.used(),
     }),

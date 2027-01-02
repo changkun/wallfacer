@@ -18,11 +18,14 @@ export const tidied = (programs: readonly AppProgram[]): AppProgram[] => program
   ...p, name: p.name.trim(), within: p.within.trim(), start: p.start.trim(), variables: p.variables.trim(),
 }));
 
-/** The end of an output for the agent: whole lines, and no more than it needs to see. */
-export function endOf(output: string, most = 4000): string {
+/** How many characters of an output an agent needs to see at most. */
+const MOST = 4000;
+
+/** The end of an output for the agent, in whole lines. */
+export function endOf(output: string): string {
   const text = output.trimEnd();
-  if (text.length <= most) return text;
-  const end = text.slice(-most);
+  if (text.length <= MOST) return text;
+  const end = text.slice(-MOST);
   return end.slice(end.indexOf('\n') + 1);
 }
 

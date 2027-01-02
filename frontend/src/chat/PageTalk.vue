@@ -26,7 +26,7 @@ defineExpose({ focus: () => talk.value?.focus() });
   <section class="page-talk" aria-label="Chat">
     <div v-if="history" class="page-talk__history"><ChatHistory :closed="closed" @choose="emit('choose', $event)" /></div>
     <slot>
-      <ConversationView v-show="!history" ref="talk" :chat="chats.open" :visible="visible && !history" start="What should we work on?">
+      <ConversationView v-show="!history" ref="talk" :chat="chats.open" :visible="visible && !history">
         <template #new><BeforeChat :project="project" @note="emit('note')" /></template>
       </ConversationView>
     </slot>

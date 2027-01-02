@@ -150,7 +150,7 @@ function onKeydown(e: KeyboardEvent) {
       <IssuePicker v-if="fromIssue" ref="issues" v-model:about="form.about" v-model:prompt="form.prompt" />
       <SplitChoice v-if="splits" v-model="form.split" :into="splits" />
       <RequirementsField v-if="options.shows('criteria')" v-model="form.criteria" v-model:open="options.open.criteria" :sources="[fileSource]" />
-      <WorkflowField v-if="options.shows('workflow')" v-model="workflow" v-model:open="options.open.workflow" row :disabled="!!kept" :title="kept" />
+      <WorkflowField v-if="options.shows('workflow')" v-model="workflow" v-model:open="options.open.workflow" :disabled="!!kept" :title="kept" />
       <TagField v-if="options.shows('tags')" v-model="form.tags" v-model:open="options.open.tags" :disabled="!!kept" :title="kept" />
       <DependencyPicker v-if="options.shows('blockers')" v-model="form.dependsOn" v-model:open="options.open.blockers" :not="taskId" />
       <BudgetField v-if="options.shows('budget')" v-model:minutes="form.minutes" v-model:cost="form.cost" v-model:open="options.open.budget" />

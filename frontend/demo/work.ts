@@ -5,7 +5,7 @@ import { leavesOpen } from '../src/task/notes';
 import { MODEL, type Part, type Step, type Work, perform, usageOf } from './agent';
 import { answer } from './comments';
 import { Refusal } from './refusal';
-import { checked, merged, mergedBy, pushed } from './shippingState';
+import { checked, commitId, merged, mergedBy, pushed } from './shippingState';
 import { FOLDER, type World, now } from './world';
 
 /** Who writes down what an agent does for a task in its next turn. */
@@ -16,7 +16,6 @@ export type Script = (task: Task, said: string) => Work;
 const MERGE_MS = 2600;
 const CHECKS_MS = 6000;
 
-const committed = () => Array.from(crypto.getRandomValues(new Uint8Array(20)), (n) => n.toString(16).padStart(2, '0')).join('');
 const inWorktree = (id: string) => `/home/me/.latere/worktrees/${id}/agentlog`;
 
 function plus(a: TaskUsage, b: ReturnType<typeof usageOf>): TaskUsage {
@@ -165,7 +164,7 @@ export class Board {
     const { world } = this;
     const task = world.task(id);
     const { diff } = await world.detail<TaskDiff>(id, 'diff');
-    const [commit, base] = [committed(), committed()];
+    const [commit, base] = [commitId(), commitId()];
     const at = now();
     const subject = task.commit_message ?? task.title ?? task.prompt.split('\n')[0];
     if (diff) {

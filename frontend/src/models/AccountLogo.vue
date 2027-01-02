@@ -4,9 +4,9 @@ import type { ModelAccount } from '../api/types.gen';
 import LogoMark from '../ui/LogoMark.vue';
 import { ACCOUNT_LOGO } from './models';
 
-defineProps<{ account: ModelAccount; size?: number }>();
+defineProps<{ account: ModelAccount }>();
 </script>
 
 <template>
-  <LogoMark :name="ACCOUNT_LOGO[account]" :size="size ?? 16" plain />
+  <LogoMark :name="ACCOUNT_LOGO[account]" :size="18" plain />
 </template>

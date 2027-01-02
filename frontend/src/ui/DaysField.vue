@@ -4,7 +4,6 @@
 import { firstWeekday } from '../lib/days';
 import { weekday } from '../lib/format';
 
-defineProps<{ label: string }>();
 /** 0 is Sunday. Empty for every day. */
 const days = defineModel<number[]>({ required: true });
 
@@ -18,7 +17,7 @@ function toggle(day: number) {
 </script>
 
 <template>
-  <div class="days-field" role="group" :aria-label="label">
+  <div class="days-field" role="group" aria-label="Days">
     <button
       v-for="day in WEEK" :key="day" type="button" class="days-field__day" :aria-pressed="has(day)" :aria-label="weekday(day, 'long')"
       :title="weekday(day, 'long')" @click="toggle(day)"

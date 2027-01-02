@@ -90,7 +90,7 @@ const menu = computed(() => [
     :title="agent && !copy ? agent.title : ''" :workflow="slug && alone(slug)" :unsaved="unsaved" :changed="changed" :saving="saving.busy()" :error="saving.error.value"
     @save="saving.run()"
   >
-    <template #name><NameFields v-model:name="form.title" v-model:description="form.description" placeholder="Agent name" about="Description">
+    <template #name><NameFields v-model:name="form.title" v-model:description="form.description" placeholder="Agent name">
       <template #mark><MarkField v-model="form.icon" :name="form.title" /></template>
     </NameFields></template>
     <template v-if="slug" #actions><BarMenu :items="menu" label="More actions" :disabled="deleting.busy()" @select="$event === 'copy' ? emit('copy') : remove()" /></template>
