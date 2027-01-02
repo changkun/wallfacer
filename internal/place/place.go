@@ -33,6 +33,8 @@ type Place interface {
 // out, and what its remote has.
 type Repository interface {
 	Versions
+	Past
+	Releases
 
 	// Exists reports whether the folder is in a repository at all, which git works with.
 	Exists() bool
