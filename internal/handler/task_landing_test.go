@@ -12,7 +12,7 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/look"
-	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -124,8 +124,8 @@ func TestARepositoryWhoseLineStandsStill(t *testing.T) {
 	}{
 		{nil, http.StatusOK, `{"got":0}`},
 		{&runner.SyncError{Step: runner.SyncFetch, Err: errDiskFull}, http.StatusInternalServerError, `"git_fetch_failed"`},
-		{&gitbranch.InTheWay{Files: []string{"b.txt"}}, http.StatusConflict, `"git_changes_in_the_way"`},
-		{&gitbranch.InTheWay{Busy: true}, http.StatusConflict, `"git_operation_in_progress"`},
+		{&place.InTheWay{Files: []string{"b.txt"}}, http.StatusConflict, `"git_changes_in_the_way"`},
+		{&place.InTheWay{Busy: true}, http.StatusConflict, `"git_operation_in_progress"`},
 		{errDiskFull, http.StatusInternalServerError, "disk full"},
 	} {
 		a.r.settleErr = tc.err

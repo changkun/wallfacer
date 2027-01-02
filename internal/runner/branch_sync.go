@@ -6,15 +6,12 @@ package runner
 import (
 	"context"
 	"errors"
-	"strings"
 	"sync"
 
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/constants"
-	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
-	"latere.ai/x/wallfacer/internal/pkg/gitref"
-	"latere.ai/x/wallfacer/internal/pkg/gitremote"
+	"latere.ai/x/wallfacer/internal/place"
 )
 
 // A BranchSync brings a branch of the person together with one of a remote.
@@ -63,20 +60,16 @@ func (e *SyncError) Error() string { return string(e.Step) + ": " + e.Err.Error(
 
 func (e *SyncError) Unwrap() error { return e.Err }
 
-var (
-	// ErrSyncs is returned for a repository that is being synced.
-	ErrSyncs = errors.New("the repository is being synced")
-	// ErrFollowsNone is returned for a branch that follows none of a remote.
-	ErrFollowsNone = errors.New("the branch follows none of a remote")
-)
+// ErrSyncs is returned for a repository that is being synced.
+var ErrSyncs = errors.New("the repository is being synced")
 
 // SyncBranch gets the commits of the remote, puts those that only the branch here has on top of
 // them, and pushes. Git does all of that alone, and the folder of the person changes only at the
-// end: it is a [*gitbranch.InTheWay] when their changes without a commit do not let it. When there
+// end: it is a [*place.InTheWay] when their changes without a commit do not let it. When there
 // are conflicts, a task resolves them, and the branch gets both sides when that lands.
 func (r *Runner) SyncBranch(ctx context.Context, s BranchSync) (done Synced, err error) {
 	x := &branchSync{BranchSync: s, r: r}
-	leave, ok := r.syncs.enter(repositoryOf(ctx, s.Folder))
+	leave, ok := r.syncs.enter(r.place.Repository(s.Folder).ID(ctx))
 	if !ok {
 		return Synced{}, ErrSyncs
 	}
@@ -88,11 +81,12 @@ func (r *Runner) SyncBranch(ctx context.Context, s BranchSync) (done Synced, err
 	defer context.AfterFunc(r.shutdownCtx, func() { cancel(context.Cause(r.shutdownCtx)) })() //nolint:contextcheck // the server ends it as well as the caller
 
 	for try := 1; ; {
-		apart, err := x.exchange(ctx, &done)
-		if err == nil && apart != nil {
-			done.Task, err = x.handOver(ctx, apart)
+		did, err := x.exchange(ctx)
+		done.Got, done.Kept = done.Got+did.Got, did.Kept
+		if err == nil && did.Apart != nil {
+			done.Task, err = x.handOver(ctx, did)
 		}
-		if errors.Is(err, gitbranch.ErrMoved) && try < constants.MaxLandingTries {
+		if errors.Is(err, place.ErrMoved) && try < constants.MaxLandingTries {
 			try++
 			continue
 		}
@@ -106,12 +100,6 @@ type branchSync struct {
 	r *Runner
 }
 
-// branchesApart are the two sides of a branch.
-type branchesApart struct {
-	branch, onto string // the branch here, and the ref of the remote
-	here, there  string // the last commit of each
-}
-
 // hold keeps work from landing in the repository.
 func (x *branchSync) hold(ctx context.Context) (release func(), err error) {
 	limited, cancel := context.WithTimeout(ctx, constants.SyncWaitsForLanding)
@@ -123,96 +111,22 @@ func (x *branchSync) hold(ctx context.Context) (release func(), err error) {
 	return release, err
 }
 
-// exchange does what git can do alone. It returns the two sides when they conflict.
-func (x *branchSync) exchange(ctx context.Context, done *Synced) (*branchesApart, error) {
+// exchange does what the repository can do alone, while no work lands there.
+func (x *branchSync) exchange(ctx context.Context) (place.Exchange, error) {
 	release, err := x.hold(ctx)
 	if err != nil {
-		return nil, err
+		return place.Exchange{}, err
 	}
 	defer release()
-	at, err := x.look(ctx)
-	if err != nil {
-		return nil, err
-	}
-	ahead, behind, err := gitbranch.Apart(ctx, x.Folder, at.here, at.there)
-	switch {
-	case err != nil:
-		return nil, err
-	case behind > 0 && ahead == 0:
-		err = gitbranch.Forward(ctx, x.Folder, at.branch, at.there)
-	case behind > 0:
-		err = gitbranch.Reapply(ctx, x.Folder, at.branch, at.there, x.r.tmpDir)
-	}
-	if _, ok := errors.AsType[*gitbranch.Conflict](err); ok {
-		// The agent would work for nothing.
-		return at, gitbranch.CanTake(ctx, x.Folder, at.branch, at.there)
-	}
-	if err != nil {
-		return nil, err
-	}
-	done.Got += behind
-	if !x.Push {
-		done.Kept = ahead
-		return nil, nil
-	}
-	if ahead == 0 {
-		return nil, nil
-	}
-	return nil, x.push(ctx)
-}
-
-// look asks the remote what is new there, and says where both sides are then.
-func (x *branchSync) look(ctx context.Context) (at *branchesApart, err error) {
-	if command, err := gitbranch.Unfinished(ctx, x.Folder); err != nil {
-		return nil, err
-	} else if command != "" {
-		return nil, &gitbranch.InTheWay{Folder: x.Folder, Busy: true}
-	}
-	at = &branchesApart{branch: x.Branch}
-	if x.OnMain {
-		at.onto = gitbranch.Remote(gitbranch.OfRemote(ctx, x.Folder))
-	}
-	fetch := func() error { return gitremote.Fetch(ctx, x.Folder) }
-	if x.Branch == "" {
-		if at.branch, err = gitref.Branch(ctx, x.Folder); err != nil {
-			return nil, err
+	did, err := x.r.place.Repository(x.Folder).Sync(ctx, place.Syncing{Branch: x.Branch, OnMain: x.OnMain, Push: x.Push})
+	if failed, ok := errors.AsType[*place.RemoteFailed](err); ok {
+		step := SyncFetch
+		if failed.Push {
+			step = SyncPush
 		}
-	} else if !x.OnMain {
-		at.onto = gitbranch.Remote(gitbranch.Upstream(ctx, x.Folder, x.Branch))
+		err = &SyncError{Step: step, Err: failed.Err}
 	}
-	if at.onto == "" {
-		if at.onto, err = gitbranch.Followed(ctx, x.Folder); err != nil {
-			return nil, err
-		}
-		fetch = func() error { return gitremote.FetchFollowed(ctx, x.Folder) }
-	}
-	if at.branch == "" || !strings.HasPrefix(at.onto, "refs/remotes/") {
-		return nil, ErrFollowsNone
-	}
-	if err := fetch(); err != nil {
-		return nil, &SyncError{Step: SyncFetch, Err: err}
-	}
-	if at.here, err = gitref.Tip(ctx, x.Folder, gitbranch.Local(at.branch)); err != nil {
-		return nil, err
-	}
-	if at.there, err = gitref.Tip(ctx, x.Folder, at.onto); err != nil {
-		return nil, err
-	}
-	if at.here == "" || at.there == "" {
-		return nil, ErrFollowsNone
-	}
-	return at, nil
-}
-
-func (x *branchSync) push(ctx context.Context) error {
-	err := gitremote.PushFollowed(ctx, x.Folder)
-	if refused, ok := errors.AsType[*gitremote.Refused](err); ok && refused.Moved {
-		return gitbranch.ErrMoved
-	}
-	if err != nil {
-		return &SyncError{Step: SyncPush, Err: err}
-	}
-	return nil
+	return did, err
 }
 
 // syncs knows the repositories that are being synced now.
@@ -246,7 +160,7 @@ func (r *Runner) Syncing(ctx context.Context, folder string) bool {
 	if idle { // nearly always, and then git is not asked
 		return false
 	}
-	repo := repositoryOf(ctx, folder)
+	repo := r.place.Repository(folder).ID(ctx)
 	r.syncs.mu.Lock()
 	defer r.syncs.mu.Unlock()
 	return r.syncs.at[repo]

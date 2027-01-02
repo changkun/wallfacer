@@ -25,7 +25,6 @@ import (
 	"latere.ai/x/wallfacer/internal/core"
 	joining "latere.ai/x/wallfacer/internal/joining/client"
 	"latere.ai/x/wallfacer/internal/notice"
-	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/place/computer"
@@ -601,7 +600,7 @@ func TestTeamBoard_HandOver(t *testing.T) {
 		code string
 	}{
 		{&place.Unfinished{Command: "rebase", Folder: ada.folder}, "task_work_half_done"},
-		{&gitremote.Refused{}, "task_not_handed_over"},
+		{&place.Refused{Err: errDiskFull}, "task_not_handed_over"},
 	} {
 		ada.r.HandOverErr = broken.err
 		ada.owns(begun.String(), give, http.StatusConflict, broken.code)

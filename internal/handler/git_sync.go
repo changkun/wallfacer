@@ -12,8 +12,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/failure"
-	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
-	"latere.ai/x/wallfacer/internal/pkg/gitremote"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/runner"
@@ -102,7 +101,7 @@ func answerSynced(w http.ResponseWriter, r *http.Request, done runner.Synced, er
 
 // whyNotSynced returns the answer for a sync that has failed.
 func whyNotSynced(err error) *core.Refusal {
-	if blocked, ok := errors.AsType[*gitbranch.InTheWay](err); ok {
+	if blocked, ok := errors.AsType[*place.InTheWay](err); ok {
 		if blocked.Busy {
 			return &core.Refusal{Failure: core.FailGitUnfinished}
 		}
@@ -112,7 +111,7 @@ func whyNotSynced(err error) *core.Refusal {
 	switch {
 	case errors.Is(err, runner.ErrSyncs):
 		return &core.Refusal{Failure: failGitSyncs}
-	case errors.Is(err, runner.ErrFollowsNone):
+	case errors.Is(err, place.ErrFollowsNone):
 		return &core.Refusal{Failure: failGitNoUpstream}
 	case !ok:
 		return &core.Refusal{Failure: failGitSync, Cause: err}
@@ -124,7 +123,7 @@ func whyNotSynced(err error) *core.Refusal {
 		return &core.Refusal{Failure: core.FailGitFetch, Cause: failed.Err}
 	default:
 		answer := &core.Refusal{Failure: failGitPush, Cause: failed.Err}
-		if refused, ok := errors.AsType[*gitremote.Refused](err); ok {
+		if refused, ok := errors.AsType[*place.Refused](err); ok {
 			answer.Details = map[string]any{"output": strings.TrimSpace(refused.Output)}
 		}
 		return answer

@@ -10,8 +10,6 @@ import (
 
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
-	"latere.ai/x/wallfacer/internal/pkg/gitorigin"
 	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
@@ -98,7 +96,8 @@ func workspaceWay(ctx context.Context, code place.Place, book *rules.Book, choic
 			chosen = shipchoice.LandPush
 		}
 	}
-	if chosen == shipchoice.LandHere || !gitorigin.IsSet(ctx, folder) {
+	repo := code.Repository(folder)
+	if chosen == shipchoice.LandHere || !repo.HasRemote(ctx) {
 		return shipchoice.LandHere
 	}
 	target, err := code.Work(task).Target(ctx, folder)
@@ -106,7 +105,7 @@ func workspaceWay(ctx context.Context, code place.Place, book *rules.Book, choic
 		logger.Runner.Warn("work lands as it was chosen: its branch is not known", "task", task.ID, "folder", folder, "error", err)
 		return chosen
 	}
-	return book.Way(folder, chosen, task.Exceptions, func() bool { return gitbranch.IsMain(ctx, folder, target.Branch) })
+	return book.Way(folder, chosen, task.Exceptions, func() bool { return repo.IsMain(ctx, target.Branch) })
 }
 
 // wayOf is LandsBy with what is chosen for the workspace of the task.

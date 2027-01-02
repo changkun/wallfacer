@@ -165,9 +165,8 @@ func theCoreSignsNobodyIn(t *testing.T, all map[string][]string) {
 // start an agent or a command of a project, without asking a place. Each says how. What moves behind
 // internal/place leaves the list, and nothing is added to it, see specs/shared/places.md.
 var besidePlaces = map[string][]string{
-	"handler": {"pkg/gitbranch", "pkg/gitremote"},
 	"runner": {
-		"cmdexec", "pkg/gitbranch", "pkg/gitcommit", "pkg/gitfolder", "pkg/gitorigin",
+		"cmdexec", "pkg/gitbranch", "pkg/gitcommit", "pkg/gitfolder",
 		"pkg/gitref", "pkg/gitremote", "place/computer", "workcopy",
 	},
 }

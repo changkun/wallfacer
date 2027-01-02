@@ -12,9 +12,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
-	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -30,13 +29,13 @@ func TestGitSync_WhyItFailed(t *testing.T) {
 		text   string
 	}{
 		{runner.ErrSyncs, http.StatusConflict, `"git_syncing"`},
-		{runner.ErrFollowsNone, http.StatusConflict, `"git_no_upstream"`},
-		{&gitbranch.InTheWay{Files: []string{"a.txt"}}, http.StatusConflict, `"git_changes_in_the_way"`},
-		{&gitbranch.InTheWay{Busy: true}, http.StatusConflict, `"git_operation_in_progress"`},
+		{place.ErrFollowsNone, http.StatusConflict, `"git_no_upstream"`},
+		{&place.InTheWay{Files: []string{"a.txt"}}, http.StatusConflict, `"git_changes_in_the_way"`},
+		{&place.InTheWay{Busy: true}, http.StatusConflict, `"git_operation_in_progress"`},
 		{&runner.SyncError{Step: runner.SyncTurn, Err: errDiskFull}, http.StatusConflict, `"git_work_lands"`},
 		{&runner.SyncError{Step: runner.SyncFetch, Err: errDiskFull}, http.StatusInternalServerError, `"git_fetch_failed"`},
 		{&runner.SyncError{Step: runner.SyncPush, Err: errDiskFull}, http.StatusInternalServerError, `"git_push_failed"`},
-		{&runner.SyncError{Step: runner.SyncPush, Err: &gitremote.Refused{Output: "main is protected\n"}}, http.StatusInternalServerError, `"output":"main is protected"`},
+		{&runner.SyncError{Step: runner.SyncPush, Err: &place.Refused{Output: "main is protected\n", Err: errDiskFull}}, http.StatusInternalServerError, `"output":"main is protected"`},
 		{errDiskFull, http.StatusInternalServerError, `"git_sync_failed"`},
 	} {
 		a.r.SyncErr = tc.err

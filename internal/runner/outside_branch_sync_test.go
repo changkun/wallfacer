@@ -12,7 +12,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
@@ -161,7 +161,7 @@ func TestSyncBranch_OntoAnotherBranch(t *testing.T) {
 	commit(t, repo, "mine.txt", "mine\n")
 	remoteHas(t, origin, "theirs.txt", "theirs\n")
 	b := newBench(t, []string{repo}, nil)
-	if _, err := b.syncs(repo); !errors.Is(err, runner.ErrFollowsNone) {
+	if _, err := b.syncs(repo); !errors.Is(err, place.ErrFollowsNone) {
 		t.Errorf("a branch that follows none is answered with %v", err)
 	}
 	done, err := b.syncs(repo, func(s *runner.BranchSync) { s.OnMain, s.Push = true, false })
@@ -330,13 +330,13 @@ func TestSyncBranch_NothingChangesWhenItFails(t *testing.T) {
 		}},
 		"my change is in the way": {before: func(t *testing.T, repo, _ string) { writeFile(t, filepath.Join(repo, "README.md"), "a draft\n") }, changes: "M README.md",
 			is: func(err error) bool {
-				blocked, ok := errors.AsType[*gitbranch.InTheWay](err)
+				blocked, ok := errors.AsType[*place.InTheWay](err)
 				return ok && strings.Join(blocked.Files, ",") == "README.md"
 			}},
 		"a merge is not finished": {before: func(t *testing.T, repo, _ string) {
 			writeFile(t, filepath.Join(repo, ".git", "MERGE_HEAD"), testrepo.Tip(t, repo, "main")+"\n")
 		}, is: func(err error) bool {
-			blocked, ok := errors.AsType[*gitbranch.InTheWay](err)
+			blocked, ok := errors.AsType[*place.InTheWay](err)
 			return ok && blocked.Busy
 		}},
 	} {

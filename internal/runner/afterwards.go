@@ -21,7 +21,6 @@ import (
 	"latere.ai/x/wallfacer/internal/hookfile"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -290,7 +289,7 @@ func (r *Runner) runAfter(h home, task string, on published, commands []hooks.Ho
 	if len(commands) == 0 {
 		return
 	}
-	ready, leave := r.after.queue(repositoryOf(r.shutdownCtx, on.folder))
+	ready, leave := r.after.queue(r.place.Repository(on.folder).ID(r.shutdownCtx))
 	label := "after-" + runs[0].ID
 	if !r.backgroundWg.Add(label) {
 		leave()
@@ -384,7 +383,7 @@ func (e hookEnd) whole() string {
 // commit, whatever the person has in their folder. There is one for each repository, since only one is
 // needed at a time. remove can be called in any case.
 func (r *Runner) copyForAfter(ctx context.Context, on published) (dir string, remove func(), err error) {
-	sum := sha256.Sum256([]byte(repositoryOf(ctx, on.folder)))
+	sum := sha256.Sum256([]byte(r.place.Repository(on.folder).ID(ctx)))
 	owner := place.Passing + hex.EncodeToString(sum[:8])
 	planned, err := r.place.Plan(owner, []string{on.folder})
 	if err != nil {
@@ -445,7 +444,7 @@ func (r *Runner) RunAgainAfterLanding(ctx context.Context, taskID uuid.UUID, run
 // is about the commit of the tag, because the command of a release can make one of its own. Its
 // error means that not all of that begins.
 func (r *Runner) Released(ctx context.Context, key, folder, version string) error {
-	commit, err := gitref.Tip(ctx, folder, "refs/tags/"+version)
+	commit, err := r.place.Repository(folder).Commit(ctx, "refs/tags/"+version)
 	if err != nil {
 		return err
 	}

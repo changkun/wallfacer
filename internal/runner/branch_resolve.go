@@ -5,14 +5,13 @@ package runner
 
 import (
 	"context"
-	"strings"
 
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 // SyncWork are the commits of a branch that only this computer has, in the copy of a task with
@@ -27,7 +26,8 @@ type SyncWork struct {
 // handOver makes a task for a branch that conflicts with its remote, or finds the one that is at
 // work on it since the last time. The task lands like all others, so its agent resolves the
 // conflict, and a person sees what it does, can end it, and is asked when they have to look.
-func (x *branchSync) handOver(ctx context.Context, at *branchesApart) (uuid.UUID, error) {
+func (x *branchSync) handOver(ctx context.Context, did place.Exchange) (uuid.UUID, error) {
+	at := *did.Apart
 	if task, err := x.isHandedOver(ctx, at); err != nil || task != uuid.Nil {
 		return task, err
 	}
@@ -38,10 +38,12 @@ func (x *branchSync) handOver(ctx context.Context, at *branchesApart) (uuid.UUID
 	}
 	work := SyncWork{
 		ID:     id,
-		Syncs:  store.Syncs{Folder: x.Folder, Branch: at.branch, Commit: at.here, Onto: at.onto, Push: x.Push && strings.HasPrefix(at.onto, gitbranch.Remote(""))},
-		Branch: branchOf(id), Worktrees: planned, Targets: map[string]string{x.Folder: at.branch},
+		Syncs:  at,
+		Branch: branchOf(id), Worktrees: planned, Targets: map[string]string{x.Folder: at.Branch},
 	}
-	if err := copyToSync(ctx, work.Worktrees[x.Folder], x.Folder, work.Branch, at); err != nil {
+	// The work begins where both sides part, which is what a person sees as its changes.
+	of := place.Origin{Branch: work.Branch, Begins: did.Fork}
+	if _, err := x.r.place.Copy(x.Folder, planned[x.Folder]).Make(ctx, of, at.Commit); err != nil {
 		x.r.dropCopies(context.WithoutCancel(ctx), work.Worktrees, work.Branch)
 		return uuid.Nil, err
 	}
@@ -51,27 +53,13 @@ func (x *branchSync) handOver(ctx context.Context, at *branchesApart) (uuid.UUID
 	return id, nil
 }
 
-// copyToSync makes a copy at the commits of this computer. Its work begins where they do, which is
-// what a person sees as its changes.
-func copyToSync(ctx context.Context, dir, folder, branch string, at *branchesApart) error {
-	copied := workcopy.Copy{Folder: folder, Dir: dir}
-	if err := copied.Make(ctx, branch, at.here); err != nil {
-		return err
-	}
-	fork, err := gitbranch.Fork(ctx, dir, at.here, at.there)
-	if err != nil {
-		return err
-	}
-	return copied.Rebased(ctx, fork)
-}
-
 // isHandedOver returns the task that brings the same two sides together.
-func (x *branchSync) isHandedOver(ctx context.Context, at *branchesApart) (uuid.UUID, error) {
+func (x *branchSync) isHandedOver(ctx context.Context, at store.Syncs) (uuid.UUID, error) {
 	task := store.SyncOf(x.r.homeAt(x.Workspace).store.ListWork(ctx), x.Folder)
-	if task == nil || task.Syncs.Onto != at.onto {
+	if task == nil || task.Syncs.Onto != at.Onto {
 		return uuid.Nil, nil
 	}
-	has, err := gitbranch.Has(ctx, x.Folder, at.here, task.Syncs.Commit)
+	has, err := x.r.place.Repository(x.Folder).IsPartOf(ctx, task.Syncs.Commit, at.Commit)
 	if err != nil || !has {
 		return uuid.Nil, err
 	}

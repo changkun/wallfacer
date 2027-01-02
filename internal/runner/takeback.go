@@ -11,9 +11,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
-	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
-	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -60,7 +57,7 @@ func (r *Runner) takeBackIn(ctx context.Context, h home, task *store.Task, folde
 	landings := slices.DeleteFunc(task.Landings(), func(m store.Merge) bool {
 		return m.Bases[folder] == "" || m.Bases[folder] == m.Commits[folder]
 	})
-	if len(landings) == 0 || !gitfolder.IsIn(folder) {
+	if len(landings) == 0 || !r.place.Repository(folder).Exists() {
 		return false, nil
 	}
 	target, err := r.place.Work(task).Target(ctx, folder)
@@ -72,24 +69,23 @@ func (r *Runner) takeBackIn(ctx context.Context, h home, task *store.Task, folde
 		return false, err
 	}
 	done.Worktrees[folder], done.Targets[folder] = worktree, target.Branch
-	if _, err := r.place.Copy(folder, worktree).Make(ctx, place.Origin{Branch: done.Branch}, start); err != nil {
+	copied := r.place.Copy(folder, worktree)
+	if _, err := copied.Make(ctx, place.Origin{Branch: done.Branch}, start); err != nil {
 		return false, err
 	}
-	undone := false
+	var ranges []place.Undoing
 	for _, m := range slices.Backward(landings) {
 		from, to := m.Bases[folder], m.Commits[folder]
-		message := fmt.Sprintf("Revert %q\n\nThis takes back the commits after %s up to %s.", task.Label(), short(from), short(to))
-		did, err := gitbranch.Undo(ctx, worktree, from, to, message)
-		if conflict, ok := errors.AsType[*gitbranch.Conflict](err); ok {
-			done.Conflicts[folder] = conflict.Files
-			return false, gitbranch.Reset(ctx, worktree, start)
-		}
-		if err != nil {
-			return false, err
-		}
-		undone = undone || did
+		ranges = append(ranges, place.Undoing{
+			From: from, To: to, Message: fmt.Sprintf("Revert %q\n\nThis takes back the commits after %s up to %s.", task.Label(), short(from), short(to)),
+		})
 	}
-	return undone, nil
+	undone, err := copied.Undo(ctx, ranges)
+	if conflict, ok := errors.AsType[*place.Conflict](err); ok {
+		done.Conflicts[folder] = conflict.Files
+		return false, nil
+	}
+	return undone, err
 }
 
 // tipWith returns the last commit of the target of a task that has the given one in its history,
@@ -98,12 +94,13 @@ func (r *Runner) tipWith(ctx context.Context, h home, task *store.Task, folder s
 	if commit == "" {
 		return "", nil
 	}
-	if known, err := gitref.Tip(ctx, folder, commit); err != nil || known == "" {
+	repo := r.place.Repository(folder)
+	if known, err := repo.Commit(ctx, commit); err != nil || known == "" {
 		return "", err // the history was written anew
 	}
 	// The remote first, where the work has to go. It can be behind this computer.
 	for _, tip := range slices.Backward(at.On(r.wayOf(ctx, h, task, folder))) {
-		if has, err := gitbranch.Has(ctx, folder, tip, commit); err != nil || has {
+		if has, err := repo.IsPartOf(ctx, commit, tip); err != nil || has {
 			return tip, err
 		}
 	}

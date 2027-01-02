@@ -14,10 +14,6 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
-	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
-	"latere.ai/x/wallfacer/internal/pkg/gitref"
-	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/teamboard"
@@ -45,7 +41,7 @@ func (r *Runner) HandOver(ctx context.Context, task *store.Task) (map[string]tea
 		return nil, err
 	}
 	for _, folder := range slices.Sorted(maps.Keys(task.WorktreePaths)) {
-		if !gitfolder.IsIn(folder) {
+		if !r.place.Repository(folder).Exists() {
 			continue // a copy, whose work no remote has a place for
 		}
 		if err := r.commitSoFar(ctx, task, folder); err != nil {
@@ -103,7 +99,7 @@ func (r *Runner) pushWork(ctx context.Context, task *store.Task, folder string) 
 		work.Branch = cmp.Or(p.Branch, task.BranchName)
 		work.Pull = &teamboard.Pull{ID: p.ID, Number: p.Number, URL: p.URL, Head: head}
 	}
-	return work, gitremote.Push(ctx, folder, head+":"+gitbranch.Local(work.Branch))
+	return work, r.place.Repository(folder).Publish(ctx, head, work.Branch)
 }
 
 // TakeUp makes the worktrees in which a new task with the given ID goes on with what was
@@ -119,7 +115,7 @@ func (r *Runner) TakeUp(ctx context.Context, id uuid.UUID, folders []string, han
 	for _, folder := range slices.Sorted(maps.Keys(work.Worktrees)) {
 		theirs, there := handed[folder]
 		if there {
-			if there, err = fetchWork(ctx, folder, theirs); err == nil && !there {
+			if there, err = r.place.Repository(folder).Bring(ctx, theirs.Commit, place.Source{Branch: theirs.Branch}); err == nil && !there {
 				lost = append(lost, folder)
 			}
 		}
@@ -134,22 +130,6 @@ func (r *Runner) TakeUp(ctx context.Context, id uuid.UUID, folders []string, han
 	return work, lost, nil
 }
 
-// fetchWork gets the commit of somebody else's work, and reports whether the remote has it.
-func fetchWork(ctx context.Context, folder string, w teamboard.Work) (there bool, err error) {
-	if here, err := gitref.Tip(ctx, folder, w.Commit); err != nil || here != "" {
-		return here != "", err
-	}
-	refs, err := gitremote.Refs(ctx, folder, gitbranch.Local(w.Branch))
-	if err != nil || refs[""] == "" {
-		return false, err
-	}
-	if err := gitremote.Fetch(ctx, folder, gitbranch.Local(w.Branch)); err != nil {
-		return false, err
-	}
-	here, err := gitref.Tip(ctx, folder, w.Commit)
-	return here != "", err
-}
-
 // beginWith makes the worktree of one folder: at the commit of somebody else's work, or as
 // that of any new task.
 func (r *Runner) beginWith(ctx context.Context, folder string, work store.Work, theirs teamboard.Work, there bool) error {
@@ -161,7 +141,7 @@ func (r *Runner) beginWith(ctx context.Context, folder string, work store.Work, 
 		}
 		return err
 	}
-	target, err := targetHere(ctx, folder, theirs.Target)
+	target, err := r.targetHere(ctx, folder, theirs.Target)
 	if err != nil {
 		return err
 	}
@@ -175,13 +155,13 @@ func (r *Runner) beginWith(ctx context.Context, folder string, work store.Work, 
 
 // targetHere returns the branch for the work of somebody else: the one that they name when
 // it is known here, and otherwise the one that the person has checked out.
-func targetHere(ctx context.Context, folder, named string) (string, error) {
-	for _, ref := range []string{gitbranch.Local(named), gitbranch.Remote(named)} {
-		if tip, err := gitref.Tip(ctx, folder, ref); err != nil || tip != "" {
-			return named, err
-		}
+func (r *Runner) targetHere(ctx context.Context, folder, named string) (string, error) {
+	repo := r.place.Repository(folder)
+	if at, err := repo.Tips(ctx, named); err != nil || at != (place.Tips{}) {
+		return named, err
 	}
-	return gitbranch.CheckedOut(ctx, folder)
+	at, err := repo.Target(ctx, "")
+	return at.Branch, err
 }
 
 // DropBranch removes a branch from the remote that was there only to hand work over. That
@@ -190,7 +170,7 @@ func (r *Runner) DropBranch(ctx context.Context, folder string, w teamboard.Work
 	if w.Pull != nil || !carriedBranch.MatchString(w.Branch) {
 		return
 	}
-	if err := gitremote.Replace(ctx, folder, gitbranch.Local(w.Branch), w.Commit, ""); err != nil {
+	if err := r.place.Repository(folder).Unpublish(ctx, w.Branch, w.Commit); err != nil {
 		logger.Runner.WarnContext(ctx, "a branch that nobody needs stays on the remote", "folder", folder, "branch", w.Branch, "error", err)
 	}
 }
