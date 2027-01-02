@@ -314,6 +314,14 @@ func (f files) withoutRepository(ctx context.Context, name string) error {
 // --- What Wallfacer writes ---
 
 func (f files) Write(name string, content []byte) error {
+	return f.write(name, content, wholefile.Write)
+}
+
+func (f files) WriteSync(name string, content []byte) error {
+	return f.write(name, content, wholefile.WriteSync)
+}
+
+func (f files) write(name string, content []byte, write func(string, []byte, fs.FileMode) error) error {
 	path, err := f.path("open", name)
 	if err != nil {
 		return err
@@ -322,15 +330,7 @@ func (f files) Write(name string, content []byte) error {
 	if info, err := os.Stat(path); err == nil {
 		mode = info.Mode().Perm()
 	}
-	return wholefile.Write(path, content, mode)
-}
-
-func (f files) WriteSync(name string, content []byte) error {
-	path, err := f.path("open", name)
-	if err != nil {
-		return err
-	}
-	return wholefile.WriteSync(path, content, 0o644)
+	return write(path, content, mode)
 }
 
 // Replace keeps what it has replaced until all is written.

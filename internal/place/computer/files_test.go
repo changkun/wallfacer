@@ -399,7 +399,7 @@ func TestFiles_Write(t *testing.T) {
 	must(t, in.WriteSync("b.txt", []byte("synced")))
 	wantMode(t, filepath.Join(folder, "a.txt"), 0o600)
 	wantMode(t, filepath.Join(folder, "new.txt"), 0o644)
-	wantMode(t, filepath.Join(folder, "b.txt"), 0o644)
+	wantMode(t, filepath.Join(folder, "b.txt"), 0o600)
 	testdisk.WantSynced(t, filepath.Join(folder, "b.txt"))
 	if err := in.Write("none/a.txt", nil); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("Write into a folder that is not there = %v", err)
