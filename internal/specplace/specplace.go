@@ -69,7 +69,7 @@ func (k *Keeper) Of(folder string, c Choices) spec.Place {
 	switch usual := spec.In(k.code, folder, spec.Usual); {
 	case c.Own != nil, app.HasFiles():
 		return app
-	case isFolder(usual.Dir):
+	case k.isFolder(usual.Dir):
 		return usual
 	case c.Workspace.Folder != "":
 		return spec.In(k.code, folder, c.Workspace.Folder)
@@ -85,8 +85,8 @@ func (k *Keeper) InApp(folder string) spec.Place {
 	return spec.Place{Code: k.code, Folder: folder, Dir: filepath.Join(k.rootOf(folder), spec.Usual)}
 }
 
-func isFolder(path string) bool {
-	info, err := os.Stat(path)
+func (k *Keeper) isFolder(path string) bool {
+	info, err := k.code.Files(path).Stat(".")
 	return err == nil && info.IsDir()
 }
 
@@ -199,7 +199,7 @@ func literal(path string) string {
 // hasMoved reports whether a folder is the repository that was in another place before: nothing
 // is there now, and it begins with the same commit, or neither has one and both have one name.
 func (k *Keeper) hasMoved(r repository, folder string) bool {
-	if _, err := os.Stat(r.Folder); !errors.Is(err, fs.ErrNotExist) || !isFolder(folder) {
+	if _, err := k.code.Files(r.Folder).Stat("."); !errors.Is(err, fs.ErrNotExist) || !k.isFolder(folder) {
 		return false
 	}
 	first := k.firstCommit(folder)
