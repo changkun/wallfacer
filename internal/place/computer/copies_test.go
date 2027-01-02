@@ -471,3 +471,42 @@ func TestWork_Unsaved(t *testing.T) {
 		})
 	}
 }
+
+// A server that was stopped while it wrote the files of a copy leaves a part of them. They are not the
+// work: the repository beside them has all of it.
+func TestWork_PutAwayWhatWasNotWrittenWhole(t *testing.T) {
+	t.Parallel()
+	for name, left := range map[string]map[string]string{
+		"only the folder": {},
+		"some files":      {".git": "gitdir: ", "a.txt": "a"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			here, _ := rooms(t)
+			repo := testrepo.New(t, "a.txt", "a")
+			work, _, dir := workIn(t, here, repo)
+			_, err := work.PutAway(t.Context())
+			must(t, err)
+			write(t, repositoryOf(dir), "wallfacer-unfinished", "")
+			must(t, os.Remove(filepath.Join(repositoryOf(dir), "index")))
+			must(t, os.MkdirAll(dir, 0o755))
+			for file, content := range left {
+				if file == ".git" {
+					content += filepath.ToSlash(repositoryOf(dir)) + "\n"
+				}
+				write(t, dir, file, content)
+			}
+			stands(t, here.Copy(repo, dir), place.Away)
+			if only, err := work.OnlyHere(t.Context()); len(only) > 0 || err != nil {
+				t.Errorf("only here are %v (%v)", only, err)
+			}
+			if aside, err := work.PutAway(t.Context()); aside == "" || err != nil || exists(dir) {
+				t.Errorf("%q is left, and the files are there: %v (%v)", aside, exists(dir), err)
+			}
+			must(t, here.Copy(repo, dir).Open(t.Context(), ofTask))
+			if status := git(t, dir, "status", "--porcelain"); status != "?? new.txt" || read(t, filepath.Join(dir, "new.txt")) != "new" {
+				t.Errorf("the changes are %q, want what was not committed", status)
+			}
+		})
+	}
+}

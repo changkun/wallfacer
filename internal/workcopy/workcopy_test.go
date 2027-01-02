@@ -781,9 +781,11 @@ func TestPutAway_AndBack(t *testing.T) {
 	at := workcopy.At(c.Dir)
 	same(t, "the last commit, while the files are away", git(t, at, "rev-parse", "HEAD"), work)
 	same(t, "what is changed, while the files are away", git(t, at, "diff", "--name-only", "HEAD", content), "changed\ndeleted\nnew/file\nrun\nstaged")
-	// It is the same after a start that was cut off, more than once.
+	// It is the same after a start that was cut off, more than once. What was written until then is a
+	// part of the files, and does not count when they are put away again.
 	must(t, os.MkdirAll(c.Dir, 0o755))
 	write(t, filepath.Join(filepath.Dir(c.Dir), workcopy.Repositories), "app.git/wallfacer-unfinished", "")
+	must(t, c.PutAway(t.Context(), t.TempDir()))
 	must(t, c.Open(t.Context()))
 	same(t, "what is changed", git(t, c.Dir, "status", "--porcelain", "-uall"), before)
 	same(t, "a new file", read(t, c.Dir, "new/file"), "new\n")

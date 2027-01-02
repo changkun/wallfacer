@@ -200,6 +200,8 @@ The files of a copy are needed only while something works with them. The reposit
 - when the task is archived, or nothing has happened with it for 7 days (`constants.FilesStayFor`). This is looked at when a workspace is opened and once a day.
 - at once and for all tasks, when the user asks for it under **Settings › This computer** (`DELETE /api/storage`).
 
+A server that is stopped while it writes the files of a copy leaves a part of them, with a mark in the repository. This part is deleted without being saved, because the repository has all of the work.
+
 Whatever needs the files writes them again first: a turn, a sync, a landing, handing the work over. What works with them outside of a run holds them with `UseFiles`, as a review and the start of a preview do. What only reads the work, such as the diff, the list of changed files and the count of commits behind, asks the repository, at the folder that `workcopy.At` names.
 
 The files stay when they could not all be brought back or something uses them:

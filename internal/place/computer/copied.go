@@ -134,6 +134,9 @@ func (w work) OnlyHere(ctx context.Context) (map[string][]string, error) {
 		if foldercopy.Is(c.Dir) {
 			return nil, place.ErrFilesOnlyHere
 		}
+		if c.State() == workcopy.Away {
+			continue // nobody has worked in the files that were written
+		}
 		only, err := c.OnlyHere(ctx)
 		if err != nil {
 			return nil, fmt.Errorf("look for files that are only in the working copy of %s: %w", c.Folder, err)
@@ -151,6 +154,9 @@ func (w work) PutAway(ctx context.Context) (place.Leftover, error) {
 	for _, c := range here {
 		if foldercopy.Is(c.Dir) || !gitref.HasCommit(c.Folder) {
 			return "", place.ErrFilesOnlyHere
+		}
+		if c.State() == workcopy.Away {
+			continue // not all of its files were written, and its repository has the rest
 		}
 		if err := (workingCopy{c}).Whole(ctx); err != nil {
 			return "", err

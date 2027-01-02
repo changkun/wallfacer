@@ -171,10 +171,13 @@ func (c Copy) Save(ctx context.Context) error {
 }
 
 // PutAway saves a copy and moves its files into the folder aside, for the caller to delete.
-// The copy is as it was when this fails.
+// The copy is as it was when this fails. Files that count as away already, because not all of them
+// were written, are not saved: the repository has more than they do.
 func (c Copy) PutAway(ctx context.Context, aside string) error {
-	if err := c.Save(ctx); err != nil {
-		return fmt.Errorf("save the working copy of %s: %w", c.Folder, err)
+	if c.State() != Away {
+		if err := c.Save(ctx); err != nil {
+			return fmt.Errorf("save the working copy of %s: %w", c.Folder, err)
+		}
 	}
 	if err := wholefile.Rename(c.Dir, filepath.Join(aside, filepath.Base(c.Dir))); err != nil {
 		return fmt.Errorf("move the files of the working copy of %s aside: %w", c.Folder, err)
