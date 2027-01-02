@@ -68,6 +68,9 @@ func (c workingCopy) Make(ctx context.Context, of place.Origin, commit string) (
 			}
 		}
 		err = c.at.Make(ctx, of.Branch, commit)
+		if err == nil && of.Begins != "" {
+			err = c.at.Rebased(ctx, of.Begins)
+		}
 	}
 	if err == nil {
 		return target, nil

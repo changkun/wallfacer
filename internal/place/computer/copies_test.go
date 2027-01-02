@@ -89,6 +89,30 @@ func TestCopy_Make(t *testing.T) {
 	}
 }
 
+// The commits of a branch that are to go elsewhere are the work of a copy that is made at the last of
+// them, also when the branch has them no more.
+func TestCopy_Make_WithWorkInIt(t *testing.T) {
+	t.Parallel()
+	here, _ := rooms(t)
+	repo := testrepo.New(t, "a.txt", "a")
+	first := testrepo.Tip(t, repo, "HEAD")
+	last := commit(t, repo, "b.txt", "b")
+	planned, err := here.Plan("t1", []string{repo})
+	must(t, err)
+	copied := here.Copy(repo, planned[repo])
+	_, err = copied.Make(t.Context(), place.Origin{Branch: "task/x", Target: "main", Begins: first}, last)
+	must(t, err)
+	git(t, repo, "reset", "-q", "--hard", first)
+	task := &store.Task{WorktreePaths: planned, Targets: map[string]string{repo: "main"}}
+	if at, err := here.Work(task).Begins(t.Context(), repo); at != first || err != nil {
+		t.Errorf("the work begins at %q (%v), want %q", at, err, first)
+	}
+	_, err = here.Copy(repo, filepath.Join(here.Room("t2"), "app")).Make(t.Context(), place.Origin{Branch: "task/x", Begins: "gone"}, last)
+	if err == nil || exists(here.Room("t2")) {
+		t.Errorf("the work begins at a commit that is not there (%v), and there is a room: %v", err, exists(here.Room("t2")))
+	}
+}
+
 // What was begun of a copy that cannot be made goes again, and what else is in the room stays.
 func TestCopy_MakeFails(t *testing.T) {
 	t.Parallel()

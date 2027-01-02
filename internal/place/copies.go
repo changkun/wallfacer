@@ -162,6 +162,9 @@ type Origin struct {
 	// From is where another copy of the folder is, whose files this one begins with when there is no
 	// commit. It is empty for the files that are in the folder.
 	From string
+	// Begins is the commit after which the work begins, when that is before the one that the copy is
+	// made at: the commits between them are the work already. It is empty for all other copies.
+	Begins string
 }
 
 // NoBranch is returned when the work of a task has nowhere to go, because its branch is gone.
