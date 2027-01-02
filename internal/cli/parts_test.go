@@ -156,20 +156,24 @@ func theCoreSignsNobodyIn(t *testing.T, all map[string][]string) {
 }
 
 // besidePlaces are the packages that decide and still do something to the code of a person, or
-// start an agent, without asking a place. Each says how. What moves behind internal/place leaves the
-// list, and nothing is added to it, see specs/shared/places.md.
+// start an agent or a command of a project, without asking a place. Each says how. What moves behind
+// internal/place leaves the list, and nothing is added to it, see specs/shared/places.md.
 var besidePlaces = map[string][]string{
-	"boardkey":    {"pkg/gitremote"},
-	"codebase":    {"pkg/gitrun"},
+	"boardkey":    {"cmdexec", "pkg/gitremote"},
+	"codebase":    {"cmdexec", "pkg/gitrun"},
 	"coordinator": {"pkg/gitorigin"},
 	"handler":     {"pkg/gitbranch", "pkg/gitremote"},
-	"look":        {"pkg/gitchanges", "pkg/gitrun"},
-	"release":     {"pkg/gitorigin", "pkg/gitpast", "pkg/gitref", "pkg/gitremote"},
+	"look":        {"cmdexec", "pkg/gitchanges", "pkg/gitrun"},
+	"preview":     {"cmdexec", "pkg/shell"},
+	"production":  {"pkg/shell"},
+	"pullreview":  {"cmdexec"},
+	"record":      {"cmdexec"},
+	"release":     {"cmdexec", "pkg/gitorigin", "pkg/gitpast", "pkg/gitref", "pkg/gitremote", "pkg/shell"},
 	"runner": {
-		"pkg/gitbranch", "pkg/gitchanges", "pkg/gitcommit", "pkg/gitfolder", "pkg/gitorigin", "pkg/gitpast",
+		"cmdexec", "pkg/gitbranch", "pkg/gitchanges", "pkg/gitcommit", "pkg/gitfolder", "pkg/gitorigin", "pkg/gitpast",
 		"pkg/gitref", "pkg/gitremote", "pkg/gittree", "place/computer", "workcopy",
 	},
-	"shipping": {"pkg/gitblame", "pkg/gitbranch", "pkg/gitorigin", "pkg/gitref", "pkg/gitremote"},
+	"shipping": {"cmdexec", "pkg/gitblame", "pkg/gitbranch", "pkg/gitorigin", "pkg/gitref", "pkg/gitremote"},
 }
 
 // The core decides, and a place has the code. So neither the core nor what answers a request runs
@@ -177,13 +181,19 @@ var besidePlaces = map[string][]string{
 func theCodeIsReachedThroughAPlace(t *testing.T, all map[string][]string) {
 	const inside = module + "internal/"
 	// gitpatch reads and writes the text of a change as well, which needs no repository.
-	reaches := func(imp string) bool {
-		name, ok := strings.CutPrefix(imp, inside)
-		return ok && (strings.HasPrefix(name, "pkg/git") && name != "pkg/gitpatch" || name == "workcopy" || name == "executor" || name == "place/computer")
+	// Of cmdexec only git is used outside of this computer, and of pkg/shell command lines.
+	reaches := func(imp string) (how string, does bool) {
+		how, ours := strings.CutPrefix(imp, inside)
+		if !ours {
+			return "cmdexec", imp == "latere.ai/x/pkg/cmdexec"
+		}
+		return how, strings.HasPrefix(how, "pkg/git") && how != "pkg/gitpatch" ||
+			slices.Contains([]string{"pkg/shell", "workcopy", "executor", "place/computer"}, how)
 	}
 	// Below the border are this computer and what it is made of. The others put a computer
 	// together, or are there for tests.
-	below := []string{"place/computer", "pkg", "workcopy", "executor", "edge", "cli", "migrate", "testenv", "runner/runnertest", "spec/spectest", "workspace/workspacetest"}
+	below := []string{"place/computer", "pkg", "workcopy", "executor", "edge", "cli", "migrate", "testenv", "runner/runnertest", "spec/spectest", "workspace/workspacetest",
+		"newer"} // newer replaces the program itself
 	for pkg, imports := range all {
 		name, ours := strings.CutPrefix(pkg, inside)
 		if !ours || slices.ContainsFunc(below, func(part string) bool { return inPart(name, part) }) {
@@ -191,8 +201,8 @@ func theCodeIsReachedThroughAPlace(t *testing.T, all map[string][]string) {
 		}
 		var does []string
 		for _, imp := range imports {
-			if reaches(imp) {
-				does = append(does, strings.TrimPrefix(imp, inside))
+			if how, yes := reaches(imp); yes {
+				does = append(does, how)
 			}
 		}
 		slices.Sort(does)

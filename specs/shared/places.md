@@ -351,8 +351,9 @@ Step 1 moves code and changes no behavior. Each row can land alone:
 | Releases | The commands of a release, and its history |
 | Other commands of a project | The programs of a [preview](../../docs/internals/preview.md), and the command that reads the [faults of production](../intent/production.md). `internal/preview` and `internal/production` start them |
 
-`TestParts` in `internal/cli` lists every package that reaches git or starts an agent beside the
-border. A package leaves the list when its subject has moved, and none is added.
+`TestParts` in `internal/cli` lists every package that reaches git, starts an agent or runs a
+command line beside the border. A package leaves the list when its subject has moved, and none is
+added.
 
 ## Tests
 
