@@ -268,6 +268,9 @@ func TestParts_ThatNeverFit(t *testing.T) {
 	b.writesTo(lead, "export", "Keep both lines.")
 	b.carry()
 	b.wantParts(lead, "import: done, export: done")
+	if now := b.stateOf(lead)["export"]; now.Against != "" || exists(is.Against) {
+		t.Errorf("against the part is still %q, and its file is there: %v", now.Against, exists(is.Against))
+	}
 }
 
 // No file changes under an agent that works: what has passed meanwhile arrives after its turn.

@@ -94,7 +94,17 @@ func (r *Runner) writeParts(lead taskRecord) error {
 	if err := folder.Make(folders...); err != nil { // one for each part, also before it has come to something
 		return err
 	}
-	return folder.Write(append(files, place.TaskFile{Name: stateFile, Content: content})...)
+	if err := folder.Write(append(files, place.TaskFile{Name: stateFile, Content: content})...); err != nil {
+		return err
+	}
+	for _, is := range states {
+		if is.Against == "" {
+			if err := folder.Remove(partFile(is.Name, againstPart)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // tellOfPart fills in what is said of a part, and returns the files with what it has come to.
