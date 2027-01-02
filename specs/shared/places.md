@@ -348,7 +348,8 @@ Step 1 moves code and changes no behavior. Each row can land alone:
 | Landing | `Push` and `Land`: the steps of a landing. Whose turn it is and what follows is decided in the core |
 | Working copies | What makes, puts away, repairs and removes them: `Close`, and the work of `worktree_gc.go`. Which hooks a copy has had is noted in it |
 | The files of a folder | What the explorer, comments and the list of specs read. `internal/core` and `internal/handler` open these files themselves. Long texts that an agent is given to read are files as well, which `internal/runner` writes |
-| Releases | The commands of a release, and its history |
+| Releases | The commands of a release, its history, and what a commit says of who accepted it. `internal/release`, `internal/shipping` and `internal/record` ask git for it |
+| Reviews of pull requests | What the commits of a pull request change. `internal/pullreview` asks git for it |
 | Other commands of a project | The programs of a [preview](../../docs/internals/preview.md), and the command that reads the [faults of production](../intent/production.md). `internal/preview` and `internal/production` start them |
 
 `TestParts` in `internal/cli` lists every package that reaches git, starts an agent or runs a
