@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The connection to Linear: the key of the person, then whose it is.
-import { computed, ref } from 'vue';
+import { ref } from 'vue';
 import { t } from '../i18n';
 import { call } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
@@ -10,6 +10,7 @@ import LoadState from '../ui/LoadState.vue';
 import LogoMark from '../ui/LogoMark.vue';
 import OpenRow from '../ui/OpenRow.vue';
 import { useResource } from '../ui/resource';
+import { useConnectionState } from './connectionState';
 
 /** Where a person makes a key, and deletes it. */
 const KEYS = 'https://linear.app/settings/account/security';
@@ -17,12 +18,7 @@ const KEYS = 'https://linear.app/settings/account/security';
 const open = defineModel<boolean>('open', { default: false });
 const workspace = useOpenWorkspaceStore();
 const connection = useResource((signal) => call('GET /api/linear', { signal }));
-const state = computed(() => {
-  const now = connection.data.value;
-  if (!now) return connection.error.value ? { look: 'state-warn', label: t('Not loaded') } : undefined;
-  if (now.ended) return { look: 'state-warn', label: t('Expired') };
-  return now.connected ? { look: 'state-ok', label: t('Connected') } : undefined;
-});
+const state = useConnectionState(connection);
 
 const key = ref('');
 const disconnected = ref(false);

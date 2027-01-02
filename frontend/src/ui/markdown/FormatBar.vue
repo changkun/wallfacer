@@ -4,6 +4,7 @@ import { computed, onMounted, ref } from 'vue';
 import AppIcon from '../AppIcon.vue';
 import AppMenu, { type MenuItem } from '../AppMenu.vue';
 import type { IconName } from '../icons';
+import { ROW_KEYS } from '../rowKeys';
 import { hint, type ShortcutId } from '../shortcuts';
 import type { Format } from './formats';
 import { t } from '../../i18n';
@@ -50,14 +51,8 @@ function reach(button: HTMLButtonElement | undefined) {
 }
 onMounted(() => reach(buttons()[0]));
 
-const STEPS: Record<string, (i: number, n: number) => number> = {
-  ArrowRight: (i, n) => (i + 1) % n,
-  ArrowLeft: (i, n) => (i - 1 + n) % n,
-  Home: () => 0,
-  End: (_, n) => n - 1,
-};
 function onKeydown(e: KeyboardEvent) {
-  const step = STEPS[e.key];
+  const step = ROW_KEYS[e.key];
   const all = buttons();
   const at = all.indexOf(e.target as HTMLButtonElement);
   if (!step || at < 0) return;

@@ -2,7 +2,7 @@
 // The work of a project, in the order in which the person needs it: what waits for them, what is
 // done now, what begins later, and what has landed, with the button for its release. On a phone, where
 // less of it is in sight, what begins later is the last, as on the board.
-import { computed, onMounted, ref, toRef } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import { statusHead } from '../board/columns';
 import { ONE_COLUMN } from '../board/folding';
@@ -12,7 +12,7 @@ import { useMedia } from '../lib/useSize';
 import type { Repository } from '../shipping/facts';
 import ReleaseButton from '../shipping/ReleaseButton.vue';
 import ReleaseDialog from '../shipping/ReleaseDialog.vue';
-import { useTaskStore } from '../stores/tasks';
+import { useTasksLoad } from '../stores/tasksLoad';
 import AppIcon from '../ui/AppIcon.vue';
 import ListHead from '../ui/ListHead.vue';
 import LoadState from '../ui/LoadState.vue';
@@ -25,14 +25,8 @@ import WaitingCard from './WaitingCard.vue';
 const [WAITING, PROGRESS, BACKLOG, DONE] = (['waiting', 'progress', 'backlog', 'done'] as const).map(statusHead);
 
 const props = defineProps<{ work: ProjectWork; /** What the names of the tasks shown have. */ words: string }>();
-const tasks = useTaskStore();
 const now = useNow();
-const list = {
-  data: computed({ get: () => (tasks.loaded ? tasks.tasks : undefined), set: () => {} }),
-  error: toRef(tasks, 'error'),
-  loading: computed({ get: () => !tasks.loaded && !tasks.error, set: () => {} }),
-  reload: tasks.refresh,
-};
+const list = useTasksLoad();
 
 const found = <T extends Line>(lines: T[]) => lines.filter(({ name }) => props.words.toLowerCase().split(/\s+/).every((word) => name.toLowerCase().includes(word)));
 const waiting = computed(() => found(props.work.waiting.value));

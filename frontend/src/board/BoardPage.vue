@@ -1,11 +1,12 @@
 <script setup lang="ts">
 // The board, and the open task over it. The board stays as it is below, so that the person finds it
 // where they left it. A task of the team that is not on this computer is a dialog.
-import { computed, onUnmounted, toRef, watch } from 'vue';
+import { computed, onUnmounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import ProjectInBar from '../projects/ProjectInBar.vue';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
+import { useTasksLoad } from '../stores/tasksLoad';
 import { useUiStore } from '../stores/ui';
 import NewTaskDialog from '../task/NewTaskDialog.vue';
 import { listsWork } from '../task/now';
@@ -38,12 +39,7 @@ onUnmounted(() => {
   ui.showTrash = false;
 });
 
-const list = {
-  data: computed({ get: () => (tasks.loaded ? tasks.tasks : undefined), set: () => {} }),
-  error: toRef(tasks, 'error'),
-  loading: computed({ get: () => !tasks.loaded && !tasks.error, set: () => {} }),
-  reload: tasks.refresh,
-};
+const list = useTasksLoad();
 
 const isEmpty = computed(() => Object.values(board.columns).every((c) => !c.all.length));
 

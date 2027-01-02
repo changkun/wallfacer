@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Slack, to which goes what the person has not seen. It is connected with the address of an
 // app that they make there.
-import { computed, ref } from 'vue';
+import { ref } from 'vue';
 import { t } from '../i18n';
 import { call } from '../stores/call';
 import { useAction } from '../ui/action';
@@ -10,6 +10,7 @@ import LoadState from '../ui/LoadState.vue';
 import LogoMark from '../ui/LogoMark.vue';
 import OpenRow from '../ui/OpenRow.vue';
 import { useResource } from '../ui/resource';
+import { useConnectionState } from './connectionState';
 
 // Slack makes the app that this describes. It may only post where the person lets it.
 const APP = {
@@ -22,12 +23,7 @@ const MAKE = `https://api.slack.com/apps?new_app=1&manifest_json=${encodeURIComp
 const APPS = 'https://api.slack.com/apps';
 
 const connection = useResource((signal) => call('GET /api/slack', { signal }));
-const state = computed(() => {
-  const now = connection.data.value;
-  if (!now) return connection.error.value ? { look: 'state-warn', label: t('Not loaded') } : undefined;
-  if (now.ended) return { look: 'state-warn', label: t('Expired') };
-  return now.connected ? { look: 'state-ok', label: t('Connected') } : undefined;
-});
+const state = useConnectionState(connection);
 
 const address = ref('');
 const disconnected = ref(false);

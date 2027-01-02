@@ -2,11 +2,12 @@
 // The routines of the workspace. They are tasks of the server's stream, so the
 // list follows what happens to them anywhere. They are in the order of their names, in which a
 // row is found among many and none moves when a routine runs or is switched off.
-import { computed, toRef } from 'vue';
+import { computed } from 'vue';
 import type { Task } from '../api/types';
 import { t } from '../i18n';
 import { instant } from '../lib/format';
 import { useTaskStore } from '../stores/tasks';
+import { useTasksLoad } from '../stores/tasksLoad';
 import { taskName } from '../task/dependencies';
 import AppIcon from '../ui/AppIcon.vue';
 import LoadState from '../ui/LoadState.vue';
@@ -23,12 +24,7 @@ const EXAMPLES = [
 
 const tasks = useTaskStore();
 const routines = computed(() => tasks.tasks.filter((task) => task.kind === 'routine').sort((a, b) => taskName(a).localeCompare(taskName(b)) || instant(a.created_at) - instant(b.created_at)));
-const list = {
-  data: computed({ get: () => (tasks.loaded ? routines.value : undefined), set: () => {} }),
-  error: toRef(tasks, 'error'),
-  loading: computed({ get: () => !tasks.loaded && !tasks.error, set: () => {} }),
-  reload: tasks.refresh,
-};
+const list = useTasksLoad(() => routines.value);
 const workflowOf = useOwnWorkflow();
 </script>
 

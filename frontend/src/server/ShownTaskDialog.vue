@@ -84,33 +84,10 @@ const send = (text: string) => profile.ask('POST /api/o/{org}/board/remarks', { 
   </AppDialog>
 </template>
 
+<style scoped src="../team/teamTask.css"></style>
 <style scoped>
-.team-task__state {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
-  margin-bottom: 6px;
-  font-size: var(--fs-sm);
-  color: var(--ink-3);
-}
 .team-task__needs {
   color: var(--ink-2);
-}
-.team-task {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-}
-.team-task__facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 28px;
-  margin: 0;
-}
-.team-task__facts dt {
-  font-size: var(--fs-sm);
-  color: var(--ink-3);
 }
 .team-task__facts dd {
   display: flex;

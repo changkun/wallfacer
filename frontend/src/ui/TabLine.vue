@@ -5,6 +5,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useSize } from '../lib/useSize';
 import { vGoesOn } from './goesOn';
 import { vMarker } from './motion';
+import { ROW_KEYS } from './rowKeys';
 
 export interface Tab<Id extends string = string> {
   id: Id;
@@ -37,16 +38,10 @@ onMounted(bringIntoSight);
 const size = useSize(list);
 watch([() => props.modelValue, () => size.width], bringIntoSight, { flush: 'post' });
 
-const STEPS: Record<string, (i: number, n: number) => number> = {
-  ArrowRight: (i, n) => (i + 1) % n,
-  ArrowLeft: (i, n) => (i - 1 + n) % n,
-  Home: () => 0,
-  End: (_, n) => n - 1,
-};
 // Which one is open can be in the address, which changes a moment after the key.
 let byKey = false;
 function onKey(e: KeyboardEvent) {
-  const step = STEPS[e.key];
+  const step = ROW_KEYS[e.key];
   if (!step) return;
   e.preventDefault();
   byKey = true;

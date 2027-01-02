@@ -1,0 +1,25 @@
+/* A task of the team in a dialog: how it stands, what it is, and its text. */
+.team-task__state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-bottom: 6px;
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
+}
+.team-task {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.team-task__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin: 0;
+}
+.team-task__facts dt {
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
+}

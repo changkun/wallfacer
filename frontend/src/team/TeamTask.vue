@@ -127,33 +127,10 @@ const send = (text: string) => props.board.ask.say(props.id, text);
   <EditTeamTask v-if="editing && detail.data.value" :board="board" :task="detail.data.value" @close="editing = false" />
 </template>
 
+<style scoped src="./teamTask.css"></style>
 <style scoped>
-.team-task__state {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
-  margin-bottom: 6px;
-  font-size: var(--fs-sm);
-  color: var(--ink-3);
-}
-.team-task {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-}
-.team-task__facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 28px;
-  margin: 0;
-}
 .team-task__facts > div {
   min-width: 0;
-}
-.team-task__facts dt {
-  font-size: var(--fs-sm);
-  color: var(--ink-3);
 }
 .team-task__facts dd {
   display: flex;
