@@ -134,7 +134,14 @@ type Place interface {
 	FreePorts(ctx context.Context, wanted []int) []int
 
 	Copies
+
+	// Beside returns the folder that is beside the working copies of a task.
+	Beside(owner string) TaskFolder
 }
+
+// A TaskFolder is where a task and its agents hand each other files. Agents write in it, and no
+// link that they make leads out of it.
+type TaskFolder interface{ … }
 
 // Copies are the working copies in which agents work. The place decides where they are. It makes
 // room for those of a task (Plan), removes them (Close), and knows what is left of any.
@@ -396,7 +403,8 @@ Step 1 moves code and changes no behavior. Each row can land alone:
 | Checks | `Check`: the commands of [hooks](task-hooks.md), and the file with which a repository brings its own. It is built: which hooks run, how long one may take, how many run at once and what follows from how one ends stay with the caller |
 | Landing | `Push` and `Land`: the steps of a landing. Whose turn it is and what follows is decided in the core |
 | Working copies | `Copies`, `Copy` and what `Work` tells of them: what makes, puts away, repairs and removes them, and the files and commits in them. It is built: when a task needs its copies, who may change them at a time and how long files stay is decided by the caller. Which hooks a copy has had is noted in it |
-| The files of a folder | `Files`: what the explorer shows, saves, renames and deletes, the lines under comments, the files that a prompt can name, and the texts of specs. It is built: who may see a folder, what a name may be, whether a file has changed since it was opened, and what a change to specs is stay with the caller. Long texts that an agent is given to read are files as well, and `internal/runner` still writes these itself |
+| The folder of a task | `TaskFolder`: what the agents of a task are given to read, and what they write for others, beside the working copies. It is built: what is in the files, when they are written and what follows from them stay with `internal/runner` |
+| The files of a folder | `Files`: what the explorer shows, saves, renames and deletes, the lines under comments, the files that a prompt can name, and the texts of specs. It is built: who may see a folder, what a name may be, whether a file has changed since it was opened, and what a change to specs is stay with the caller. The long texts of a prompt are files as well, and `internal/material` still writes these itself |
 | Releases | The commands of a release, its history, and what a commit says of who accepted it. It is built: which tags are versions and which comes next, when a fetch is tried again, whose work a line is, and why a release is not made stay with `internal/release`, `internal/shipping` and `internal/record` |
 | Reviews of pull requests | What the commits of a pull request change, and the files and lines of a commit that an agent without tools asks for. It is built (`Committed`, a part of `Versions`): what an agent may ask for, how an answer is cut and the order of files stay with `internal/pullreview` and `internal/codebase` |
 | The address and the keys of a repository | Where the remote of a folder is, which says what repository at a host it belongs to, and the keys that show who can read one: those of [shared boards](../cloud/local-edge-and-server/shared-board.md) and of the [comments on specs](../cloud/local-edge-and-server/comment-keys.md). It is built (`Address`, `Keys`): the form in which two computers name the same repository stays with `internal/coordinator`, and what a key is for, how long it is used and what a server keeps of it stay with `internal/boardkey` |

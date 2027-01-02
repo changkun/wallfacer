@@ -95,13 +95,13 @@ Beside this server, the same program contains one for several people, who sign i
 
 ### The Border to the Code
 
-`internal/place` is the border between what Wallfacer decides and where the code is. A `place.Place` answers for a folder as git knows it (`Repository`), for the files in it (`Files`) and for the work of a task (`Work`), makes the working copies that tasks have of folders (`Copies`), has agents work there (`Ask`), and runs the commands of hooks (`Check`), the programs of an app (`Serve`) and a command whose output is read (`Print`). `internal/place/computer` is this computer, and the only place so far. `edge` makes one for the whole server, because it counts the agents that work at the same time and has the folder of all working copies (`computer.With`). It gives it to the runner and to the list of workspaces (`workspace.Config`), where `core`, the chats and the specs find it. Later [the same core works on a server](../../specs/shared/places.md), where the code is on another machine.
+`internal/place` is the border between what Wallfacer decides and where the code is. A `place.Place` answers for a folder as git knows it (`Repository`), for the files in it (`Files`) and for the work of a task (`Work`), makes the working copies that tasks have of folders (`Copies`), keeps the folder beside them in which tasks and agents hand each other files (`Beside`), has agents work there (`Ask`), and runs the commands of hooks (`Check`), the programs of an app (`Serve`) and a command whose output is read (`Print`). `internal/place/computer` is this computer, and the only place so far. `edge` makes one for the whole server, because it counts the agents that work at the same time and has the folder of all working copies (`computer.With`). It gives it to the runner and to the list of workspaces (`workspace.Config`), where `core`, the chats and the specs find it. Later [the same core works on a server](../../specs/shared/places.md), where the code is on another machine.
 
 | Asked through the border | Still beside it |
 |---|---|
 | The branches and the remote of a folder, and who changed a line last | Bringing a branch and that of the remote together, in `runner` |
 | What a task has changed and committed, where that begins, the branch that it goes onto, whether its files are there, are put away or have landed, and what would be lost with them | Landing and syncing working copies, in `runner` |
-| Which working copies are lost or in conflict, and how far they are behind | Writing the files that an agent has to read, in `runner` |
+| Which working copies are lost or in conflict, and how far they are behind | Writing the long texts of a prompt into a folder of their own, in `material` |
 | Making a working copy, repairing it, putting its files away and removing it ([Creating a Working Copy](git-worktrees.md#creating-a-working-copy)) | |
 | The files of a working copy as they were at a moment, what differs since, and putting them back | |
 | Switching a branch, committing a file that was saved in the explorer, and pushing a branch | |
@@ -114,6 +114,7 @@ Beside this server, the same program contains one for several people, who sign i
 | Running the command of a hook, and reading the hooks that a repository brings ([Hooks](hooks.md#how-a-command-runs)) | |
 | Running the programs of a [preview](preview.md) and finding free ports for them, and the command that prints the [faults of production](shipping.md#what-comes-back-from-production) | |
 | The files of a folder (`Files`): what the explorer shows, saves, renames and deletes, the lines under comments, the files that a prompt can name, and the texts of specs | |
+| The [folder of a task](task-lifecycle.md#the-folder-of-a-task) beside its working copies (`TaskFolder`): what its agents are given to read, and what they write for others | |
 
 Where the work of a task begins is answered in one file, `internal/place/computer/begins.go`, of which a landing in `runner` uses functions as well. `TestParts` has the list of what is beside the border, by package. Take out of it what has moved, and add nothing. It also fails when `core`, `handler`, `spec` or `specplace` opens a file itself, apart from three sources that the test names with a reason each.
 
