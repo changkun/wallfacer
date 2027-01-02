@@ -142,8 +142,14 @@ func TestEdge_ABudgetIsWrittenWhenItChanges(t *testing.T) {
 // when its task has none, also when it had one before.
 func TestEdge_WithoutABudget(t *testing.T) {
 	t.Parallel()
-	b := newBench(t, []string{runner.NewRepo(t)}, taskRules(says("first"), says("second"), says("third"), says("fourth")))
-	task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}))
+	b := newBench(t, []string{runner.NewRepo(t)}, taskRules(held(says("first")), says("second"), says("third"), says("fourth")))
+	task := b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{})
+	b.RunBackground(task.ID)
+	runner.WaitUntil(t, "the time of the agent counts", func() bool { return len(b.AtWork().In("")) == 1 })
+	time.Sleep(2 * time.Millisecond) // the time is stored in whole milliseconds
+	b.release()
+	b.settle()
+	task = b.task(task)
 	b.tell(task, "go on")
 	for n := range 2 {
 		// The folders of this test have its name.
