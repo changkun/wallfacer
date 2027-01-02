@@ -18,6 +18,7 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -50,7 +51,7 @@ type Question struct {
 	// from time to time.
 	NoAnswer string
 
-	at computer.Tips
+	at place.Target
 }
 
 // standstill is the error of work in a repository that has a question.

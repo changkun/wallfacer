@@ -114,11 +114,11 @@ func (x *syncRun) syncRepo(ctx context.Context, task *store.Task, repo string) e
 	if err := x.r.refreshCopy(x.taskRecord, task, repo); err != nil {
 		return err
 	}
-	target, err := computer.Target(ctx, task, repo)
+	before, err := x.r.place.Work(task).Target(ctx, repo)
 	if err != nil {
 		return err
 	}
-	way := x.r.wayOf(ctx, x.home, task, repo)
+	target, way := before.Branch, x.r.wayOf(ctx, x.home, task, repo)
 	if way != shipchoice.LandHere {
 		if err := gitremote.Fetch(ctx, repo); err != nil {
 			logger.Runner.Warn("sync: fetch", "task", x.id, "repo", repo, "error", err)
@@ -129,7 +129,7 @@ func (x *syncRun) syncRepo(ctx context.Context, task *store.Task, repo string) e
 	if err != nil {
 		return err
 	}
-	base, err := baseOf(ctx, repo, target, at, way)
+	base, err := baseOf(ctx, repo, at, way)
 	if still, ok := errors.AsType[*standstill](err); ok {
 		x.skip(name, still.Error())
 		return nil

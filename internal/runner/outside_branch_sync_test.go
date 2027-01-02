@@ -237,7 +237,7 @@ func TestSyncBranch_ThePersonWritesToTheTask(t *testing.T) {
 	other.Git = [][]string{alias("echo both > README.md"), {"commit", "-qam", "both"}}
 	b := newBench(t, []string{repo}, append(resolving("I kept yours.\n\nREVIEW: Which text is right?"), rule{Match: "keep both", Replies: []reply{other}}))
 	task := b.resolves(repo)
-	if n, err := computer.Behind(t.Context(), task, repo, shipchoice.LandPush); n != 0 || err != nil {
+	if n, err := computer.New().Work(task).Behind(t.Context(), repo, shipchoice.LandPush); n != 0 || err != nil {
 		t.Errorf("the task is %d commits behind, %v", n, err)
 	}
 	got := b.tell(task, "keep both")

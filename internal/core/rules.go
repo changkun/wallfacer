@@ -94,7 +94,7 @@ func (a *App) spend(ctx context.Context, used store.TaskUsage, folders ...string
 
 // LandingOf returns how the work of a task lands in a folder.
 func (b *Board) LandingOf(ctx context.Context, t *store.Task, folder string) shipchoice.Land {
-	return runner.LandsBy(ctx, b.rules, b.Record(), t, folder)
+	return runner.LandsBy(ctx, b.place, b.rules, b.Record(), t, folder)
 }
 
 // LandsFromHere returns how the branch that a folder has checked out gets to others when a

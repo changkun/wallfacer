@@ -12,16 +12,23 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
-// Target returns the branch of a repository that the work of a task goes back
-// onto. It is stored with the task when its work begins, so that a person who checks
-// out another branch meanwhile does not redirect the work. Until then it is the one
-// that is checked out now.
-func Target(ctx context.Context, task *store.Task, repo string) (string, error) {
+// Target has the branch stored with the task when its work begins, so that a person who checks out
+// another branch meanwhile does not redirect the work.
+func (w work) Target(ctx context.Context, folder string) (place.Target, error) {
+	branch, err := targetOf(ctx, w.task, folder)
+	if err != nil {
+		return place.Target{}, err
+	}
+	return TipsOf(ctx, folder, branch)
+}
+
+func targetOf(ctx context.Context, task *store.Task, repo string) (string, error) {
 	if branch := task.Targets[repo]; branch != "" {
 		return branch, nil
 	}
@@ -36,40 +43,19 @@ func checkedOut(ctx context.Context, repo string) (string, error) {
 	return branch, nil
 }
 
-// Tips are the commits that a target is at, each empty where it does not exist.
-type Tips struct {
-	Here   string // the branch of this computer
-	Remote string // that of the remote, as it was fetched last
-}
-
 // TipsOf returns where a target is here, and the branch of the remote that it follows.
-func TipsOf(ctx context.Context, repo, branch string) (Tips, error) {
+func TipsOf(ctx context.Context, repo, branch string) (place.Target, error) {
 	return TipsAt(ctx, repo, branch, gitbranch.Upstream(ctx, repo, branch))
 }
 
 // TipsAt is [TipsOf] for a target that is known to follow the branch upstream.
-func TipsAt(ctx context.Context, repo, branch, upstream string) (Tips, error) {
-	here, err := gitref.Tip(ctx, repo, gitbranch.Local(branch))
-	if err != nil {
-		return Tips{}, err
+func TipsAt(ctx context.Context, repo, branch, upstream string) (place.Target, error) {
+	at := place.Target{Branch: branch}
+	var err error
+	if at.Here, err = gitref.Tip(ctx, repo, gitbranch.Local(branch)); err == nil {
+		at.Remote, err = gitref.Tip(ctx, repo, gitbranch.Remote(upstream))
 	}
-	remote, err := gitref.Tip(ctx, repo, gitbranch.Remote(upstream))
-	return Tips{Here: here, Remote: remote}, err
-}
-
-// On returns the commits that work with this way to land builds on. Where the
-// branch is only on the remote, that one counts in any case.
-func (t Tips) On(land shipchoice.Land) []string {
-	switch {
-	case t.Here == "" && t.Remote == "":
-		return nil
-	case t.Here == "", t.Remote != "" && land.ByPull():
-		return []string{t.Remote}
-	case t.Remote == "" || land == shipchoice.LandHere:
-		return []string{t.Here}
-	default:
-		return []string{t.Here, t.Remote}
-	}
+	return at, err
 }
 
 // ForkPoint returns the commit that the work of a task in repo builds on. What comes after it
@@ -81,7 +67,7 @@ func ForkPoint(ctx context.Context, task *store.Task, repo string) (string, erro
 	if task.IsPart() {
 		return whereAPartBegins(ctx, task, repo)
 	}
-	branch, err := Target(ctx, task, repo)
+	branch, err := targetOf(ctx, task, repo)
 	if err != nil {
 		return "", err
 	}
@@ -98,7 +84,7 @@ func ForkPoint(ctx context.Context, task *store.Task, repo string) (string, erro
 		return "", err
 	}
 	if len(all) == 0 && start == "" {
-		return "", &gitbranch.Gone{Repo: repo, Branch: branch}
+		return "", &place.NoBranch{Folder: repo, Branch: branch}
 	} else if len(all) == 0 {
 		return gitbranch.Fork(ctx, worktree, "HEAD", start)
 	}
@@ -156,23 +142,18 @@ func BeginningOf(ctx context.Context, worktree, start string, on []string) (stri
 	return start, nil
 }
 
-// Behind counts the commits that the target of a task has in repo and its work
-// has not, as of the last fetch. A target that does not exist has none, and a part goes on none. A
-// task that syncs the target has its commits in another form, and takes what came to it since when
-// it lands.
-func Behind(ctx context.Context, task *store.Task, repo string, land shipchoice.Land) (int, error) {
-	if task.IsPart() || task.Syncs != nil {
+// Behind counts as of the last fetch. A target that does not exist has no commits, and a part goes on
+// none. A task that syncs the target has its commits in another form, and takes what came to it since
+// when it lands.
+func (w work) Behind(ctx context.Context, folder string, land shipchoice.Land) (int, error) {
+	if w.task.IsPart() || w.task.Syncs != nil {
 		return 0, nil
 	}
-	branch, err := Target(ctx, task, repo)
+	at, err := w.Target(ctx, folder)
 	if err != nil {
 		return 0, err
 	}
-	t, err := TipsOf(ctx, repo, branch)
-	if err != nil {
-		return 0, err
-	}
-	return gitbranch.Missing(ctx, workcopy.At(task.WorktreePaths[repo]), t.On(land)...)
+	return gitbranch.Missing(ctx, workcopy.At(w.task.WorktreePaths[folder]), at.On(land)...)
 }
 
 // WorkBegins returns the commit after which the changes of a task in a folder begin. When the
@@ -185,11 +166,7 @@ func WorkBegins(ctx context.Context, task *store.Task, folder string) (string, e
 	if base, err := ForkPoint(ctx, task, folder); err == nil {
 		return base, nil
 	}
-	target, err := Target(ctx, task, folder)
-	if err != nil {
-		return "", err
-	}
-	at, err := TipsOf(ctx, folder, target)
+	at, err := work{task: task}.Target(ctx, folder)
 	if err != nil {
 		return "", err
 	}
@@ -200,5 +177,5 @@ func WorkBegins(ctx context.Context, task *store.Task, folder string) (string, e
 	if base := cmp.Or(at.Here, at.Remote, start); base != "" {
 		return base, nil
 	}
-	return "", &gitbranch.Gone{Repo: folder, Branch: target}
+	return "", &place.NoBranch{Folder: folder, Branch: at.Branch}
 }

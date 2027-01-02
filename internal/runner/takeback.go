@@ -15,7 +15,6 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/place"
-	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -64,7 +63,7 @@ func (r *Runner) takeBackIn(ctx context.Context, h home, task *store.Task, folde
 	if len(landings) == 0 || !gitfolder.IsIn(folder) {
 		return false, nil
 	}
-	target, err := computer.Target(ctx, task, folder)
+	target, err := r.place.Work(task).Target(ctx, folder)
 	if err != nil {
 		return false, err
 	}
@@ -72,7 +71,7 @@ func (r *Runner) takeBackIn(ctx context.Context, h home, task *store.Task, folde
 	if err != nil || start == "" {
 		return false, err
 	}
-	done.Worktrees[folder], done.Targets[folder] = worktree, target
+	done.Worktrees[folder], done.Targets[folder] = worktree, target.Branch
 	if _, err := r.place.Copy(folder, worktree).Make(ctx, place.Origin{Branch: done.Branch}, start); err != nil {
 		return false, err
 	}
@@ -93,15 +92,11 @@ func (r *Runner) takeBackIn(ctx context.Context, h home, task *store.Task, folde
 	return undone, nil
 }
 
-// tipWith returns the last commit of a branch, which the work of the task goes onto, that
-// has the given one in its history, or "" when there is none.
-func (r *Runner) tipWith(ctx context.Context, h home, task *store.Task, folder, branch, commit string) (string, error) {
+// tipWith returns the last commit of the target of a task that has the given one in its history,
+// or "" when there is none.
+func (r *Runner) tipWith(ctx context.Context, h home, task *store.Task, folder string, at place.Target, commit string) (string, error) {
 	if commit == "" {
 		return "", nil
-	}
-	at, err := computer.TipsOf(ctx, folder, branch)
-	if err != nil {
-		return "", err
 	}
 	if known, err := gitref.Tip(ctx, folder, commit); err != nil || known == "" {
 		return "", err // the history was written anew

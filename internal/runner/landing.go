@@ -135,8 +135,11 @@ func (l *landing) run() {
 		return // it was deleted, or an earlier landing has settled it
 	}
 	err = l.land(task)
-	if gone, ok := errors.AsType[*gitbranch.Gone](err); ok { // whichever step has met it
-		err = forPerson(store.ProblemLost, nil, "The branch %s no longer exists in %s.", gone.Branch, filepath.Base(gone.Repo))
+	if gone, ok := errors.AsType[*gitbranch.Gone](err); ok { // when it was to be moved
+		err = &place.NoBranch{Folder: gone.Repo, Branch: gone.Branch}
+	}
+	if gone, ok := errors.AsType[*place.NoBranch](err); ok { // whichever step has met it
+		err = forPerson(store.ProblemLost, nil, "The branch %s no longer exists in %s.", gone.Branch, filepath.Base(gone.Folder))
 	}
 	if err != nil && l.ctx.Err() != nil {
 		err = context.Cause(l.ctx) // whatever was cut off says something else
@@ -335,15 +338,13 @@ func (l *landing) shares(task *store.Task) ([]*share, error) {
 		}
 		p.plain = l.r.place.Copy(folder, p.worktree).Plain()
 		if !p.plain && !p.landed {
-			var err error
-			if p.target, err = computer.Target(l.ctx, task, folder); err != nil {
+			at, err := l.r.place.Work(task).Target(l.ctx, folder)
+			if p.target = at.Branch; err != nil && p.target == "" {
 				return nil, forPerson(store.ProblemLost, err, "The branch of %s could not be found.", p.name())
-			}
-			at, err := computer.TipsOf(l.ctx, folder, p.target)
-			if err != nil {
+			} else if err != nil {
 				return nil, err
 			}
-			if at == (computer.Tips{}) {
+			if at.Here == "" && at.Remote == "" {
 				return nil, p.hasNoTarget()
 			}
 			if p.landed, err = l.isThere(task, p, at.Here); err != nil {
@@ -356,7 +357,7 @@ func (l *landing) shares(task *store.Task) ([]*share, error) {
 	return shares, nil
 }
 
-func (p *share) hasNoTarget() error { return &gitbranch.Gone{Repo: p.folder, Branch: p.target} }
+func (p *share) hasNoTarget() error { return &place.NoBranch{Folder: p.folder, Branch: p.target} }
 
 // isThere reports whether a target, which is at the commit here, has the recorded
 // work of a task whose working copy is gone. That is the last thing that a
@@ -533,7 +534,7 @@ func (l *landing) findBase(ctx context.Context, p *share) error {
 		return err
 	}
 	if p.syncs == nil {
-		if p.base, err = baseOf(ctx, p.folder, p.target, at, p.way); err != nil {
+		if p.base, err = baseOf(ctx, p.folder, at, p.way); err != nil {
 			return err
 		}
 	}
@@ -562,7 +563,7 @@ func (l *landing) findBase(ctx context.Context, p *share) error {
 // baseOf returns the commit that work is put on, or "" when the branch does not
 // exist. Commits that only this computer has are pushed along with the work. When
 // the remote has others, a person decides.
-func baseOf(ctx context.Context, folder, branch string, at computer.Tips, way shipchoice.Land) (string, error) {
+func baseOf(ctx context.Context, folder string, at place.Target, way shipchoice.Land) (string, error) {
 	switch {
 	case way.ByPull(): // the host merges into its own branch, whatever is here
 		return at.Remote, nil
@@ -576,7 +577,7 @@ func baseOf(ctx context.Context, folder, branch string, at computer.Tips, way sh
 	case err != nil:
 		return "", err
 	case here > 0 && remote > 0:
-		return "", &standstill{&Question{Folder: folder, Branch: branch, Here: here, Remote: remote, at: at}}
+		return "", &standstill{&Question{Folder: folder, Branch: at.Branch, Here: here, Remote: remote, at: at}}
 	case here > 0:
 		return at.Here, nil
 	default:

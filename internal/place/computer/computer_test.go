@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
-	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
@@ -386,7 +385,7 @@ func TestWork_WhoseBeginningIsNotKnown(t *testing.T) {
 	must(t, os.WriteFile(filepath.Join(worktree, "new.txt"), []byte("new\n"), 0o600))
 	task := &store.Task{WorktreePaths: map[string]string{folder: worktree}, Targets: map[string]string{folder: "gone"}}
 	_, err := computer.WorkBegins(t.Context(), task, folder)
-	if gone, ok := errors.AsType[*gitbranch.Gone](err); !ok || gone.Branch != "gone" {
+	if gone, ok := errors.AsType[*place.NoBranch](err); !ok || gone.Branch != "gone" {
 		t.Errorf("the error is %v, want that the branch is gone", err)
 	}
 	diff := diffOf(t, task)
@@ -566,26 +565,55 @@ func TestForkPoint_WhenTheWorkWasPutOnALaterCommit(t *testing.T) {
 	if at, err := computer.ForkPoint(t.Context(), task, folder); at != later || err != nil {
 		t.Errorf("the work begins at %q (%v), want %q", at, err, later)
 	}
-	if n, err := computer.Behind(t.Context(), task, folder, shipchoice.LandHere); n != 0 || err != nil {
+	if n, err := computer.New().Work(task).Behind(t.Context(), folder, shipchoice.LandHere); n != 0 || err != nil {
 		t.Errorf("behind by %d (%v), want 0", n, err)
 	}
 }
 
+func TestWork_Target(t *testing.T) {
+	t.Parallel()
+	folder := testrepo.New(t, "a.txt", "a\n")
+	testrepo.Publish(t, folder)
+	there := testrepo.Tip(t, folder, "HEAD")
+	here := commit(t, folder, "a.txt", "b\n")
+	git(t, folder, "switch", "-q", "-c", "other")
+	want := place.Target{Branch: "main", Here: here, Remote: there}
+	stored := &store.Task{Targets: map[string]string{folder: "main"}}
+	if at, err := computer.New().Work(stored).Target(t.Context(), folder); at != want || err != nil {
+		t.Errorf("the target is %+v (%v), want %+v", at, err, want)
+	}
+	want = place.Target{Branch: "other", Here: here}
+	if at, err := computer.New().Work(&store.Task{}).Target(t.Context(), folder); at != want || err != nil {
+		t.Errorf("the target is %+v (%v), want %+v", at, err, want)
+	}
+	must(t, os.Remove(filepath.Join(folder, ".git", "HEAD")))
+	if at, err := computer.New().Work(stored).Target(t.Context(), folder); at.Branch != "main" || err == nil {
+		t.Errorf("the target of a broken repository is %+v (%v), want the name and an error", at, err)
+	}
+	if at, err := computer.New().Work(&store.Task{}).Target(t.Context(), folder); at.Branch != "" || err == nil {
+		t.Errorf("the target of a broken repository is %+v (%v), want an error", at, err)
+	}
+	gone := place.NoBranch{Folder: "/app", Branch: "main"}
+	if gone.Error() != "/app has no branch main any more" {
+		t.Errorf("the error is %q", gone.Error())
+	}
+}
+
 // On says which commits work has to contain before it lands.
-func TestTips_On(t *testing.T) {
+func TestTarget_On(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
-		at   computer.Tips
+		at   place.Target
 		land shipchoice.Land
 		want []string
 	}{
-		"nowhere":             {computer.Tips{}, shipchoice.LandPush, nil},
-		"only at the remote":  {computer.Tips{Remote: "r"}, shipchoice.LandHere, []string{"r"}},
-		"by a pull request":   {computer.Tips{Here: "h", Remote: "r"}, shipchoice.LandPull, []string{"r"}},
-		"lands here":          {computer.Tips{Here: "h", Remote: "r"}, shipchoice.LandHere, []string{"h"}},
-		"is pushed":           {computer.Tips{Here: "h", Remote: "r"}, shipchoice.LandPush, []string{"h", "r"}},
-		"there is no remote":  {computer.Tips{Here: "h"}, shipchoice.LandPush, []string{"h"}},
-		"new, and by a pull ": {computer.Tips{Here: "h"}, shipchoice.LandPull, []string{"h"}},
+		"nowhere":             {place.Target{}, shipchoice.LandPush, nil},
+		"only at the remote":  {place.Target{Remote: "r"}, shipchoice.LandHere, []string{"r"}},
+		"by a pull request":   {place.Target{Here: "h", Remote: "r"}, shipchoice.LandPull, []string{"r"}},
+		"lands here":          {place.Target{Here: "h", Remote: "r"}, shipchoice.LandHere, []string{"h"}},
+		"is pushed":           {place.Target{Here: "h", Remote: "r"}, shipchoice.LandPush, []string{"h", "r"}},
+		"there is no remote":  {place.Target{Here: "h"}, shipchoice.LandPush, []string{"h"}},
+		"new, and by a pull ": {place.Target{Here: "h"}, shipchoice.LandPull, []string{"h"}},
 	} {
 		if got := c.at.On(c.land); !slices.Equal(got, c.want) {
 			t.Errorf("%s: %q, want %q", name, got, c.want)

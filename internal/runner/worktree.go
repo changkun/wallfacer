@@ -4,6 +4,7 @@
 package runner
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -13,8 +14,6 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
-	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -159,14 +158,15 @@ func (r *Runner) whereItLanded(t taskRecord, task *store.Task) (map[string]begin
 	}
 	h, landed := r.homeOf(t.id), task.LandedCommits()
 	for repo, target := range task.Targets {
-		commit, err := r.tipWith(t.ctx, h, task, repo, target, landed[repo])
-		if err == nil && commit == "" {
-			commit, err = gitref.Tip(t.ctx, repo, gitbranch.Local(target))
+		at, err := r.place.Work(task).Target(t.ctx, repo)
+		commit := ""
+		if err == nil {
+			commit, err = r.tipWith(t.ctx, h, task, repo, at, landed[repo])
 		}
 		if err != nil {
 			return nil, fmt.Errorf("find where the work has landed in %s: %w", repo, err)
 		}
-		if commit != "" {
+		if commit = cmp.Or(commit, at.Here); commit != "" {
 			begins[repo] = beginning{target: target, commit: commit}
 		}
 	}

@@ -13,6 +13,7 @@ import (
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -31,7 +32,7 @@ func (r *Runner) hooksFor(ctx context.Context, h home, task *store.Task, folder 
 // one that the work begins on, at Done that of [Runner.hookFileToJudge], at Landing the one of the
 // branch that it goes onto, and at Landed the one that is there with the work. It is never the one
 // of the working copy, because an agent can write there. A folder that is in no repository has the
-// one of the person. At Landing the error is a [*gitbranch.Gone] when the branch is gone.
+// one of the person. At Landing the error is a [*place.NoBranch] when the branch is gone.
 func (r *Runner) hookFileFor(ctx context.Context, h home, task *store.Task, folder string, at hooks.Moment) (*hookfile.File, error) {
 	commit, err := "", error(nil)
 	switch {
@@ -60,7 +61,7 @@ func (r *Runner) hookFileFor(ctx context.Context, h home, task *store.Task, fold
 // finished and judged without its branch, and the merge says that it is gone.
 func (r *Runner) hookFileToJudge(ctx context.Context, h home, task *store.Task, folder string) (*hookfile.File, error) {
 	file, err := r.hookFileFor(ctx, h, task, folder, hooks.Landing)
-	if _, gone := errors.AsType[*gitbranch.Gone](err); gone {
+	if _, gone := errors.AsType[*place.NoBranch](err); gone {
 		return r.hookFileFor(ctx, h, task, folder, hooks.Made)
 	}
 	return file, err
@@ -69,23 +70,19 @@ func (r *Runner) hookFileToJudge(ctx context.Context, h home, task *store.Task, 
 // tipFor returns the commit that the work of a task in a folder would be put on if it landed
 // now, as far as this computer knows.
 func (r *Runner) tipFor(ctx context.Context, h home, task *store.Task, folder string) (string, error) {
-	target, err := computer.Target(ctx, task, folder)
-	if err != nil {
-		return "", err
-	}
-	at, err := computer.TipsOf(ctx, folder, target)
+	at, err := r.place.Work(task).Target(ctx, folder)
 	if err != nil {
 		return "", err
 	}
 	if syncs, tip, err := r.toSync(ctx, task, folder, at.Here); err != nil || syncs != nil {
 		return tip, err
 	}
-	tip, err := baseOf(ctx, folder, target, at, r.wayOf(ctx, h, task, folder))
+	tip, err := baseOf(ctx, folder, at, r.wayOf(ctx, h, task, folder))
 	if _, stands := errors.AsType[*standstill](err); err != nil && !stands {
 		return "", err
 	}
 	if tip = cmp.Or(tip, at.Here, at.Remote); tip == "" {
-		return "", &gitbranch.Gone{Repo: folder, Branch: target}
+		return "", &place.NoBranch{Folder: folder, Branch: at.Branch}
 	}
 	return tip, nil
 }
@@ -110,7 +107,7 @@ func (r *Runner) HookFiles(ctx context.Context, key, folder string, commits ...s
 	for _, task := range h.store.ListWork(ctx, store.TaskStatusWaiting, store.TaskStatusDone) {
 		if held := task.HeldHooks; held != nil && held.Folder == folder {
 			file, err := r.hookFileFor(ctx, h, &task, folder, held.Moment)
-			if _, gone := errors.AsType[*gitbranch.Gone](err); gone {
+			if _, gone := errors.AsType[*place.NoBranch](err); gone {
 				continue // no answer helps the task, and its merge says that the branch is gone
 			}
 			if err != nil {

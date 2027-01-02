@@ -22,7 +22,6 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/gitpatch"
 	"latere.ai/x/wallfacer/internal/pkg/gitrun"
 	"latere.ai/x/wallfacer/internal/place"
-	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workcopy"
 )
@@ -105,10 +104,6 @@ func (w work) InConflict(ctx context.Context) ([]string, error) {
 		all = append(all, files...)
 	}
 	return all, nil
-}
-
-func (w work) Behind(ctx context.Context, folder string, land shipchoice.Land) (int, error) {
-	return Behind(ctx, w.task, folder, land)
 }
 
 func (w work) Dir(folder string) string {

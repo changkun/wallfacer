@@ -11,6 +11,8 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 )
 
 // Copies are the working copies in which agents work, and a hook now and then. The place decides
@@ -162,6 +164,13 @@ type Origin struct {
 	From string
 }
 
+// NoBranch is returned when the work of a task has nowhere to go, because its branch is gone.
+type NoBranch struct{ Folder, Branch string }
+
+func (e *NoBranch) Error() string {
+	return fmt.Sprintf("%s has no branch %s any more", e.Folder, e.Branch)
+}
+
 // Unfinished is why a commit would not have all of the work: a command of git has stopped in the
 // middle and waits for somebody to go on.
 type Unfinished struct{ Command, Folder string }
@@ -186,6 +195,10 @@ type CopiedWork interface {
 	// CopyWith returns where the copy is that has the files of a folder, which can be that of another
 	// folder of the same repository. It is empty when there is none.
 	CopyWith(folder string) string
+	// Target is the branch that the work in a folder goes onto: the one that is stored with the task,
+	// or else the one that the person has checked out.
+	// Its name is there also with an error, when only the commits cannot be read.
+	Target(ctx context.Context, folder string) (Target, error)
 	// CanGo reports whether files are on the disk that could come back after PutAway.
 	CanGo() bool
 	// OnlyHere returns the files, by folder, that git ignores, that somebody seems to have made and
@@ -202,3 +215,26 @@ type CopiedWork interface {
 // ErrFilesOnlyHere is returned when files are not put away, because nothing could write them again:
 // those of a plain copy, and of one whose repository is gone.
 var ErrFilesOnlyHere = errors.New("the files of the task are nowhere else")
+
+// A Target is the branch that work goes onto, with the commits that it is at. Each is empty where there is
+// no such branch.
+type Target struct {
+	Branch string
+	Here   string // in the repository of the person
+	Remote string // at the remote, as of the last fetch
+}
+
+// On returns the commits that work with this way to land builds on. Where the branch is only at the
+// remote, that one counts in any case.
+func (t Target) On(land shipchoice.Land) []string {
+	switch {
+	case t.Here == "" && t.Remote == "":
+		return nil
+	case t.Here == "", t.Remote != "" && land.ByPull():
+		return []string{t.Remote}
+	case t.Remote == "" || land == shipchoice.LandHere:
+		return []string{t.Here}
+	default:
+		return []string{t.Here, t.Remote}
+	}
+}

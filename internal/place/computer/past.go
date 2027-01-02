@@ -35,8 +35,8 @@ func (r repository) Main(ctx context.Context) string {
 }
 
 func (r repository) Tips(ctx context.Context, branch string) (place.Tips, error) {
-	tips, err := TipsAt(ctx, string(r), branch, branch)
-	return place.Tips(tips), err
+	at, err := TipsAt(ctx, string(r), branch, branch)
+	return place.Tips{Here: at.Here, Remote: at.Remote}, err
 }
 
 func (r repository) IsIn(ctx context.Context, commit, history string) bool {

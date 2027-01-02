@@ -38,10 +38,10 @@ func TestEdge_ThePersonSwitchesTheBranch(t *testing.T) {
 
 	git(t, repo, "switch", "-q", "--orphan", "other")
 	commit(t, repo, "other.txt", "of another history")
-	if got, err := computer.Target(t.Context(), task, repo); got != "main" || err != nil {
-		t.Errorf("the target is %q (%v), want main", got, err)
+	if got, err := computer.New().Work(task).Target(t.Context(), repo); got.Branch != "main" || err != nil {
+		t.Errorf("the target is %q (%v), want main", got.Branch, err)
 	}
-	if n, err := computer.Behind(t.Context(), task, repo, shipchoice.LandHere); n != 0 || err != nil {
+	if n, err := computer.New().Work(task).Behind(t.Context(), repo, shipchoice.LandHere); n != 0 || err != nil {
 		t.Errorf("behind by %d (%v), want 0", n, err)
 	}
 	if commits, err := runner.TaskCommits(t.Context(), computer.New(), b.store, task.ID); len(commits) != 1 || err != nil {
@@ -51,7 +51,7 @@ func TestEdge_ThePersonSwitchesTheBranch(t *testing.T) {
 	git(t, repo, "switch", "-q", "main")
 	commit(t, repo, "main.txt", "of main")
 	git(t, repo, "switch", "-q", "other")
-	if n, err := computer.Behind(t.Context(), task, repo, shipchoice.LandHere); n != 1 || err != nil {
+	if n, err := computer.New().Work(task).Behind(t.Context(), repo, shipchoice.LandHere); n != 1 || err != nil {
 		t.Errorf("behind by %d (%v), want 1", n, err)
 	}
 }
@@ -99,7 +99,7 @@ func TestEdge_BehindTheRemote(t *testing.T) {
 	git(t, repo, "fetch", "-q")
 	commit(t, repo, "mine.txt", "of the person")
 	for land, want := range map[shipchoice.Land]int{shipchoice.LandHere: 1, shipchoice.LandPush: 2} {
-		if n, err := computer.Behind(t.Context(), task, repo, land); n != want || err != nil {
+		if n, err := computer.New().Work(task).Behind(t.Context(), repo, land); n != want || err != nil {
 			t.Errorf("%s: behind by %d (%v), want %d", land, n, err, want)
 		}
 	}

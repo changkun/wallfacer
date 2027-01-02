@@ -12,7 +12,7 @@ import (
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/gitorigin"
-	"latere.ai/x/wallfacer/internal/place/computer"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
@@ -81,8 +81,8 @@ func (r *Runner) tellInstead(t taskRecord, task *store.Task, on harness.Pick) {
 // LandsBy returns how the work of a task in a folder gets to others: as it was chosen for the
 // workspace, unless a rule of the organization says otherwise, and by a pull request when a
 // person wants one for the task.
-func LandsBy(ctx context.Context, book *rules.Book, choices workspace.Workspace, task *store.Task, folder string) shipchoice.Land {
-	way := workspaceWay(ctx, book, choices, task, folder)
+func LandsBy(ctx context.Context, code place.Place, book *rules.Book, choices workspace.Workspace, task *store.Task, folder string) shipchoice.Land {
+	way := workspaceWay(ctx, code, book, choices, task, folder)
 	if task.WantsPull(folder) && !way.ByPull() {
 		return shipchoice.LandPull // which no rule is against: others see the work first
 	}
@@ -91,7 +91,7 @@ func LandsBy(ctx context.Context, book *rules.Book, choices workspace.Workspace,
 
 // workspaceWay is LandsBy without what is wanted for the task. A repository without a remote
 // has nobody to publish to.
-func workspaceWay(ctx context.Context, book *rules.Book, choices workspace.Workspace, task *store.Task, folder string) shipchoice.Land {
+func workspaceWay(ctx context.Context, code place.Place, book *rules.Book, choices workspace.Workspace, task *store.Task, folder string) shipchoice.Land {
 	chosen := choices.ShippingFor(folder).Land
 	if task.Syncs != nil { // its person has decided with the button Sync
 		if chosen = shipchoice.LandHere; task.Syncs.Push {
@@ -101,15 +101,15 @@ func workspaceWay(ctx context.Context, book *rules.Book, choices workspace.Works
 	if chosen == shipchoice.LandHere || !gitorigin.IsSet(ctx, folder) {
 		return shipchoice.LandHere
 	}
-	target, err := computer.Target(ctx, task, folder)
-	if err != nil {
+	target, err := code.Work(task).Target(ctx, folder)
+	if target.Branch == "" {
 		logger.Runner.Warn("work lands as it was chosen: its branch is not known", "task", task.ID, "folder", folder, "error", err)
 		return chosen
 	}
-	return book.Way(folder, chosen, task.Exceptions, func() bool { return gitbranch.IsMain(ctx, folder, target) })
+	return book.Way(folder, chosen, task.Exceptions, func() bool { return gitbranch.IsMain(ctx, folder, target.Branch) })
 }
 
 // wayOf is LandsBy with what is chosen for the workspace of the task.
 func (r *Runner) wayOf(ctx context.Context, h home, task *store.Task, folder string) shipchoice.Land {
-	return LandsBy(ctx, r.rules, r.choicesOf(h), task, folder)
+	return LandsBy(ctx, r.place, r.rules, r.choicesOf(h), task, folder)
 }

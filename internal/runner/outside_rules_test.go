@@ -11,6 +11,7 @@ import (
 	"latere.ai/x/wallfacer/internal/account"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/hooks"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
@@ -133,7 +134,7 @@ func TestRules_OnlyTheMainBranch(t *testing.T) {
 				t.Fatal(err)
 			}
 			task := &store.Task{Targets: map[string]string{repo: tc.target}, Exceptions: tc.except}
-			if got := runner.LandsBy(t.Context(), team.book, all[0], task, repo); got != tc.want {
+			if got := runner.LandsBy(t.Context(), computer.New(), team.book, all[0], task, repo); got != tc.want {
 				t.Errorf("work lands by %q, want %q", got, tc.want)
 			}
 		})

@@ -93,12 +93,12 @@ func (r *Runner) commitSoFar(ctx context.Context, task *store.Task, folder strin
 // commit in the answer either.
 func (r *Runner) pushWork(ctx context.Context, task *store.Task, folder string) (teamboard.Work, error) {
 	worktree := task.WorktreePaths[folder]
-	target, err := computer.Target(ctx, task, folder)
+	target, err := r.place.Work(task).Target(ctx, folder)
 	if err != nil {
 		return teamboard.Work{}, err
 	}
-	upstream := gitbranch.Upstream(ctx, folder, target)
-	has, err := hasWork(ctx, folder, worktree, target, upstream)
+	upstream := gitbranch.Upstream(ctx, folder, target.Branch)
+	has, err := hasWork(ctx, folder, worktree, target.Branch, upstream)
 	if err != nil || !has {
 		return teamboard.Work{}, err
 	}
