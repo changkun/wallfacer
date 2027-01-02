@@ -15,7 +15,6 @@ import (
 	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/comments"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
-	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -32,7 +31,7 @@ import (
 type taskFolder string
 
 func (r *Runner) folderOf(task uuid.UUID) taskFolder {
-	return taskFolder(filepath.Join(r.place.Room(task.String()), place.Beside))
+	return taskFolder(r.place.Beside(task.String()).Path("."))
 }
 
 func (f taskFolder) board() string  { return filepath.Join(string(f), "board.json") }

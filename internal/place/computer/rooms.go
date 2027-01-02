@@ -47,7 +47,7 @@ func (c computer) Plan(owner string, folders []string) (map[string]string, error
 		return nil, errNoRooms
 	}
 	planned := make(map[string]string, len(folders))
-	taken := map[string]bool{place.Beside: true, workcopy.Repositories: true}
+	taken := map[string]bool{beside: true, workcopy.Repositories: true}
 	has := map[string]bool{}
 	for _, folder := range folders {
 		if len(folders) > 1 {

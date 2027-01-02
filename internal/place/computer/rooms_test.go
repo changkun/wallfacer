@@ -63,7 +63,7 @@ func TestCopies_Plan(t *testing.T) {
 	docs, api := filepath.Join(repo, "docs"), filepath.Join(repo, "api")
 	write(t, docs, "a.md", "a")
 	write(t, api, "a.go", "a")
-	one, two, beside := filepath.Join(t.TempDir(), "app"), filepath.Join(t.TempDir(), "app"), filepath.Join(t.TempDir(), place.Beside)
+	one, two, beside := filepath.Join(t.TempDir(), "app"), filepath.Join(t.TempDir(), "app"), filepath.Join(t.TempDir(), ".task")
 	for _, c := range []struct {
 		what    string
 		folders []string
@@ -73,7 +73,7 @@ func TestCopies_Plan(t *testing.T) {
 		{"two of the same name", []string{one, two}, map[string]string{one: "app", two: "app-2"}},
 		{"two of one repository", []string{docs, api, one}, map[string]string{docs: "docs", one: "app"}},
 		{"the repository and a folder in it", []string{repo, docs}, map[string]string{repo: filepath.Base(repo)}},
-		{"a name that is taken", []string{beside}, map[string]string{beside: place.Beside + "-2"}},
+		{"a name that is taken", []string{beside}, map[string]string{beside: ".task-2"}},
 	} {
 		want := map[string]string{}
 		for folder, name := range c.want {

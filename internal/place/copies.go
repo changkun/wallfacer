@@ -28,7 +28,7 @@ type Copies interface {
 	// Plan names a place for a copy of each folder, by folder, and makes none. Folders of one
 	// repository get one copy, which has all of it and is that of the first.
 	Plan(owner string, folders []string) (map[string]string, error)
-	// Room is the folder that the copies of an owner are in. [Beside] is the name in it that no copy
+	// Room is the folder that the copies of an owner are in, with its [TaskFolder], whose name no copy
 	// gets.
 	Room(owner string) string
 	// Has reports whether anything is left of one of these copies, by folder. A path that does not lead
@@ -56,14 +56,8 @@ type Copies interface {
 	DropBranches(ctx context.Context, folder string) (stay []string, err error)
 }
 
-const (
-	// Beside is the name of the folder beside the copies of a task, for what its agents are given to
-	// read and what they write to others.
-	Beside = ".task"
-	// Passing begins the name of an owner that is no task, and whose copies nobody needs after a
-	// restart.
-	Passing = "after-"
-)
+// Passing begins the name of an owner that is no task, and whose copies nobody needs after a restart.
+const Passing = "after-"
 
 // Leftover names files that were taken out of the way and are still to be deleted. It is empty when
 // there are none.

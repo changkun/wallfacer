@@ -22,6 +22,7 @@ type Place interface {
 	Checks
 	Commands
 	Copies
+	TaskFolders
 
 	// Repository returns a folder as git knows it. It is one of a workspace, or one of Wallfacer
 	// itself with versions, and can be in no repository.
