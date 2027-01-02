@@ -9,6 +9,7 @@ import (
 	"io"
 	"maps"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -310,6 +311,29 @@ func TestSpecsInTheApp_Refused(t *testing.T) {
 		t.Errorf("the move while an agent works ends with %d %s", code, body)
 	}
 	testwait.For(t, func() bool { code, _ = p.move(t, repo, "design"); return code == http.StatusOK })
+}
+
+// TestSpecsInTheApp_FileInTheFolder holds that the app shows its spec for a path only while the folder
+// has no file there. One that leads out of the folder is refused, and the spec does not take its place.
+func TestSpecsInTheApp_FileInTheFolder(t *testing.T) {
+	t.Parallel()
+	repo := newRepo(t)
+	p := newPlanner(t, repo)
+	p.agent.then(func(executor.Spec) string { return "Written." })
+	p.say(t, on{"message": "/create Login"})
+	file := filepath.Join(repo, "specs", "default", "login.md")
+	open := func() *httptest.ResponseRecorder {
+		return p.do(http.MethodGet, "/explorer/file?"+url.Values{"workspace": {repo}, "path": {file}}.Encode(), "")
+	}
+	wantReply(t, open(), http.StatusOK, "# Login")
+
+	outside := filepath.Join(t.TempDir(), "secret.md")
+	write(t, outside, "secret\n")
+	must(t, os.MkdirAll(filepath.Dir(file), 0o755))
+	if err := os.Symlink(outside, file); err != nil {
+		t.Skip("symlinks not supported on this platform")
+	}
+	wantReply(t, open(), http.StatusBadRequest, `"file_outside_workspace"`)
 }
 
 // TestSpecsInTheApp_AgentFails holds that what an agent has written can be taken back although it

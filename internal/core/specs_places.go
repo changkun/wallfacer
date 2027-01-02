@@ -5,7 +5,6 @@ package core
 
 import (
 	"context"
-	"os"
 	"path/filepath"
 	"slices"
 
@@ -45,14 +44,15 @@ func (b *Board) findSpec(folder, path string) (spec.File, bool) {
 // specInsteadOf returns the spec that a path in a folder means although no file is there: one in
 // the archive, or one whose specs are not in "specs".
 func (b *Board) specInsteadOf(path, folder string) (spec.File, bool) {
-	if _, err := os.Stat(path); err == nil {
-		return spec.File{}, false
-	}
 	address, err := filepath.Rel(folder, path)
 	if err != nil {
 		return spec.File{}, false
 	}
-	return b.findSpec(folder, filepath.ToSlash(address))
+	address = filepath.ToSlash(address)
+	if _, err := b.place.Files(folder).Stat(address); err == nil {
+		return spec.File{}, false
+	}
+	return b.findSpec(folder, address)
 }
 
 // repositoryOf returns the repository that takes the changes to files that are opened in a

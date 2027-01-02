@@ -10,8 +10,6 @@ import (
 	"path/filepath"
 	"time"
 
-	"latere.ai/x/pkg/relpath"
-
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/place"
 )
@@ -66,7 +64,6 @@ func (a *App) HistoryOf(ctx context.Context, file string) place.History {
 // saves fast. Hooks are skipped because autosave is in the
 // save's critical path.
 func commitExplorerEdit(ctx context.Context, repo place.Repository, relPath string) error {
-	relPath = filepath.ToSlash(relPath)
 	_, err := repo.Save(ctx, place.Saving{Message: buildExplorerCommitMessage(relPath), Files: []string{relPath}, NoHooks: true})
 	return err
 }
@@ -90,25 +87,17 @@ func buildExplorerCommitMessage(relPath string) string {
 // that disconnects between the git add and the git commit would otherwise
 // leave the file staged and uncommitted. explorerCommitTimeout bounds it.
 func (a *App) CommitExplorerWrite(ctx context.Context, workspace, resolvedFile string) {
-	if inside, err := relpath.Contains(workspace, resolvedFile); err != nil || !inside {
-		return
-	}
-	resolvedWS, err := filepath.EvalSymlinks(workspace)
+	at, err := a.place.Files(workspace).Locate(resolvedFile)
 	if err != nil {
 		return
 	}
-	resolvedFile, err = filepath.EvalSymlinks(resolvedFile)
-	if err != nil {
-		return
-	}
-	rel, err := filepath.Rel(resolvedWS, resolvedFile)
-	if err != nil {
+	if _, err := a.place.Files(at.Folder).Stat(at.Name); err != nil {
 		return
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, explorerCommitTimeout)
 	defer cancel()
-	if cerr := commitExplorerEdit(ctx, a.place.Repository(resolvedWS), rel); cerr != nil {
-		logger.Core.Warn("explorer auto-commit failed", "workspace", resolvedWS, "path", rel, "error", cerr)
+	if cerr := commitExplorerEdit(ctx, a.place.Repository(at.Folder), at.Name); cerr != nil {
+		logger.Core.Warn("explorer auto-commit failed", "workspace", at.Folder, "path", at.Name, "error", cerr)
 	}
 }

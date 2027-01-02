@@ -5,6 +5,7 @@ package handler
 
 import (
 	"errors"
+	"io/fs"
 	"net/http"
 	"os"
 
@@ -15,7 +16,7 @@ import (
 )
 
 // The server stores what was drawn as it arrives. Several windows may draw in one drawing; a
-// save that starts from an older version is refused (see saveFile), and the window brings both
+// save that starts from an older version is refused (see saveIn), and the window brings both
 // together, or saves its own version beside the other. An agent has a whiteboard.Copy.
 
 var (
@@ -137,13 +138,26 @@ func (b *Board) SaveDrawing(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	err := b.Drawings().Save(r.PathValue("id"), func(file string) error { return saveFile(file, data, r.Header.Get("If-Match")) })
+	err := b.Drawings().Save(r.PathValue("id"), func(file string) error {
+		return saveIn(r.Header.Get("If-Match"),
+			func() ([]byte, error) { return wholefile.Read(file) },
+			func() error { return replaceDrawing(file, data) })
+	})
 	if err != nil {
 		failDrawing(w, r, err, failDrawingNotSaved)
 		return
 	}
 	w.Header().Set("ETag", fileVersion(data))
 	reply.JSON(w, http.StatusOK, savedResponse{Status: "ok"})
+}
+
+// replaceDrawing keeps the permissions of the file.
+func replaceDrawing(file string, data []byte) error {
+	perm := fs.FileMode(0o644)
+	if info, err := os.Stat(file); err == nil {
+		perm = info.Mode().Perm()
+	}
+	return wholefile.Write(file, data, perm)
 }
 
 // SaveDrawingBeside saves the drawing in the body as another version of the one in the address,

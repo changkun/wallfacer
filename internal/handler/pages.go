@@ -80,7 +80,7 @@ func (b *Board) ExplorerPage(w http.ResponseWriter, r *http.Request) {
 		refuse(w, r, refused)
 		return
 	}
-	folder, name := filepath.Split(path.Real)
+	folder, name := filepath.Split(path.Real())
 	if !page.IsWebPage(name) {
 		fail(w, r, failNoWebPage, nil)
 		return

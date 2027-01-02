@@ -4,6 +4,9 @@
 package core
 
 import (
+	"crypto/sha256"
+	"fmt"
+	"io/fs"
 	"slices"
 	"strings"
 )
@@ -31,11 +34,11 @@ func (b *Board) ValidatedExpandedDirs(raw string) []string {
 			continue
 		}
 		for _, folder := range folders {
-			resolved, err := isWithinWorkspace(p, folder)
-			if err != nil {
+			path, refused := b.pathWithin(p, folder)
+			if refused != nil {
 				continue
 			}
-			if !seen[resolved] {
+			if resolved := path.Real(); !seen[resolved] {
 				seen[resolved] = true
 				out = append(out, resolved)
 			}
@@ -46,4 +49,44 @@ func (b *Board) ValidatedExpandedDirs(raw string) []string {
 		}
 	}
 	return out
+}
+
+// FolderChanges returns what tells which folders are not as they were at the last call, of the
+// workspace and of those that open names, see [Board.ValidatedExpandedDirs]. The folders are read
+// again each time, so a workspace that this user can no longer see is not named.
+func (b *Board) FolderChanges(open string) (changed func() []string) {
+	last := map[string]string{}
+	return func() []string {
+		now := map[string]string{}
+		var changed []string
+		for _, folder := range slices.Concat(b.Folders(), b.ValidatedExpandedDirs(open)) {
+			if _, seen := now[folder]; seen {
+				continue
+			}
+			now[folder] = folderFingerprint(b.place.Files(folder))
+			if now[folder] != last[folder] {
+				changed = append(changed, folder)
+			}
+		}
+		last = now
+		return changed
+	}
+}
+
+// folderFingerprint stands for the names, sizes and times of what is in a
+// folder. It is empty for one that cannot be read.
+func folderFingerprint(in fs.FS) string {
+	entries, err := fs.ReadDir(in, ".")
+	if err != nil {
+		return ""
+	}
+	hash := sha256.New()
+	for _, e := range entries {
+		info, err := e.Info()
+		if err != nil {
+			continue // it was deleted since the folder was read
+		}
+		_, _ = fmt.Fprintf(hash, "%s:%v:%d:%d;", e.Name(), e.IsDir(), info.Size(), info.ModTime().UnixNano())
+	}
+	return string(hash.Sum(nil))
 }

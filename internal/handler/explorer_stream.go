@@ -5,31 +5,19 @@ package handler
 
 import (
 	"context"
-	"crypto/sha256"
 	"fmt"
-	"maps"
+	"io/fs"
 	"net/http"
-	"os"
-	"path/filepath"
-	"slices"
 	"time"
-
-	"github.com/fsnotify/fsnotify"
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/sse"
 )
 
-const (
-	// explorerFileDebounce joins the events of one save, which writes a
-	// temporary file and renames it.
-	explorerFileDebounce = 150 * time.Millisecond
-
-	// explorerPollInterval is how often a stream looks for changes itself. For a
-	// file it is only for the events that a system does not report.
-	explorerPollInterval = 3 * time.Second
-)
+// explorerPollInterval is how often a stream looks for changes itself. For a
+// file it is only for the events that a system does not report.
+const explorerPollInterval = 3 * time.Second
 
 // Events of the two streams.
 //
@@ -54,71 +42,25 @@ func (b *Board) ExplorerStream(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	// The folders are read again each time, so a workspace that this user can
-	// no longer see is not named.
-	open := r.URL.Query().Get("paths")
-	folders := func() []string {
-		return slices.Concat(b.Folders(), b.ValidatedExpandedDirs(open))
-	}
-	watch := folderWatch{}
-	watch.changed(folders())
+	changed := b.FolderChanges(r.URL.Query().Get("paths"))
+	changed()
 	if err := stream.Event("connected", []byte("{}")); err != nil {
 		return
 	}
 	streamChanges(r.Context(), stream, nil, func(context.Context) error {
-		if changed := watch.changed(folders()); len(changed) > 0 {
-			return stream.JSON("refresh", foldersChangedEvent{Paths: changed})
+		if folders := changed(); len(folders) > 0 {
+			return stream.JSON("refresh", foldersChangedEvent{Paths: folders})
 		}
 		return nil
 	})
 }
 
-// folderWatch has what was in each folder the last time.
-type folderWatch map[string]string
-
-// changed returns the folders whose content is not the one of the last call, and
-// forgets the others that it knew.
-func (f folderWatch) changed(folders []string) []string {
-	last := make(folderWatch, len(folders))
-	var changed []string
-	for _, folder := range folders {
-		if _, seen := last[folder]; seen {
-			continue
-		}
-		last[folder] = folderFingerprint(folder)
-		if last[folder] != f[folder] {
-			changed = append(changed, folder)
-		}
-	}
-	clear(f)
-	maps.Copy(f, last)
-	return changed
-}
-
-// folderFingerprint stands for the names, sizes and times of what is in a
-// folder. It is empty for one that cannot be read.
-func folderFingerprint(folder string) string {
-	entries, err := os.ReadDir(folder)
-	if err != nil {
-		return ""
-	}
-	hash := sha256.New()
-	for _, e := range entries {
-		info, err := e.Info()
-		if err != nil {
-			continue // it was deleted since the folder was read
-		}
-		_, _ = fmt.Fprintf(hash, "%s:%v:%d:%d;", e.Name(), e.IsDir(), info.Size(), info.ModTime().UnixNano())
-	}
-	return string(hash.Sum(nil))
-}
-
-// fileFingerprint returns a size:mtime fingerprint of the file at path, or ""
+// fileFingerprint returns a size:mtime fingerprint of a file, or ""
 // if it is missing or unreadable. A change in either field (a write replaces
 // both via atomic rename) yields a different fingerprint, so equality means
 // "no observable content change" — chmod and atime touches are ignored.
-func fileFingerprint(path string) string {
-	info, err := os.Stat(path)
+func fileFingerprint(in fs.FS, name string) string {
+	info, err := fs.Stat(in, name)
 	if err != nil {
 		return ""
 	}
@@ -142,61 +84,24 @@ func (b *Board) ExplorerFileStream(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, stop := context.WithCancel(r.Context())
 	defer stop()
-	events := watchFile(ctx, path.Real)
+	events, err := path.Files.Watch(ctx, path.Name)
+	if err != nil {
+		logger.Handler.Warn("explorer: watch a file; changes are seen later", "path", path.Real(), "err", err)
+	}
 	// The browser reads the file when it hears "connected", so every change
 	// after that must differ from this fingerprint.
-	last := fileFingerprint(path.Real)
+	last := fileFingerprint(path.Files, path.Name)
 	if err := stream.Event("connected", []byte("{}")); err != nil {
 		return
 	}
 	streamChanges(ctx, stream, events, func(context.Context) error {
-		now := fileFingerprint(path.Real)
+		now := fileFingerprint(path.Files, path.Name)
 		if now == last {
 			return nil
 		}
 		last = now
 		return stream.JSON("changed", fileChangedEvent{Path: path.Named})
 	})
-}
-
-// watchFile sends a value after each write to the file, until ctx ends. It
-// watches the folder, because a save replaces the file. It returns nil when the
-// system cannot watch.
-func watchFile(ctx context.Context, path string) <-chan struct{} {
-	watcher, err := fsnotify.NewWatcher()
-	if err == nil {
-		if err = watcher.Add(filepath.Dir(path)); err != nil {
-			_ = watcher.Close() // nothing is watched
-		}
-	}
-	if err != nil {
-		logger.Handler.Warn("explorer: watch a file; changes are seen later", "path", path, "err", err)
-		return nil
-	}
-	written := make(chan struct{}, 1)
-	go func() {
-		defer func() { _ = watcher.Close() }()
-		var settled <-chan time.Time
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case event := <-watcher.Events:
-				if filepath.Base(event.Name) == filepath.Base(path) {
-					settled = time.After(explorerFileDebounce)
-				}
-			case err := <-watcher.Errors:
-				logger.Handler.Warn("explorer: watch a file", "path", path, "err", err)
-			case <-settled:
-				settled = nil
-				select {
-				case written <- struct{}{}:
-				default: // the last one was not looked at yet
-				}
-			}
-		}
-	}()
-	return written
 }
 
 // streamChanges calls report at regular intervals and on every event, and keeps

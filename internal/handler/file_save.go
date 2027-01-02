@@ -9,12 +9,10 @@ import (
 	"encoding/hex"
 	"errors"
 	"io/fs"
-	"os"
 	"sync"
 	"unicode/utf8"
 
 	"latere.ai/x/wallfacer/internal/failure"
-	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
 // A file that a person edits in the console is answered with its version in the
@@ -43,17 +41,12 @@ func fileVersion(data []byte) string {
 // saveMu makes the check of a version and the write that follows one step.
 var saveMu sync.Mutex
 
-// saveFile replaces the content of a text file and keeps its permissions. It
-// returns errFileChanged when startedFrom is a version and not the one on disk.
-func saveFile(path string, data []byte, startedFrom string) error {
+// saveIn writes a text in the place of the one that read returns, which need not exist. It returns
+// errFileChanged when startedFrom is a version and not the one of that text.
+func saveIn(startedFrom string, read func() ([]byte, error), write func() error) error {
 	saveMu.Lock()
 	defer saveMu.Unlock()
-	perm := fs.FileMode(0o644)
-	info, err := os.Stat(path)
-	if err == nil {
-		perm = info.Mode().Perm()
-	}
-	old, err := wholefile.Read(path)
+	old, err := read()
 	switch {
 	case err != nil && !errors.Is(err, fs.ErrNotExist):
 		return err
@@ -62,5 +55,5 @@ func saveFile(path string, data []byte, startedFrom string) error {
 	case startedFrom != "" && startedFrom != fileVersion(old):
 		return errFileChanged
 	}
-	return wholefile.Write(path, data, perm)
+	return write()
 }

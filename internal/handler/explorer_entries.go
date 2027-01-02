@@ -7,13 +7,11 @@ import (
 	"errors"
 	"io/fs"
 	"net/http"
-	"os"
 	"path/filepath"
-	"strings"
-	"syscall"
 
 	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/failure"
+	"latere.ai/x/wallfacer/internal/place"
 )
 
 // A person makes, renames and deletes the files and folders of a workspace here. Only the disk
@@ -35,14 +33,22 @@ var (
 
 // answerChanged answers a request that has changed an entry, or has not because of err.
 func answerChanged(w http.ResponseWriter, r *http.Request, err error) {
+	_, nameTooLong := errors.AsType[*place.NameTooLong](err)
+	_, halfDeleted := errors.AsType[*place.HalfDeleted](err)
 	switch {
 	case err == nil:
 		w.WriteHeader(http.StatusNoContent)
+	case halfDeleted: // whatever the reason is
+		fail(w, r, failFolderHalfDeleted, err)
+	case errors.Is(err, place.ErrNotEmpty):
+		fail(w, r, failFolderNotEmpty, nil)
+	case errors.Is(err, place.ErrHasRepository):
+		fail(w, r, failFolderHasRepository, nil)
 	case errors.Is(err, fs.ErrNotExist):
 		fail(w, r, core.FailFileNotFound, nil)
 	case errors.Is(err, fs.ErrExist):
 		fail(w, r, failEntryExists, nil)
-	case errors.Is(err, syscall.ENAMETOOLONG):
+	case nameTooLong:
 		fail(w, r, core.FailEntryName, err)
 	default:
 		fail(w, r, failEntryNotChanged, err)
@@ -67,19 +73,11 @@ func (b *Board) ExplorerCreate(w http.ResponseWriter, r *http.Request) {
 		refuse(w, r, refused)
 		return
 	}
-	answerChanged(w, r, made.Change(r.Context(), func(root *os.Root) error {
-		if req.Type == "dir" {
-			return root.Mkdir(made.Path, 0o755)
-		}
-		file, err := root.OpenFile(made.Path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
-		if errors.Is(err, syscall.EISDIR) { // only Windows tells a folder with this name from a file
-			return fs.ErrExist
-		}
-		if err != nil {
-			return err
-		}
-		return file.Close()
-	}))
+	if req.Type == "dir" {
+		answerChanged(w, r, made.Files.MakeFolder(r.Context(), made.Name))
+		return
+	}
+	answerChanged(w, r, made.Files.MakeFile(r.Context(), made.Name))
 }
 
 type renameEntryRequest struct {
@@ -104,21 +102,7 @@ func (b *Board) ExplorerRename(w http.ResponseWriter, r *http.Request) {
 		refuse(w, r, refused)
 		return
 	}
-	answerChanged(w, r, from.Change(r.Context(), func(root *os.Root) error {
-		// A system replaces a file by itself, also where it has nothing to do with this one.
-		is, err := root.Lstat(from.Path)
-		if err != nil {
-			return err
-		}
-		if there, err := root.Lstat(to.Path); err == nil {
-			// A disk that does not tell capitals apart finds the file itself by its new name.
-			itself := os.SameFile(is, there) && strings.EqualFold(from.Path, to.Path)
-			if !itself {
-				return fs.ErrExist
-			}
-		}
-		return root.Rename(from.Path, to.Path)
-	}))
+	answerChanged(w, r, from.Files.Rename(r.Context(), from.Name, to.Name))
 }
 
 // ExplorerDelete deletes the file or folder at ?path= for good. A folder that is not empty goes
@@ -130,26 +114,5 @@ func (b *Board) ExplorerDelete(w http.ResponseWriter, r *http.Request) {
 		refuse(w, r, refused)
 		return
 	}
-	err := gone.Change(r.Context(), func(root *os.Root) error { return root.Remove(gone.Path) })
-	if !errors.Is(err, fs.ErrExist) { // the system says so of a folder that has something in it
-		answerChanged(w, r, err)
-		return
-	}
-	if query.Get("contents") != "true" {
-		fail(w, r, failFolderNotEmpty, nil)
-		return
-	}
-	switch has, err := gone.HasRepository(r.Context()); {
-	case err != nil:
-		fail(w, r, failEntryNotChanged, err)
-		return
-	case has:
-		fail(w, r, failFolderHasRepository, nil)
-		return
-	}
-	if err := gone.Change(r.Context(), func(root *os.Root) error { return root.RemoveAll(gone.Path) }); err != nil {
-		fail(w, r, failFolderHalfDeleted, err)
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
+	answerChanged(w, r, gone.Files.Delete(r.Context(), gone.Name, query.Get("contents") == "true"))
 }

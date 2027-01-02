@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"path"
 	"path/filepath"
 	"slices"
@@ -20,7 +19,6 @@ import (
 	"latere.ai/x/wallfacer/internal/comments"
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
@@ -76,11 +74,11 @@ func (b *Board) textOf(t comments.Thread) (text string, below int) {
 	if refused != nil {
 		return "", 0
 	}
-	info, err := os.Stat(file.Real)
+	info, err := file.Files.Stat(file.Name)
 	if err != nil || !info.Mode().IsRegular() || info.Size() > constants.ExplorerMaxFileSize {
 		return "", 0
 	}
-	data, err := wholefile.Read(file.Real)
+	data, err := file.Files.ReadFile(file.Name)
 	if err != nil {
 		return "", 0
 	}
@@ -96,7 +94,7 @@ func (b *Board) textOf(t comments.Thread) (text string, below int) {
 func (b *Board) fileOf(t comments.Thread) (ExplorerPath, *Refusal) {
 	if spec.Is(t.Path) {
 		if f, found := b.findSpec(t.Folder, t.Path); found {
-			return pathOfSpecFile(f)
+			return b.pathOfSpecFile(f)
 		}
 	}
 	return b.FindPath(filepath.Join(t.Folder, filepath.FromSlash(t.Path)), t.Folder)

@@ -10,8 +10,7 @@ import (
 	"errors"
 	"io/fs"
 	"net/http"
-	"os"
-	"path/filepath"
+	slashpath "path"
 	"slices"
 	"strconv"
 	"strings"
@@ -21,7 +20,6 @@ import (
 	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/page"
-	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
@@ -52,7 +50,7 @@ func (b *Board) findFile(r *http.Request) (core.ExplorerPath, fs.FileInfo, *core
 	if refused != nil {
 		return path, nil, refused
 	}
-	info, err := os.Stat(path.Real)
+	info, err := path.Files.Stat(path.Name)
 	switch {
 	case err != nil:
 		return path, nil, core.UnreadableFile(err)
@@ -78,11 +76,11 @@ func (b *Board) ExplorerTree(w http.ResponseWriter, r *http.Request) {
 		refuse(w, r, refused)
 		return
 	}
-	if info, err := os.Stat(path.Real); err == nil && !info.IsDir() {
+	if info, err := path.Files.Stat(path.Name); err == nil && !info.IsDir() {
 		fail(w, r, failFileNotFolder, nil)
 		return
 	}
-	entries, err := os.ReadDir(path.Real)
+	entries, err := path.Files.ReadDir(path.Name)
 	if err != nil {
 		refuse(w, r, core.UnreadableFile(err))
 		return
@@ -144,7 +142,7 @@ func (b *Board) ExplorerReadFile(w http.ResponseWriter, r *http.Request) {
 		failWith(w, r, failFileTooLarge, nil, map[string]any{"size": info.Size(), "max": limit})
 		return
 	}
-	data, err := wholefile.Read(path.Real)
+	data, err := path.Files.ReadFile(path.Name)
 	if err != nil {
 		refuse(w, r, core.UnreadableFile(err))
 		return
@@ -195,17 +193,20 @@ func (b *Board) ExplorerWriteFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// A link can lead into the folder of git under another name.
-	if place.IsGitPath(path.Named) || place.IsGitPath(path.Real) {
+	if place.IsGitPath(path.Named) || place.IsGitPath(path.Real()) {
 		fail(w, r, core.FailFileProtected, nil)
 		return
 	}
-	if _, err := os.Stat(filepath.Dir(path.Real)); errors.Is(err, fs.ErrNotExist) {
+	if _, err := path.Files.Stat(slashpath.Dir(path.Name)); errors.Is(err, fs.ErrNotExist) {
 		fail(w, r, failFileFolderMissing, nil)
 		return
 	}
 
 	data := []byte(req.Content)
-	switch err := saveFile(path.Real, data, r.Header.Get("If-Match")); {
+	err := saveIn(r.Header.Get("If-Match"),
+		func() ([]byte, error) { return path.Files.ReadFile(path.Name) },
+		func() error { return path.Files.Write(path.Name, data) })
+	switch {
 	case errors.Is(err, errFileChanged):
 		fail(w, r, failFileChanged, nil)
 		return
@@ -219,7 +220,7 @@ func (b *Board) ExplorerWriteFile(w http.ResponseWriter, r *http.Request) {
 	// A page that Wallfacer keeps is in no repository, also when the folder of its data lies in
 	// one of the person. A file is saved, whether or not git takes the commit.
 	if path.Repository != "" {
-		b.CommitExplorerWrite(context.WithoutCancel(r.Context()), path.Repository, path.Real)
+		b.CommitExplorerWrite(context.WithoutCancel(r.Context()), path.Repository, path.Real())
 	}
 
 	w.Header().Set("ETag", fileVersion(data))

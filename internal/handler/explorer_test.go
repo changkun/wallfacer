@@ -350,7 +350,7 @@ func TestExplorerWriteFile_Success(t *testing.T) {
 	h, ws := newTestHandlerWithWorkspaces(t)
 
 	fp := filepath.Join(ws, "hello.txt")
-	// Create the file first so core.isWithinWorkspace can resolve it.
+	// Create the file first so that it can be located.
 	if err := os.WriteFile(fp, []byte("old"), 0644); err != nil {
 		t.Fatal(err)
 	}
@@ -885,20 +885,20 @@ func TestFileFingerprint_ChangesOnWrite(t *testing.T) {
 	dir := t.TempDir()
 	fp := filepath.Join(dir, "spec.md")
 
-	if got := fileFingerprint(fp); got != "" {
+	if got := fileFingerprint(os.DirFS(dir), "spec.md"); got != "" {
 		t.Errorf("missing file: expected empty fingerprint, got %q", got)
 	}
 
 	if err := os.WriteFile(fp, []byte("v1"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	first := fileFingerprint(fp)
+	first := fileFingerprint(os.DirFS(dir), "spec.md")
 	if first == "" {
 		t.Fatal("existing file: expected non-empty fingerprint")
 	}
 
 	atomicWrite(t, fp, "v2-different-length")
-	second := fileFingerprint(fp)
+	second := fileFingerprint(os.DirFS(dir), "spec.md")
 	if second == "" {
 		t.Fatal("rewritten file: expected non-empty fingerprint")
 	}
@@ -909,7 +909,7 @@ func TestFileFingerprint_ChangesOnWrite(t *testing.T) {
 	if err := os.Remove(fp); err != nil {
 		t.Fatal(err)
 	}
-	if got := fileFingerprint(fp); got != "" {
+	if got := fileFingerprint(os.DirFS(dir), "spec.md"); got != "" {
 		t.Errorf("removed file: expected empty fingerprint, got %q", got)
 	}
 }

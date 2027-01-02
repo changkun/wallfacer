@@ -4,19 +4,13 @@
 package core
 
 import (
-	"context"
-	"fmt"
-	"io/fs"
-	"os"
+	"path"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"unicode/utf16"
 
-	"latere.ai/x/pkg/relpath"
-
 	"latere.ai/x/wallfacer/internal/failure"
-	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 	"latere.ai/x/wallfacer/internal/place"
 )
 
@@ -32,8 +26,8 @@ var (
 // way to it are resolved and it is not itself, so that a link is renamed or deleted and never
 // what it leads to.
 type Entry struct {
-	workspace string // the folder of the workspace, without links
-	Path      string // from there on
+	Files place.Files // of the folder of the workspace, without links
+	Name  string      // from there on
 }
 
 // FindEntry finds what a request names in a folder of the workspace, which need not exist, and
@@ -50,34 +44,27 @@ func (b *Board) FindEntry(folder, name, workspace string) (Entry, *Refusal) {
 	case b.HasFolder(filepath.Join(folder, name)):
 		return Entry{}, &Refusal{Failure: failEntryIsRoot}
 	}
-	folder, err := isWithinWorkspace(folder, workspace)
+	at, err := b.place.Files(workspace).Locate(folder)
 	if err != nil {
 		return Entry{}, &Refusal{Failure: FailFileOutside, Cause: err}
 	}
-	workspace, err = filepath.EvalSymlinks(workspace)
-	if err != nil {
-		return Entry{}, UnreadableFile(err)
-	}
-	whole := filepath.Join(folder, name)
+	at.Name = path.Join(at.Name, name)
+	whole := filepath.Join(at.Folder, filepath.FromSlash(at.Name))
 	if place.IsGitPath(whole) {
 		return Entry{}, &Refusal{Failure: FailFileProtected}
 	}
 	// One folder of the workspace can be in another one.
 	for _, own := range b.Folders() {
-		if holds, err := relpath.Contains(whole, own); err == nil && holds {
+		if _, err := b.place.Files(whole).Locate(own); err == nil {
 			return Entry{}, &Refusal{Failure: failEntryIsRoot}
 		}
 	}
-	path, err := filepath.Rel(workspace, whole)
-	if err != nil {
-		return Entry{}, &Refusal{Failure: FailFileOutside, Cause: err}
-	}
-	return Entry{workspace: workspace, Path: path}, nil
+	return Entry{Files: b.place.Files(at.Folder), Name: at.Name}, nil
 }
 
 // FindEntryAt is [Board.FindEntry] for a whole path.
-func (b *Board) FindEntryAt(path, workspace string) (Entry, *Refusal) {
-	folder, name := filepath.Split(path)
+func (b *Board) FindEntryAt(whole, workspace string) (Entry, *Refusal) {
+	folder, name := filepath.Split(whole)
 	return b.FindEntry(folder, name, workspace)
 }
 
@@ -99,34 +86,4 @@ func isEntryName(name string) bool {
 	}
 	return name != "." && filepath.IsLocal(name) &&
 		!strings.ContainsFunc(name, func(r rune) bool { return r < ' ' || strings.ContainsRune(never, r) })
-}
-
-// Change does something in the folder of the workspace. Whatever a path becomes meanwhile, it
-// leads to nothing outside of it.
-func (e Entry) Change(ctx context.Context, do func(*os.Root) error) error {
-	root, err := os.OpenRoot(e.workspace)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = root.Close() }() // nothing was written through it
-	_, err = wholefile.WhenFree(ctx.Done(), func() (struct{}, error) { return struct{}{}, do(root) })
-	return err
-}
-
-// HasRepository reports whether there is git's own data in a folder: a repository in it, or a
-// working copy.
-func (e Entry) HasRepository(ctx context.Context) (has bool, err error) {
-	err = e.Change(ctx, func(root *os.Root) error {
-		return fs.WalkDir(root.FS(), filepath.ToSlash(e.Path), func(path string, _ fs.DirEntry, err error) error {
-			switch {
-			case err != nil:
-				return fmt.Errorf("look into %s: %w", path, err)
-			case place.IsGitPath(path):
-				has = true
-				return fs.SkipAll
-			}
-			return ctx.Err()
-		})
-	})
-	return has, err
 }
