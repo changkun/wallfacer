@@ -43,10 +43,6 @@ type ScaffoldOptions struct {
 	// "unknown" when it has none.
 	Author string
 
-	// DependsOn is an optional list of spec paths to seed the
-	// frontmatter's depends_on list. Empty renders as "depends_on: []".
-	DependsOn []string
-
 	// Now is the timestamp used for the `created` and `updated`
 	// frontmatter fields. Zero means time.Now(). Tests inject a fixed
 	// value here so generated content is stable.
@@ -76,12 +72,12 @@ func Scaffold(opts ScaffoldOptions) (string, error) {
 	if err := opts.complete(); err != nil {
 		return "", err
 	}
-	content := RenderSkeleton(opts.Title, opts.Status, opts.Effort, opts.Author, opts.DependsOn, opts.Now)
+	content := RenderSkeleton(opts.Title, opts.Status, opts.Effort, opts.Author, opts.Now)
 	if text := strings.TrimSpace(opts.Body); text != "" {
 		if !strings.HasPrefix(text, "# ") {
 			text = "# " + opts.Title + "\n\n" + text
 		}
-		content = renderFrontmatter(opts.Title, opts.Status, opts.Effort, opts.Author, opts.DependsOn, opts.Now) + "\n" + text + "\n"
+		content = renderFrontmatter(opts.Title, opts.Status, opts.Effort, opts.Author, opts.Now) + "\n" + text + "\n"
 	}
 	path := opts.Place.File(opts.Path)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -200,11 +196,10 @@ func (p Place) author() string {
 // RenderSkeleton produces the full file content — frontmatter plus a
 // minimal body skeleton. Exposed so callers that want the generated
 // bytes without writing to disk (tests, dry-runs) can reuse the same
-// renderer. dependsOn nil/empty renders as `depends_on: []`; non-empty
-// renders as a YAML list.
-func RenderSkeleton(title string, status Status, effort Effort, author string, dependsOn []string, now time.Time) string {
+// renderer.
+func RenderSkeleton(title string, status Status, effort Effort, author string, now time.Time) string {
 	var b strings.Builder
-	b.WriteString(renderFrontmatter(title, status, effort, author, dependsOn, now))
+	b.WriteString(renderFrontmatter(title, status, effort, author, now))
 	b.WriteString("\n")
 	b.WriteString("# " + title + "\n\n")
 	b.WriteString("## Problem\n\n")
@@ -219,21 +214,14 @@ func RenderSkeleton(title string, status Status, effort Effort, author string, d
 // renderFrontmatter produces just the `---`-delimited YAML frontmatter block
 // (ending in "---\n", no trailing blank line). Shared by [RenderSkeleton] (new
 // specs) and [InjectFrontmatter] (migrating frontmatter-less files), so both
-// emit byte-identical frontmatter. dependsOn nil/empty renders `depends_on: []`.
-func renderFrontmatter(title string, status Status, effort Effort, author string, dependsOn []string, now time.Time) string {
+// emit byte-identical frontmatter.
+func renderFrontmatter(title string, status Status, effort Effort, author string, now time.Time) string {
 	date := now.Format("2006-01-02")
 	var b strings.Builder
 	b.WriteString("---\n")
 	b.WriteString("title: " + yamlScalar(title) + "\n")
 	b.WriteString("status: " + string(status) + "\n")
-	if len(dependsOn) == 0 {
-		b.WriteString("depends_on: []\n")
-	} else {
-		b.WriteString("depends_on:\n")
-		for _, d := range dependsOn {
-			b.WriteString("  - " + d + "\n")
-		}
-	}
+	b.WriteString("depends_on: []\n")
 	b.WriteString("affects: []\n")
 	b.WriteString("effort: " + string(effort) + "\n")
 	b.WriteString("created: " + date + "\n")

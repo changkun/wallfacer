@@ -223,29 +223,6 @@ func TestScaffold_ForceOverwrites(t *testing.T) {
 	}
 }
 
-func TestScaffold_DependsOnList(t *testing.T) {
-	scaffoldChdir(t)
-	path := "specs/local/deps.md"
-
-	_, err := Scaffold(ScaffoldOptions{
-		Place:     In(computer.New(), ".", Usual),
-		Path:      path,
-		DependsOn: []string{"specs/foundations/a.md", "specs/foundations/b.md"},
-		Now:       fixedNow,
-	})
-	if err != nil {
-		t.Fatalf("Scaffold: %v", err)
-	}
-	data, _ := os.ReadFile(path)
-	body := string(data)
-	if !strings.Contains(body, "depends_on:\n  - specs/foundations/a.md\n  - specs/foundations/b.md\n") {
-		t.Errorf("expected depends_on YAML list, got:\n%s", body)
-	}
-	if strings.Contains(body, "depends_on: []") {
-		t.Errorf("depends_on should not be rendered as empty list when DependsOn is set")
-	}
-}
-
 // TestScaffold_ValidatesViaSpecValidate is the contract test: the
 // scaffold output, parsed back via ParseFile + validateSpec, must pass
 // with zero errors. Guards against drift between the skeleton template
@@ -334,7 +311,7 @@ func TestRenderSkeleton_UnsafeTitleRoundTrips(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got := RenderSkeleton(tc.title, StatusVague, EffortMedium, "Test User", nil, fixedNow)
+			got := RenderSkeleton(tc.title, StatusVague, EffortMedium, "Test User", fixedNow)
 			s, err := ParseBytes([]byte(got), "specs/local/x.md")
 			if err != nil {
 				t.Fatalf("ParseBytes returned error for title %q: %v\nrendered:\n%s", tc.title, err, got)

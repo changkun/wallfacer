@@ -42,7 +42,7 @@ func withHeader(text, path string, opts ScaffoldOptions) (string, error) {
 		now = time.Now()
 	}
 	status, effort := cmp.Or(opts.Status, StatusDrafted), cmp.Or(opts.Effort, EffortMedium)
-	return renderFrontmatter(title, status, effort, author, opts.DependsOn, now) + "\n" + content, nil
+	return renderFrontmatter(title, status, effort, author, now) + "\n" + content, nil
 }
 
 // withFields returns the text of a spec with other values for fields of its header. The body and
