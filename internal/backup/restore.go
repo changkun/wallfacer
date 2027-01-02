@@ -136,7 +136,8 @@ type restore struct {
 
 // unpack writes a file of the backup beside its place.
 func (r *restore) unpack(f *zip.File) error {
-	// An earlier version can have saved what is left out today.
+	// What a backup leaves out is not put back either: who has packed it again by hand can
+	// have added it. The settings come always, without the keys if the backup has none.
 	if isFolder(f) || f.Name == manifestName || f.Name != settingsName && isLeftOut(f.Name, r.secrets) {
 		return nil
 	}

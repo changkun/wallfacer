@@ -63,8 +63,6 @@ func (e *Edge) endpoints(all http.Handler, docs *handler.Docs) map[string]endpoi
 func (e *Edge) ownEndpoints() map[string]endpoint {
 	h := e.api
 	return map[string]endpoint{
-		// Administration. A server without sign-in has nobody to tell apart.
-
 		// The windows and the terminal of this computer.
 		"PickFolder":       {serve: PickFolder},
 		"OpenFolder":       {board: OpenFolder},
