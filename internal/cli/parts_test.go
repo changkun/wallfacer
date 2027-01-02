@@ -4,8 +4,13 @@
 package cli_test
 
 import (
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"os/exec"
+	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -35,6 +40,7 @@ func TestParts(t *testing.T) {
 	t.Run("the core knows of no request", func(t *testing.T) { theCoreKnowsOfNoRequest(t, all) })
 	t.Run("the core signs nobody in", func(t *testing.T) { theCoreSignsNobodyIn(t, all) })
 	t.Run("the code is reached through a place", func(t *testing.T) { theCodeIsReachedThroughAPlace(t, all) })
+	t.Run("the files of a folder are asked of a place", theFilesOfAFolderAreAskedOfAPlace)
 }
 
 // importsOf returns what each package of the module and of its dependencies
@@ -215,4 +221,89 @@ func theCodeIsReachedThroughAPlace(t *testing.T, all map[string][]string) {
 			}
 		}
 	}
+}
+
+// ownFiles are the sources that open files themselves, and why no place is asked for these.
+var ownFiles = map[string]string{
+	"handler/pages.go":       "a page and what it loads, sent piece by piece from the folder of its ticket, and no link leads out of it",
+	"handler/whiteboard.go":  "the drawings, which are data of Wallfacer",
+	"specplace/specplace.go": "the folder of the app for specs, with a record of whose they are, which is data of Wallfacer",
+}
+
+// The files in the folders of a person are where the code is. So neither the core nor what answers a
+// request opens one, and what reads and writes specs does not either.
+func theFilesOfAFolderAreAskedOfAPlace(t *testing.T) {
+	// opens reports whether a name of a package looks at the disk. These packages have others that
+	// take a path for a text or are an error.
+	opens := func(pkg, name string) bool {
+		switch pkg {
+		case "os":
+			return !slices.Contains([]string{"Environ", "ErrExist", "ErrNotExist", "Getenv"}, name)
+		case "path/filepath":
+			return slices.Contains([]string{"EvalSymlinks", "Glob", "Walk", "WalkDir"}, name)
+		case "latere.ai/x/pkg/relpath":
+			return name == "Contains" // it follows links
+		}
+		return slices.Contains([]string{"github.com/fsnotify/fsnotify", module + "internal/pkg/folderlist", module + "internal/pkg/wholefile"}, pkg)
+	}
+	own := map[string]bool{}
+	for _, pkg := range []string{"core", "handler", "spec", "specplace"} {
+		files, err := filepath.Glob(filepath.Join("..", pkg, "*.go"))
+		if err != nil || len(files) == 0 {
+			t.Fatalf("no source of %s was found: %v", pkg, err)
+		}
+		for _, file := range files {
+			if strings.HasSuffix(file, "_test.go") {
+				continue
+			}
+			name := pkg + "/" + filepath.Base(file)
+			for _, used := range usedIn(t, file) {
+				if !opens(used.pkg, used.name) {
+					continue
+				}
+				own[name] = true
+				if ownFiles[name] == "" {
+					t.Errorf("%s uses %s of %s; the files of a folder are behind internal/place", name, used.name, used.pkg)
+				}
+			}
+		}
+	}
+	for name := range ownFiles {
+		if !own[name] {
+			t.Errorf("%s opens no file any more; take it out of the list", name)
+		}
+	}
+}
+
+// A use is a name of another package in a source.
+type use struct{ pkg, name string }
+
+func usedIn(t *testing.T, path string) []use {
+	t.Helper()
+	file, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.SkipObjectResolution)
+	if err != nil {
+		t.Fatal(err)
+	}
+	imports := map[string]string{}
+	for _, imp := range file.Imports {
+		pkg, err := strconv.Unquote(imp.Path.Value)
+		if err != nil {
+			t.Fatal(err)
+		}
+		name := pkg[strings.LastIndex(pkg, "/")+1:]
+		if imp.Name != nil {
+			name = imp.Name.Name
+		}
+		imports[name] = pkg
+	}
+	var uses []use
+	ast.Inspect(file, func(n ast.Node) bool {
+		if selected, ok := n.(*ast.SelectorExpr); ok {
+			if of, ok := selected.X.(*ast.Ident); ok && imports[of.Name] != "" {
+				uses = append(uses, use{imports[of.Name], selected.Sel.Name})
+			}
+		}
+		return true
+	})
+	return uses
 }
