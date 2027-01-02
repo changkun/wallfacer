@@ -54,12 +54,12 @@ func TipsAt(ctx context.Context, repo, branch, upstream string) (place.Target, e
 	return at, err
 }
 
-// ForkPoint returns the commit that the work of a task in repo builds on. What comes after it
+// forkPoint returns the commit that the work of a task in repo builds on. What comes after it
 // is the work. It is the last commit of the target that the work contains, on this computer or
 // on the remote, or the one that the work was begun from or put on, if that is later: the
 // person can have taken commits out of the target meanwhile, which are not work. When the target
 // is gone altogether, everything since the beginning is work.
-func ForkPoint(ctx context.Context, task *store.Task, repo string) (string, error) {
+func forkPoint(ctx context.Context, task *store.Task, repo string) (string, error) {
 	if task.IsPart() {
 		return whereAPartBegins(ctx, task, repo)
 	}
@@ -75,7 +75,11 @@ func ForkPoint(ctx context.Context, task *store.Task, repo string) (string, erro
 	if head, err := gitref.Tip(ctx, worktree, "HEAD"); err == nil && head != "" && head == start {
 		return start, nil // nothing is committed, so the target can have no later one of it
 	}
-	all, err := OnTarget(ctx, repo, worktree, branch, gitbranch.Upstream(ctx, repo, branch))
+	at, err := repository(repo).Target(ctx, branch)
+	if err != nil {
+		return "", err
+	}
+	all, err := targetsOf(ctx, worktree, at)
 	if err != nil {
 		return "", err
 	}
@@ -87,7 +91,7 @@ func ForkPoint(ctx context.Context, task *store.Task, repo string) (string, erro
 	return BeginningOf(ctx, worktree, start, all)
 }
 
-// whereAPartBegins is ForkPoint for a part, which goes on no branch of the person. Its work builds
+// whereAPartBegins is forkPoint for a part, which goes on no branch of the person. Its work builds
 // on the commit of its lead that its copy was made from, or on a later one that its agent was asked
 // to put it on.
 func whereAPartBegins(ctx context.Context, part *store.Task, repo string) (string, error) {
@@ -98,18 +102,14 @@ func whereAPartBegins(ctx context.Context, part *store.Task, repo string) (strin
 	return BeginningOf(ctx, workcopy.At(part.WorktreePaths[repo]), start, []string{cmp.Or(part.BaseCommitHashes[repo], start)})
 }
 
-// OnTarget returns the commits that the target is at: here, on the remote, and on the remote as
+// targetsOf returns the commits that a target is at: here, on the remote, and on the remote as
 // the working copy knows it. An agent can have fetched or pushed there itself.
-func OnTarget(ctx context.Context, repo, worktree, target, upstream string) (on []string, err error) {
-	theirs, err := TipsAt(ctx, repo, target, upstream)
+func targetsOf(ctx context.Context, worktree string, at place.Target) (on []string, err error) {
+	known, err := gitref.Tip(ctx, worktree, gitbranch.Remote(at.Follows))
 	if err != nil {
 		return nil, err
 	}
-	known, err := gitref.Tip(ctx, worktree, gitbranch.Remote(upstream))
-	if err != nil {
-		return nil, err
-	}
-	for _, tip := range []string{theirs.Here, theirs.Remote, known} {
+	for _, tip := range []string{at.Here, at.Remote, known} {
 		if tip != "" && !slices.Contains(on, tip) {
 			on = append(on, tip)
 		}
@@ -117,7 +117,7 @@ func OnTarget(ctx context.Context, repo, worktree, target, upstream string) (on 
 	return on, nil
 }
 
-// BeginningOf is [ForkPoint] for a working copy that was begun at start, and the commits that its
+// BeginningOf is forkPoint for a working copy that was begun at start, and the commits that its
 // target is at.
 func BeginningOf(ctx context.Context, worktree, start string, on []string) (string, error) {
 	head, err := gitref.Tip(ctx, worktree, "HEAD")
@@ -178,5 +178,51 @@ func (w work) builtOn(ctx context.Context, folder string) (string, error) {
 	if copied := w.task.WorktreePaths[folder]; foldercopy.Is(copied) {
 		return foldercopy.FirstCommit(ctx, copied)
 	}
-	return ForkPoint(ctx, w.task, folder)
+	return forkPoint(ctx, w.task, folder)
+}
+
+// OnTarget asks for the last commit only, as the history before it is on the target then as well.
+func (w work) OnTarget(ctx context.Context, folder string) (bool, error) {
+	at, err := w.Target(ctx, folder)
+	if err != nil {
+		return false, err
+	}
+	worktree := workcopy.At(w.task.WorktreePaths[folder])
+	on, err := targetsOf(ctx, worktree, at)
+	if err != nil || len(on) == 0 {
+		return false, err // without a target nothing says that the work is somewhere else
+	}
+	head, err := gitref.Tip(ctx, worktree, "HEAD")
+	if err != nil {
+		return false, err
+	}
+	fork, err := gitbranch.Fork(ctx, worktree, "HEAD", on...)
+	return err == nil && fork == head, err
+}
+
+func (w work) Incoming(ctx context.Context, folder, commit string) (int, error) {
+	if foldercopy.Is(w.task.WorktreePaths[folder]) {
+		return 0, nil
+	}
+	from, err := forkPoint(ctx, w.task, folder)
+	if err != nil {
+		return 0, err
+	}
+	_, came, err := gitbranch.Apart(ctx, folder, from, commit)
+	return came, err
+}
+
+func (w work) OnlyMerged(ctx context.Context, folder, head, before, after string) (bool, error) {
+	worktree := w.task.WorktreePaths[folder]
+	if foldercopy.Is(worktree) || head == "" {
+		return false, nil
+	}
+	on, err := forkPoint(ctx, w.task, folder)
+	if err != nil {
+		return false, err
+	}
+	if had, err := gitbranch.Has(ctx, worktree, head, on); err != nil || had {
+		return false, err
+	}
+	return gitbranch.OnlyMerged(ctx, worktree, head, before, on, after)
 }

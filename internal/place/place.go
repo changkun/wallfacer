@@ -108,6 +108,7 @@ func (r *Refused) Unwrap() error { return r.Err }
 // written again when an agent needs them.
 type Work interface {
 	CopiedWork
+	WorkToLand
 
 	// Patches are the changes in each folder, in the order of their paths and without those
 	// that the task left as they were: while there is a working copy what it has now, and

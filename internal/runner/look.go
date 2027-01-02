@@ -12,10 +12,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/hookfile"
 	"latere.ai/x/wallfacer/internal/look"
-	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
-	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 // lookPaths name the files whose changes a person looks at before the work of the home
@@ -29,22 +26,7 @@ func (r *Runner) ToLookAt(ctx context.Context, task *store.Task) ([]look.File, e
 	h := r.homeOf(task.ID)
 	var all []look.File
 	for _, folder := range slices.Sorted(maps.Keys(task.WorktreePaths)) {
-		paths, c := r.lookPaths(h, folder), workcopy.Copy{Folder: folder, Dir: task.WorktreePaths[folder]}
-		stands := r.place.Copy(folder, c.Dir).Stands(ctx)
-		if stands == place.Missing {
-			continue // it has landed there, or is lost, which the landing says
-		}
-		from, err := r.place.Work(task).Begins(ctx, folder)
-		if err != nil {
-			return nil, err
-		}
-		to := ""
-		if stands == place.Away {
-			if to, err = c.Content(ctx); err != nil {
-				return nil, err
-			}
-		}
-		files, err := look.Read(ctx, folder, workcopy.At(c.Dir), from, to, paths)
+		files, err := r.place.Work(task).LookAt(ctx, folder, "", r.lookPaths(h, folder)) // none where it has landed
 		if err != nil {
 			return nil, err
 		}
@@ -57,18 +39,10 @@ func (r *Runner) ToLookAt(ctx context.Context, task *store.Task) ([]look.File, e
 // lands and have not looked at as they are now: no person has accepted the work, or its
 // agent has changed it since.
 func (l *landing) wantLooks(ctx context.Context, task *store.Task, p *share) error {
-	paths := l.r.lookPaths(l.home, p.folder)
 	if p.empty || p.published || l.byMerge { // whoever merged it on the host has looked there
 		return nil
 	}
-	from := p.base
-	if p.plain {
-		var err error
-		if from, err = foldercopy.FirstCommit(ctx, p.worktree); err != nil {
-			return err
-		}
-	}
-	files, err := look.Read(ctx, p.folder, p.worktree, from, "", paths)
+	files, err := l.r.place.Work(task).LookAt(ctx, p.folder, p.base, l.r.lookPaths(l.home, p.folder))
 	if err != nil {
 		return err
 	}

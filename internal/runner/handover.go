@@ -20,7 +20,6 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/place"
-	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/teamboard"
 	"latere.ai/x/wallfacer/internal/workcopy"
@@ -97,39 +96,19 @@ func (r *Runner) pushWork(ctx context.Context, task *store.Task, folder string) 
 	if err != nil {
 		return teamboard.Work{}, err
 	}
-	upstream := gitbranch.Upstream(ctx, folder, target.Branch)
-	has, err := hasWork(ctx, folder, worktree, target.Branch, upstream)
-	if err != nil || !has {
+	if there, err := r.place.Work(task).OnTarget(ctx, folder); err != nil || there {
 		return teamboard.Work{}, err
 	}
 	head, err := r.place.Copy(folder, worktree).Deliver(ctx)
 	if err != nil {
 		return teamboard.Work{}, err
 	}
-	work := teamboard.Work{Branch: branchOf(task.ID) + "-" + short(head), Commit: head, Target: upstream}
+	work := teamboard.Work{Branch: branchOf(task.ID) + "-" + short(head), Commit: head, Target: target.Follows}
 	if p := task.Pulls[folder]; p.IsOpen() {
 		work.Branch = cmp.Or(p.Branch, task.BranchName)
 		work.Pull = &teamboard.Pull{ID: p.ID, Number: p.Number, URL: p.URL, Head: head}
 	}
 	return work, gitremote.Push(ctx, folder, head+":"+gitbranch.Local(work.Branch))
-}
-
-// hasWork reports whether a worktree has a commit that is not on its target, here or on the
-// remote.
-func hasWork(ctx context.Context, folder, worktree, target, upstream string) (bool, error) {
-	on, err := computer.OnTarget(ctx, folder, worktree, target, upstream)
-	if err != nil {
-		return false, err
-	}
-	if len(on) == 0 {
-		return true, nil // the target is gone, so nothing says that the work is somewhere else
-	}
-	head, err := gitref.Tip(ctx, worktree, "HEAD")
-	if err != nil {
-		return false, err
-	}
-	fork, err := gitbranch.Fork(ctx, worktree, "HEAD", on...)
-	return fork != head, err
 }
 
 // TakeUp makes the worktrees in which a new task with the given ID goes on with what was

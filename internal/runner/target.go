@@ -9,9 +9,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/place"
-	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -39,18 +37,15 @@ func (t taskRecord) onto(ctx context.Context, code place.Place, task *store.Task
 		lost(err)
 		return func() {}
 	}
-	fork, err := computer.ForkPoint(ctx, task, repo)
-	if err != nil {
+	came, err := code.Work(task).Incoming(ctx, repo, base)
+	if err != nil || came == 0 {
 		lost(err)
 		return func() {}
 	}
 	return func() {
-		_, came, err := gitbranch.Apart(ctx, repo, fork, base)
-		if err == nil && came > 0 {
-			var to string
-			if to, err = copied.Snapshot(ctx); err == nil {
-				err = t.store.ReviewMoved(t.ctx, t.id, repo, from, to, came) //nolint:contextcheck // see [taskRecord]
-			}
+		to, err := copied.Snapshot(ctx)
+		if err == nil {
+			err = t.store.ReviewMoved(t.ctx, t.id, repo, from, to, came) //nolint:contextcheck // see [taskRecord]
 		}
 		lost(err)
 	}

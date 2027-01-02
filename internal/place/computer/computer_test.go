@@ -538,14 +538,14 @@ func TestWork_Behind(t *testing.T) {
 }
 
 // What the person takes out of the branch after the work has begun is no work of the task.
-func TestForkPoint_WhenTheBranchGoesBack(t *testing.T) {
+func TestWork_Begins_WhenTheBranchGoesBack(t *testing.T) {
 	t.Parallel()
 	folder := testrepo.New(t, "a.txt", "a\n")
 	began := commit(t, folder, "taken.txt", "taken out later\n")
 	task, c := begin(t, folder)
 	commit(t, c.Dir, "work.txt", "work\n")
 	git(t, folder, "reset", "-q", "--hard", "HEAD~1")
-	if at, err := computer.ForkPoint(t.Context(), task, folder); at != began || err != nil {
+	if at, err := computer.New().Work(task).Begins(t.Context(), folder); at != began || err != nil {
 		t.Errorf("the work begins at %q (%v), want %q", at, err, began)
 	}
 	if diff := diffOf(t, task); strings.Contains(diff, "taken out later") {
@@ -554,7 +554,7 @@ func TestForkPoint_WhenTheBranchGoesBack(t *testing.T) {
 }
 
 // Work that was put on a later commit begins there.
-func TestForkPoint_WhenTheWorkWasPutOnALaterCommit(t *testing.T) {
+func TestWork_Begins_WhenTheWorkWasPutOnALaterCommit(t *testing.T) {
 	t.Parallel()
 	folder := testrepo.New(t, "a.txt", "a\n")
 	task, c := begin(t, folder)
@@ -562,7 +562,7 @@ func TestForkPoint_WhenTheWorkWasPutOnALaterCommit(t *testing.T) {
 	later := commit(t, folder, "later.txt", "later\n")
 	must(t, c.Refresh(t.Context()))
 	git(t, c.Dir, "rebase", "-q", later)
-	if at, err := computer.ForkPoint(t.Context(), task, folder); at != later || err != nil {
+	if at, err := computer.New().Work(task).Begins(t.Context(), folder); at != later || err != nil {
 		t.Errorf("the work begins at %q (%v), want %q", at, err, later)
 	}
 	if n, err := computer.New().Work(task).Behind(t.Context(), folder, shipchoice.LandHere); n != 0 || err != nil {
@@ -638,7 +638,7 @@ func TestWork_Begins(t *testing.T) {
 	starts("on its branch", began)
 
 	part := store.Task{Kind: store.TaskKindPart, Part: &store.Part{}, WorktreePaths: task.WorktreePaths}
-	if at, err := computer.ForkPoint(ctx, &part, folder); at != began || err != nil {
+	if at, err := computer.New().Work(&part).Begins(ctx, folder); at != began || err != nil {
 		t.Errorf("a part begins at %q (%v), want %q", at, err, began)
 	}
 
@@ -650,5 +650,91 @@ func TestWork_Begins(t *testing.T) {
 	must(t, workcopy.Remove(c.Dir))
 	if at, err := computer.New().Work(task).Begins(ctx, folder); err == nil {
 		t.Errorf("without a copy and a branch it begins at %q", at)
+	}
+}
+
+func TestWork_OnTarget(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	folder := testrepo.New(t, "a.txt", "a\n")
+	origin := testrepo.Publish(t, folder)
+	task, c := begin(t, folder)
+	is := func(what string, want bool) {
+		t.Helper()
+		if got, err := computer.New().Work(task).OnTarget(ctx, folder); got != want || err != nil {
+			t.Errorf("%s: %v (%v), want %v", what, got, err, want)
+		}
+	}
+	is("nothing was done", true)
+	commit(t, c.Dir, "work.txt", "work\n")
+	is("there is work", false)
+	git(t, origin, "fetch", "-q", c.Dir, "HEAD:main")
+	is("the remote has it", false) // which nothing here knows
+	git(t, c.Dir, "fetch", "-q", origin, "+main:refs/remotes/origin/main")
+	is("and the copy knows it", true)
+	commit(t, c.Dir, "more.txt", "more\n")
+	is("there is more work", false)
+	task.Targets[folder] = "gone"
+	is("the branch is gone", false)
+	must(t, os.RemoveAll(folder))
+	if got, err := computer.New().Work(task).OnTarget(ctx, folder); got || err == nil {
+		t.Errorf("the work is on a branch of a folder that is gone: %v", got)
+	}
+}
+
+func TestWork_Incoming(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	folder := testrepo.New(t, "a.txt", "a\n")
+	task, c := begin(t, folder)
+	commit(t, c.Dir, "work.txt", "work\n")
+	commit(t, folder, "b.txt", "b\n")
+	last := commit(t, folder, "c.txt", "c\n")
+	if n, err := computer.New().Work(task).Incoming(ctx, folder, last); n != 2 || err != nil {
+		t.Errorf("%d commits come in (%v), want 2", n, err)
+	}
+	git(t, folder, "branch", "-m", "main", "other")
+	must(t, workcopy.Remove(c.Dir))
+	if n, err := computer.New().Work(task).Incoming(ctx, folder, last); n != 0 || err == nil {
+		t.Errorf("%d commits come into a copy that is gone", n)
+	}
+	plain := t.TempDir()
+	here, _ := rooms(t)
+	copies := makeCopies(t, here, "t1", plain)
+	if n, err := here.Work(&store.Task{WorktreePaths: copies}).Incoming(ctx, plain, ""); n != 0 || err != nil {
+		t.Errorf("%d commits come into a plain copy (%v)", n, err)
+	}
+}
+
+func TestWork_OnlyMerged(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	here, _ := rooms(t)
+	folder, plain := testrepo.New(t, "a.txt", "a\n"), t.TempDir()
+	task := &store.Task{WorktreePaths: makeCopies(t, here, "t1", folder, plain), Targets: map[string]string{folder: "main"}}
+	dir := task.WorktreePaths[folder]
+	copied := here.Copy(folder, dir)
+	only := func(what, head, before string, want bool) {
+		t.Helper()
+		if got, err := here.Work(task).OnlyMerged(ctx, folder, head, before, snapshot(t, copied)); got != want || err != nil {
+			t.Errorf("%s: %v (%v), want %v", what, got, err, want)
+		}
+	}
+	head := commit(t, dir, "work.txt", "work\n")
+	before := snapshot(t, copied)
+	only("nothing came in", head, before, false)
+	later := commit(t, folder, "later.txt", "later\n")
+	must(t, copied.Refresh(ctx, ofTask))
+	git(t, dir, "rebase", "-q", later)
+	only("the work is on a later commit", head, before, true)
+	only("nothing is known of before", "", before, false)
+	write(t, dir, "work.txt", "other work\n")
+	only("and the agent has changed it", head, before, false)
+	if got, err := here.Work(task).OnlyMerged(ctx, plain, head, before, before); got || err != nil {
+		t.Errorf("a plain copy: %v (%v)", got, err)
+	}
+	must(t, workcopy.Remove(dir))
+	if got, err := here.Work(task).OnlyMerged(ctx, folder, head, before, before); got || err == nil {
+		t.Errorf("a copy that is gone: %v", got)
 	}
 }

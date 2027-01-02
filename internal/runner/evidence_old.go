@@ -12,11 +12,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/evidence"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
-	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/place"
-	"latere.ai/x/wallfacer/internal/place/computer"
-	"latere.ai/x/wallfacer/internal/store"
 )
 
 // haveChanged reports whether an agent has changed files since its last turn. That commits of the
@@ -35,7 +31,7 @@ func (x *taskRun) haveChanged(ctx context.Context, files trees) bool {
 		if tree == s.files[folder] {
 			continue
 		}
-		only, err := onlyMerged(ctx, task, folder, s.heads[folder], s.files[folder], tree)
+		only, err := x.r.place.Work(task).OnlyMerged(ctx, folder, s.heads[folder], s.files[folder], tree)
 		if err != nil {
 			logger.Runner.Warn("what has come into a working copy counts as a change of its agent", "task", x.id, "folder", folder, "error", err)
 		}
@@ -70,24 +66,6 @@ func (x *taskRun) checkedLast(ctx context.Context) bool {
 		}
 	}
 	return true
-}
-
-// onlyMerged reports whether the files of a working copy have gone from one tree to another only
-// because the work is built on a later commit of its target now. head is the last commit that the
-// work had before.
-func onlyMerged(ctx context.Context, task *store.Task, folder, head, before, after string) (bool, error) {
-	worktree := task.WorktreePaths[folder]
-	if foldercopy.Is(worktree) || head == "" {
-		return false, nil
-	}
-	on, err := computer.ForkPoint(ctx, task, folder)
-	if err != nil {
-		return false, err
-	}
-	if had, err := gitbranch.Has(ctx, worktree, head, on); err != nil || had {
-		return false, err
-	}
-	return gitbranch.OnlyMerged(ctx, worktree, head, before, on, after)
 }
 
 // readHeads returns the last commit of each working copy. One that is not known is left out.

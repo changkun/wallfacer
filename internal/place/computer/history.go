@@ -80,7 +80,7 @@ func (w work) Commits(ctx context.Context, folder string, known ...string) ([]pl
 // before returns the commit before the first one of the work in a folder, whose history is at dir.
 func (w work) before(ctx context.Context, folder, dir string) (string, error) {
 	if !(workingCopy{workcopy.Copy{Folder: folder, Dir: w.task.WorktreePaths[folder]}}).Plain() {
-		base, err := ForkPoint(ctx, w.task, folder)
+		base, err := forkPoint(ctx, w.task, folder)
 		if err != nil {
 			return "", fmt.Errorf("commit history merge base: %w", err)
 		}
