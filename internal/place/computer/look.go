@@ -32,13 +32,15 @@ func (w work) LookAt(ctx context.Context, folder, since string, paths look.Paths
 	if stands == place.Missing || len(paths) == 0 {
 		return nil, nil
 	}
-	from, to, err := since, "", error(nil)
+	from, to := since, ""
 	if from == "" {
+		var err error
 		if from, err = w.Begins(ctx, folder); err != nil {
 			return nil, err
 		}
 	}
 	if stands == place.Away {
+		var err error
 		if to, err = c.Content(ctx); err != nil {
 			return nil, err
 		}

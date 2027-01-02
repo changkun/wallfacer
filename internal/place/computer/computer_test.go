@@ -716,7 +716,7 @@ func TestWork_OnlyMerged(t *testing.T) {
 	copied := here.Copy(folder, dir)
 	only := func(what, head, before string, want bool) {
 		t.Helper()
-		if got, err := here.Work(task).OnlyMerged(ctx, folder, head, before, snapshot(t, copied)); got != want || err != nil {
+		if got, err := here.Work(task).OnlyMerged(t.Context(), folder, head, before, snapshot(t, copied)); got != want || err != nil {
 			t.Errorf("%s: %v (%v), want %v", what, got, err, want)
 		}
 	}
