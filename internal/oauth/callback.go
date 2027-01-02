@@ -35,27 +35,20 @@ type CallbackServer struct {
 }
 
 // NewCallbackServer binds a listener on 127.0.0.1 and starts an HTTP server
-// that accepts exactly one callback request. Use port 0 for a random port,
-// or a specific port (e.g. 1455) when the provider requires a fixed redirect URI.
-// callbackPath sets the handler path (default "/" if empty).
+// that accepts exactly one callback request at callbackPath, on a free port.
 // The caller should wrap ctx with context.WithTimeout to enforce a deadline.
-func NewCallbackServer(ctx context.Context, port int, callbackPath string) (*CallbackServer, error) {
-	addr := fmt.Sprintf("127.0.0.1:%d", port)
+func NewCallbackServer(ctx context.Context, callbackPath string) (*CallbackServer, error) {
 	// The context bounds the bind alone; Close and Wait end the listener.
 	var lc net.ListenConfig
-	ln, err := lc.Listen(ctx, "tcp", addr)
+	ln, err := lc.Listen(ctx, "tcp", "127.0.0.1:0")
 	if err != nil {
-		return nil, fmt.Errorf("oauth callback: bind %s failed: %w", addr, err)
+		return nil, fmt.Errorf("oauth callback: bind failed: %w", err)
 	}
 
 	tcpAddr, ok := ln.Addr().(*net.TCPAddr)
 	if !ok {
 		_ = ln.Close()
 		return nil, fmt.Errorf("oauth callback: %s is not a TCP address", ln.Addr())
-	}
-
-	if callbackPath == "" {
-		callbackPath = "/"
 	}
 
 	ctx, cancel := context.WithCancel(ctx)

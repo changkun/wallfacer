@@ -17,7 +17,7 @@ func TestCallbackServer_ReceivesCode(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	srv, err := NewCallbackServer(ctx, 0, "")
+	srv, err := NewCallbackServer(ctx, "/")
 	if err != nil {
 		t.Fatalf("NewCallbackServer: %v", err)
 	}
@@ -58,7 +58,7 @@ func TestCallbackServer_ReceivesError(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	srv, err := NewCallbackServer(ctx, 0, "")
+	srv, err := NewCallbackServer(ctx, "/")
 	if err != nil {
 		t.Fatalf("NewCallbackServer: %v", err)
 	}
@@ -90,7 +90,7 @@ func TestCallbackServer_Timeout(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()
 
-	srv, err := NewCallbackServer(ctx, 0, "")
+	srv, err := NewCallbackServer(ctx, "/")
 	if err != nil {
 		t.Fatalf("NewCallbackServer: %v", err)
 	}
@@ -109,7 +109,7 @@ func TestCallbackServer_Close(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	srv, err := NewCallbackServer(ctx, 0, "")
+	srv, err := NewCallbackServer(ctx, "/")
 	if err != nil {
 		t.Fatalf("NewCallbackServer: %v", err)
 	}
@@ -133,7 +133,7 @@ func TestCallbackServer_BindsLocalhost(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	srv, err := NewCallbackServer(ctx, 0, "")
+	srv, err := NewCallbackServer(ctx, "/")
 	if err != nil {
 		t.Fatalf("NewCallbackServer: %v", err)
 	}
@@ -145,28 +145,21 @@ func TestCallbackServer_BindsLocalhost(t *testing.T) {
 	}
 }
 
-// A provider with a fixed redirect URI (Claude uses 1455) can only rebind if
-// Close has actually released the port. http.Server.Close closes the listeners
+// Close gives the port back at once. http.Server.Close closes the listeners
 // it is tracking, but Serve registers the listener from inside its own
-// goroutine, so a Close racing the goroutine's start leaves the port bound
-// until that goroutine happens to run. Manager.Start cancels the old flow and
-// rebinds immediately, so the user sees "address already in use" and a 500.
-func TestCallbackServer_CloseReleasesPortForImmediateRebind(t *testing.T) {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	fixedPort := ln.Addr().(*net.TCPAddr).Port
-	_ = ln.Close()
-
-	for i := range 20 {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		srv, err := NewCallbackServer(ctx, fixedPort, "")
+// goroutine, so a Close racing the goroutine's start would leave the port bound
+// until that goroutine happens to run.
+func TestCallbackServer_CloseReleasesItsPort(t *testing.T) {
+	for range 20 {
+		srv, err := NewCallbackServer(t.Context(), "/")
 		if err != nil {
-			cancel()
-			t.Fatalf("rebind %d on port %d: %v", i, fixedPort, err)
+			t.Fatal(err)
 		}
 		srv.Close()
-		cancel()
+		again, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", srv.Port()))
+		if err != nil {
+			t.Fatalf("the port is still taken: %v", err)
+		}
+		_ = again.Close()
 	}
 }

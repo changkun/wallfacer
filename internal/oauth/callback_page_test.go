@@ -19,7 +19,7 @@ import (
 func TestCallbackServer_ThePageShowsWhatItWasGivenAsText(t *testing.T) {
 	t.Parallel()
 	for _, field := range []string{"error", "error_description"} {
-		srv, err := oauth.NewCallbackServer(t.Context(), 0, "")
+		srv, err := oauth.NewCallbackServer(t.Context(), "/")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -44,7 +44,7 @@ func TestCallbackServer_ThePageArrivesBeforeTheServerCloses(t *testing.T) {
 	for range 20 {
 		browsers.Go(func() {
 			for range 20 {
-				srv, err := oauth.NewCallbackServer(t.Context(), 0, "")
+				srv, err := oauth.NewCallbackServer(t.Context(), "/")
 				if err != nil {
 					t.Error(err)
 					return
