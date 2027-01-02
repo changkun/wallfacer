@@ -100,8 +100,8 @@ func TestStateOfARepository(t *testing.T) {
 	if got := (*asked)["ref"]; got != "refs/heads/main" {
 		t.Errorf("asked for the branch %v", got)
 	}
-	if s.Login != "octo" || s.PullsTotal != 61 || s.Missing != nil {
-		t.Errorf("login %q, %d pulls, missing %v", s.Login, s.PullsTotal, s.Missing)
+	if s.Login != "octo" || s.PullsTotal != 61 {
+		t.Errorf("login %q, %d pulls", s.Login, s.PullsTotal)
 	}
 	if want := (github.Rules{Pull: true, Auto: true}); s.Rules != want {
 		t.Errorf("rules = %+v, want %+v", s.Rules, want)
@@ -149,7 +149,7 @@ func TestStateWithoutAPermission(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Join(s.Missing, " ") != "deployments" || !s.Rules.Pull {
+	if s.Deployments != nil || !s.Rules.Pull {
 		t.Errorf("state = %+v", s)
 	}
 }
@@ -247,7 +247,7 @@ func TestProposeOpensOrFindsAPullRequest(t *testing.T) {
 		if err := json.UnmarshalRead(r.Body, &in, jsonopt.Read); err != nil {
 			t.Error(err)
 		}
-		if in["head"] != "task/logo" || in["base"] != "main" || in["title"] != "New logo" || in["body"] != "Tested." || in["draft"] != true {
+		if in["head"] != "task/logo" || in["base"] != "main" || in["title"] != "New logo" || in["body"] != "Tested." {
 			t.Errorf("sent %v", in)
 		}
 		exists = true
@@ -260,7 +260,7 @@ func TestProposeOpensOrFindsAPullRequest(t *testing.T) {
 	})
 	c := open(gh, gh.Connected("octo"))
 	for _, again := range []bool{false, true} {
-		p, err := c.Propose(t.Context(), tally, github.Proposal{Branch: "task/logo", Onto: "main", Title: "New logo", Text: "Tested.", Draft: true})
+		p, err := c.Propose(t.Context(), tally, github.Proposal{Branch: "task/logo", Onto: "main", Title: "New logo", Text: "Tested."})
 		if err != nil || p.ID != "PR_8" || p.Number != 8 || p.Head != "h8" || p.State != github.PullOpen {
 			t.Errorf("again %v: %+v, %v", again, p, err)
 		}

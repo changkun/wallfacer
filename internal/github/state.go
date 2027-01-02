@@ -58,9 +58,6 @@ type State struct {
 	Deployments []Deployment
 	// Release is the page of the tag that was asked for, or nil.
 	Release *Release
-	// Missing names the parts that GitHub did not give, such as "deployments",
-	// because the app has no permission for them.
-	Missing []string
 	// Login is who asked.
 	Login string
 }
@@ -233,11 +230,10 @@ func (c *Connection) State(ctx context.Context, repo Repo, branch, tag string, a
 	}
 	s := State{Login: answer.Viewer.Login, PullsTotal: r.PullRequests.Total}
 	if err != nil {
-		partial, ok := errors.AsType[*Partial](err)
-		if !ok {
+		// Without a permission for a part of it, such as the deployments, the rest is shown.
+		if _, ok := errors.AsType[*Partial](err); !ok {
 			return State{}, fmt.Errorf("read the state of %s: %w", repo, err)
 		}
-		s.Missing = partial.missing()
 	}
 	s.Rules = Rules{Queue: r.MergeQueue != nil, Auto: r.AutoMergeAllowed}
 	if r.Ref != nil {
@@ -267,19 +263,6 @@ func (c *Connection) State(ctx context.Context, repo Repo, branch, tag string, a
 		s.Release = &Release{URL: r.Release.URL}
 	}
 	return s, nil
-}
-
-// missing names the parts of the repository that were not given.
-func (p *Partial) missing() []string {
-	var parts []string
-	for _, f := range p.fails {
-		if len(f.Path) > 1 && f.Path[0] == "repository" {
-			if part, ok := f.Path[1].(string); ok && !slices.Contains(parts, part) {
-				parts = append(parts, part)
-			}
-		}
-	}
-	return parts
 }
 
 // A Run is one run of a workflow in Actions.

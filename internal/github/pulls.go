@@ -257,7 +257,6 @@ type Proposal struct {
 	Onto   string
 	Title  string
 	Text   string
-	Draft  bool
 }
 
 // Propose opens a pull request, or returns the one that is open for the branch
@@ -265,7 +264,7 @@ type Proposal struct {
 func (c *Connection) Propose(ctx context.Context, repo Repo, p Proposal) (Pull, error) {
 	var made pullREST
 	err := c.rest(ctx, http.MethodPost, repo.path("/pulls"), map[string]any{
-		"title": p.Title, "body": p.Text, "head": p.Branch, "base": p.Onto, "draft": p.Draft,
+		"title": p.Title, "body": p.Text, "head": p.Branch, "base": p.Onto,
 	}, &made)
 	if err == nil {
 		return made.pull(), nil
