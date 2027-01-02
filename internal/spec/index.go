@@ -50,53 +50,27 @@ const indexFallbackTitle = "Roadmap"
 // are pathological; prefer the fallback over an unbounded read.
 const indexTitleScanMax = 200
 
-// ResolveIndex returns the first of the places that has a
-// `specs/README.md` file, with its title and mtime extracted. Returns
-// (nil, nil) when no workspace contains a roadmap — the explorer hides
-// the pinned entry in that case.
-//
-// Resolution is deterministic: iteration follows the workspace slice
-// order. When multiple workspaces have a README, the first one wins.
-//
-// Per-workspace stat / read errors are logged and skipped rather than
-// aborting the whole resolution: a misconfigured mount on workspace A
-// must not hide a perfectly readable roadmap in workspace B. Returns
-// (nil, nil) when no workspace yields a usable README — the explorer
-// hides the pinned entry in that case.
-func ResolveIndex(places []Place) (*Index, error) {
-	for _, place := range places {
-		ws, path := place.Folder, place.File(roadmap)
-		info, err := os.Stat(path)
-		if err != nil {
-			if !errors.Is(err, os.ErrNotExist) {
-				slog.Warn("spec: skipping unreadable roadmap",
-					"workspace", ws, "path", path, "err", err)
-			}
-			continue
+// ResolveIndex returns the roadmap of a place, `specs/README.md`, with its title and when it was
+// changed. It is nil when there is none or when it cannot be read.
+func ResolveIndex(place Place) *Index {
+	folder, path := place.Folder, place.File(roadmap)
+	info, err := os.Stat(path)
+	if err != nil {
+		if !errors.Is(err, os.ErrNotExist) {
+			slog.Warn("spec: skipping unreadable roadmap", "workspace", folder, "path", path, "err", err)
 		}
-		if info.IsDir() {
-			// Treat a directory named README.md as "no roadmap" —
-			// unusual but worth being defensive about.
-			continue
-		}
-		title, err := readFirstH1(path, indexFallbackTitle)
-		if err != nil {
-			// A transient open / scan error shouldn't strip the index
-			// entirely — fall back to the default title and surface
-			// the failure in logs instead. The explorer entry stays
-			// pinned with stat-derived mtime.
-			slog.Warn("spec: roadmap title scan failed; using fallback",
-				"workspace", ws, "path", path, "err", err)
-			title = indexFallbackTitle
-		}
-		return &Index{
-			Path:      roadmap,
-			Workspace: ws,
-			Title:     title,
-			Modified:  info.ModTime(),
-		}, nil
+		return nil
 	}
-	return nil, nil
+	if info.IsDir() {
+		return nil
+	}
+	title, err := readFirstH1(path, indexFallbackTitle)
+	if err != nil {
+		// The list still has the roadmap, with the usual title.
+		slog.Warn("spec: roadmap title scan failed; using fallback", "workspace", folder, "path", path, "err", err)
+		title = indexFallbackTitle
+	}
+	return &Index{Path: roadmap, Workspace: folder, Title: title, Modified: info.ModTime()}
 }
 
 // readFirstH1 returns the first heading of a file, as [firstH1] does.

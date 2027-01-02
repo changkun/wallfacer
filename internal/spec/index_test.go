@@ -26,62 +26,17 @@ func writeReadme(t *testing.T, workspace, body string) string {
 }
 
 func TestResolveIndex_NoReadme(t *testing.T) {
-	idx, err := ResolveIndex(nil)
-	if err != nil {
-		t.Fatalf("ResolveIndex(nil): %v", err)
-	}
-	if idx != nil {
-		t.Errorf("expected nil Index for empty workspace list, got %+v", idx)
-	}
-
-	// A workspace that has no specs/README.md returns nil, nil.
-	dir := t.TempDir()
-	idx, err = ResolveIndex(inFolders(dir))
-	if err != nil {
-		t.Fatalf("ResolveIndex: %v", err)
-	}
-	if idx != nil {
+	if idx := ResolveIndex(inFolders(t.TempDir())[0]); idx != nil {
 		t.Errorf("expected nil Index when README is missing, got %+v", idx)
 	}
 }
 
-func TestResolveIndex_FirstMatchWins(t *testing.T) {
-	a := t.TempDir()
-	b := t.TempDir()
-	writeReadme(t, a, "# Alpha\n")
-	writeReadme(t, b, "# Bravo\n")
-
-	idx, err := ResolveIndex(inFolders(a, b))
-	if err != nil {
-		t.Fatalf("ResolveIndex: %v", err)
-	}
-	if idx == nil {
-		t.Fatal("expected non-nil Index")
-	}
-	if idx.Workspace != a {
-		t.Errorf("workspace = %q, want first (%q)", idx.Workspace, a)
-	}
-	if idx.Title != "Alpha" {
-		t.Errorf("title = %q, want %q (first workspace wins)", idx.Title, "Alpha")
-	}
-	if idx.Path != "specs/README.md" {
-		t.Errorf("path = %q, want specs/README.md", idx.Path)
-	}
-}
-
-func TestResolveIndex_SkipsWorkspacesWithoutReadme(t *testing.T) {
-	// First workspace has no README; second does. Resolver should find
-	// the second and return it.
-	empty := t.TempDir()
-	withReadme := t.TempDir()
-	writeReadme(t, withReadme, "# Second Workspace\n")
-
-	idx, err := ResolveIndex(inFolders(empty, withReadme))
-	if err != nil {
-		t.Fatalf("ResolveIndex: %v", err)
-	}
-	if idx == nil || idx.Workspace != withReadme {
-		t.Errorf("expected Index rooted at %q, got %+v", withReadme, idx)
+func TestResolveIndex_OfAPlace(t *testing.T) {
+	dir := t.TempDir()
+	writeReadme(t, dir, "# Alpha\n")
+	idx := ResolveIndex(inFolders(dir)[0])
+	if idx == nil || idx.Workspace != dir || idx.Title != "Alpha" || idx.Path != "specs/README.md" {
+		t.Errorf("got %+v, want the roadmap Alpha of %q", idx, dir)
 	}
 }
 
@@ -90,10 +45,7 @@ func TestResolveIndex_TitleFallback(t *testing.T) {
 	// File exists but has no H1 heading — fallback kicks in.
 	writeReadme(t, dir, "No heading here.\n\nJust paragraphs.\n")
 
-	idx, err := ResolveIndex(inFolders(dir))
-	if err != nil {
-		t.Fatalf("ResolveIndex: %v", err)
-	}
+	idx := ResolveIndex(inFolders(dir)[0])
 	if idx == nil {
 		t.Fatal("expected non-nil Index")
 	}
@@ -112,10 +64,7 @@ func TestResolveIndex_MtimeSet(t *testing.T) {
 		t.Skipf("Chtimes not supported: %v", err)
 	}
 
-	idx, err := ResolveIndex(inFolders(dir))
-	if err != nil {
-		t.Fatalf("ResolveIndex: %v", err)
-	}
+	idx := ResolveIndex(inFolders(dir)[0])
 	if !idx.Modified.Equal(want) {
 		t.Errorf("Modified = %v, want %v", idx.Modified, want)
 	}
@@ -127,10 +76,7 @@ func TestResolveIndex_IgnoresSkipsCases(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(dir, "specs", "README.md"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	idx, err := ResolveIndex(inFolders(dir))
-	if err != nil {
-		t.Fatalf("ResolveIndex: %v", err)
-	}
+	idx := ResolveIndex(inFolders(dir)[0])
 	if idx != nil {
 		t.Errorf("expected nil Index when README.md is a directory, got %+v", idx)
 	}
@@ -146,10 +92,7 @@ Paragraph.
 # Real First Heading
 `
 	writeReadme(t, dir, body)
-	idx, err := ResolveIndex(inFolders(dir))
-	if err != nil {
-		t.Fatalf("ResolveIndex: %v", err)
-	}
+	idx := ResolveIndex(inFolders(dir)[0])
 	// First "# " is blank — we skip, then find "Real First Heading".
 	if idx.Title != "Real First Heading" {
 		t.Errorf("title = %q, want %q", idx.Title, "Real First Heading")

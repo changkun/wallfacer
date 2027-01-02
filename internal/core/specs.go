@@ -52,10 +52,7 @@ func (b *Board) SpecTree() SpecTree {
 		if err != nil {
 			continue // the folder has no specs
 		}
-		index, err := spec.ResolveIndex([]spec.Place{place})
-		if err != nil {
-			slog.Warn("resolve roadmap index failed", "workspace", ws, "err", err)
-		}
+		index := spec.ResolveIndex(place)
 		resp := spec.SerializeTree(tree)
 		if len(resp.Nodes) == 0 && index == nil {
 			continue
