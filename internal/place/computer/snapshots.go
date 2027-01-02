@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"latere.ai/x/pkg/cmdexec"
 	"latere.ai/x/pkg/relpath"
@@ -27,6 +28,33 @@ func (c workingCopy) Snapshot(ctx context.Context) (string, error) {
 
 func (c workingCopy) Differ(ctx context.Context, before, after string) (changed, added []string, err error) {
 	return gittree.Changes(ctx, c.at.Dir, before, after)
+}
+
+func (c workingCopy) LastChange(_ context.Context, files ...string) (last time.Time, err error) {
+	for _, file := range files {
+		at, err := lastChange(filepath.Join(c.at.Dir, filepath.FromSlash(file)))
+		if err != nil {
+			return time.Time{}, err
+		}
+		if at.After(last) {
+			last = at
+		}
+	}
+	return last, nil
+}
+
+// lastChange returns when a file was written, or for one that is deleted when the folder in which
+// it was has changed.
+func lastChange(file string) (time.Time, error) {
+	info, err := os.Lstat(file)
+	for errors.Is(err, fs.ErrNotExist) && filepath.Dir(file) != file {
+		file = filepath.Dir(file)
+		info, err = os.Stat(file)
+	}
+	if err != nil {
+		return time.Time{}, err
+	}
+	return info.ModTime(), nil
 }
 
 func (c workingCopy) TakeBack(ctx context.Context, snapshot string) (changed, added []string, err error) {

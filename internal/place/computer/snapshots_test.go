@@ -23,6 +23,34 @@ func snapshot(t *testing.T, c place.Copy) string {
 	return files
 }
 
+func TestCopy_LastChange(t *testing.T) {
+	t.Parallel()
+	here, _ := rooms(t)
+	repo := testrepo.New(t, "a.txt", "a")
+	write(t, repo, "sub/b.txt", "b")
+	dir := makeCopies(t, here, "t1", repo)[repo]
+	copied := here.Copy(repo, dir)
+	write(t, dir, "sub/b.txt", "b")
+	day := func(n int) time.Time { return time.Date(2026, 5, n, 0, 0, 0, 0, time.UTC) }
+	wants := func(want time.Time, files ...string) {
+		t.Helper()
+		if last, err := copied.LastChange(t.Context(), files...); err != nil || !last.Equal(want) {
+			t.Errorf("%v were changed at %s, %v, want %s", files, last, err, want)
+		}
+	}
+	for name, at := range map[string]time.Time{"a.txt": day(1), "sub/b.txt": day(2), "sub": day(3)} {
+		must(t, os.Chtimes(filepath.Join(dir, filepath.FromSlash(name)), at, at))
+	}
+	wants(time.Time{})
+	wants(day(1), "a.txt")
+	wants(day(2), "a.txt", "sub/b.txt")
+	wants(day(2), "sub/b.txt", "a.txt")
+	wants(day(3), "sub/gone/c.txt", "a.txt")
+	if _, err := copied.LastChange(t.Context(), "\x00"); err == nil {
+		t.Error("a file that cannot be looked at has a time")
+	}
+}
+
 func TestCopy_Snapshot(t *testing.T) {
 	t.Parallel()
 	here, _ := rooms(t)

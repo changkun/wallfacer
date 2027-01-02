@@ -129,6 +129,9 @@ type CopiedFiles interface {
 	// Differ returns the files that are others in a later snapshot, also those that are gone, and the
 	// ones that are new in it.
 	Differ(ctx context.Context, before, after string) (changed, added []string, err error)
+	// LastChange returns when one of these files was changed last, and a zero time for none. One that is
+	// deleted counts by the folder that it was in.
+	LastChange(ctx context.Context, files ...string) (time.Time, error)
 	// TakeBack gives the files of a snapshot that are others now, or gone, the content that they had.
 	// It returns them, and those that are new since, which stay.
 	TakeBack(ctx context.Context, snapshot string) (changed, added []string, err error)

@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"time"
 
 	"latere.ai/x/wallfacer/internal/evidence"
 	"latere.ai/x/wallfacer/internal/logger"
@@ -69,27 +68,11 @@ func (x *taskRun) checkedLast(ctx context.Context) bool {
 			logger.Runner.Warn("the evidence counts as older than the files", "task", x.id, "folder", folder, "error", err)
 			return false
 		}
-		for _, file := range files {
-			if changed, err := lastChange(filepath.Join(worktree, filepath.FromSlash(file))); err != nil || changed.After(written.ModTime()) {
-				return false
-			}
+		if last, err := x.r.place.Copy(folder, worktree).LastChange(ctx, files...); err != nil || last.After(written.ModTime()) {
+			return false
 		}
 	}
 	return true
-}
-
-// lastChange returns when a file was written, or for one that is deleted when the folder in which
-// it was has changed.
-func lastChange(file string) (time.Time, error) {
-	info, err := os.Lstat(file)
-	for errors.Is(err, fs.ErrNotExist) && filepath.Dir(file) != file {
-		file = filepath.Dir(file)
-		info, err = os.Stat(file)
-	}
-	if err != nil {
-		return time.Time{}, err
-	}
-	return info.ModTime(), nil
 }
 
 // onlyMerged reports whether the files of a working copy have gone from one tree to another only
