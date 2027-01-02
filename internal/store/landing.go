@@ -4,7 +4,6 @@
 package store
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"maps"
@@ -523,31 +522,4 @@ func (s *Store) LandedIn(_ context.Context, id uuid.UUID, folder string, c Lande
 		}
 		return nil
 	})
-}
-
-// InLine is the place of a task in the line of one of its repositories.
-type InLine struct {
-	Task   uuid.UUID
-	Folder string
-	Target string // the branch; empty for a folder that is no repository
-	Place  int    // from 1
-	Held   bool   // see LandingIn
-	Step   LandingStep
-}
-
-// Line returns the tasks that land, once for each of their folders and in the
-// order of their places.
-func (s *Store) Line(ctx context.Context) []InLine {
-	accepted := map[uuid.UUID]time.Time{}
-	var line []InLine
-	for _, t := range s.ListTasksByStatus(ctx, TaskStatusCommitting) {
-		accepted[t.ID] = t.Landing.AcceptedAt
-		for folder, in := range t.Landing.In {
-			line = append(line, InLine{t.ID, folder, t.Targets[folder], in.Place, in.Held, t.Landing.Step})
-		}
-	}
-	slices.SortFunc(line, func(a, b InLine) int {
-		return cmp.Or(cmp.Compare(a.Place, b.Place), accepted[a.Task].Compare(accepted[b.Task]), cmp.Compare(a.Folder, b.Folder))
-	})
-	return line
 }

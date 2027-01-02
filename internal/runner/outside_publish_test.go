@@ -13,6 +13,7 @@ import (
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
@@ -184,13 +185,13 @@ func TestPublish_BothSidesHaveCommits(t *testing.T) {
 				b.accept(task)
 			}
 			runner.WaitUntil(t, "the line stands still", func() bool {
-				line := b.store.Line(t.Context())
+				line := storetest.Line(t.Context(), b.store)
 				return len(line) == 4 && b.Question(t.Context(), repo) != nil && line[0].Step == "" && line[2].Step == ""
 			})
 			if q := b.Question(t.Context(), repo); q.Folder != repo || q.Branch != "main" || q.Here != 1 || q.Remote != 1 || q.NoAnswer != "" {
 				t.Errorf("the question is %+v", q)
 			}
-			for _, in := range b.store.Line(t.Context()) {
+			for _, in := range storetest.Line(t.Context(), b.store) {
 				if in.Held != (in.Folder == repo) {
 					t.Errorf("held is %v in %s", in.Held, in.Folder)
 				}

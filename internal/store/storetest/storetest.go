@@ -15,9 +15,12 @@
 package storetest
 
 import (
+	"cmp"
+	"context"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -69,4 +72,31 @@ func WaitReturned(t testing.TB, s *store.Store, id uuid.UUID) {
 				strings.Contains(string(e.Data), `"from":"committing"`) && strings.Contains(string(e.Data), `"to":"waiting"`)
 		})
 	})
+}
+
+// InLine is the place of a task in the line of one of its repositories.
+type InLine struct {
+	Task   uuid.UUID
+	Folder string
+	Target string // the branch; empty for a folder that is no repository
+	Place  int    // from 1
+	Held   bool   // see LandingIn
+	Step   store.LandingStep
+}
+
+// Line returns the tasks that land, once for each of their folders and in the
+// order of their places.
+func Line(ctx context.Context, s *store.Store) []InLine {
+	accepted := map[uuid.UUID]time.Time{}
+	var line []InLine
+	for _, t := range s.ListTasksByStatus(ctx, store.TaskStatusCommitting) {
+		accepted[t.ID] = t.Landing.AcceptedAt
+		for folder, in := range t.Landing.In {
+			line = append(line, InLine{t.ID, folder, t.Targets[folder], in.Place, in.Held, t.Landing.Step})
+		}
+	}
+	slices.SortFunc(line, func(a, b InLine) int {
+		return cmp.Or(cmp.Compare(a.Place, b.Place), accepted[a.Task].Compare(accepted[b.Task]), cmp.Compare(a.Folder, b.Folder))
+	})
+	return line
 }

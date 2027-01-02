@@ -17,6 +17,7 @@ import (
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 	"latere.ai/x/wallfacer/internal/workspace"
 	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
@@ -163,10 +164,10 @@ func TestLine_WorkLandsInTheOrderOfItsAcceptance(t *testing.T) {
 		want = append(want, fmt.Sprintf("change %d.txt", i))
 	}
 	runner.WaitUntil(t, "all are in the line", func() bool {
-		line := b.store.Line(t.Context())
+		line := storetest.Line(t.Context(), b.store)
 		return len(line) == n && line[n-1].Place == n && line[n-1].Step == ""
 	})
-	for i, in := range b.store.Line(t.Context()) {
+	for i, in := range storetest.Line(t.Context(), b.store) {
 		if in.Task != tasks[i].ID || in.Place != i+1 || in.Folder != repo || in.Target != "main" || in.Held {
 			t.Errorf("place %d is %+v, want task %d", i+1, in, i)
 		}
@@ -180,7 +181,7 @@ func TestLine_WorkLandsInTheOrderOfItsAcceptance(t *testing.T) {
 		t.Errorf("main has %v, want %v", got, want)
 	}
 	linear(t, repo, "main")
-	if left := b.store.Line(t.Context()); len(left) != 0 {
+	if left := storetest.Line(t.Context(), b.store); len(left) != 0 {
 		t.Errorf("%v are still in the line", left)
 	}
 }
@@ -353,7 +354,7 @@ func TestLine_TakingATaskOut(t *testing.T) {
 		t.Errorf("status %s with landing %+v, want it waiting with its work", got.Status, got.Landing)
 	}
 	runner.WaitUntil(t, "the second has moved up", func() bool {
-		line := b.store.Line(t.Context())
+		line := storetest.Line(t.Context(), b.store)
 		return len(line) == 1 && line[0].Task == second.ID && line[0].Place == 1
 	})
 	release()

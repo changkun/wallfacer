@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/store/storetest"
 )
 
 // must fails the test when one of the writes did.
@@ -35,8 +36,8 @@ func TestReturnToAgent(t *testing.T) {
 	b := accepted(t)
 	must(t, b.SetLandingStep(t.Context(), b.id, store.StepRebase),
 		b.ReturnToAgent(t.Context(), b.id, fromWallfacer(store.AboutConflict, "it does not fit"), nil, true))
-	if task := b.task(); task.Status != store.TaskStatusInProgress || task.Landing.Step != "" || len(b.Line(t.Context())) != 0 {
-		t.Fatalf("status %q, landing %+v, line %v", task.Status, task.Landing, b.Line(t.Context()))
+	if task := b.task(); task.Status != store.TaskStatusInProgress || task.Landing.Step != "" || len(storetest.Line(t.Context(), b.Store)) != 0 {
+		t.Fatalf("status %q, landing %+v, line %v", task.Status, task.Landing, storetest.Line(t.Context(), b.Store))
 	}
 	b.wantWaiting("it does not fit")
 	b.restart()
@@ -175,8 +176,8 @@ func TestWaitForHost(t *testing.T) {
 	if task.Status != store.TaskStatusWaiting || task.Landing == nil || !task.Landing.OnHost || task.Landing.Message != "" || task.Landing.AcceptedAt.Before(first) {
 		t.Fatalf("status %q, landing %+v", task.Status, task.Landing)
 	}
-	if task.Pulls["/repo"].Head != "c1" || len(b.Line(t.Context())) != 0 {
-		t.Errorf("pull requests %+v, line %v", task.Pulls, b.Line(t.Context()))
+	if task.Pulls["/repo"].Head != "c1" || len(storetest.Line(t.Context(), b.Store)) != 0 {
+		t.Errorf("pull requests %+v, line %v", task.Pulls, storetest.Line(t.Context(), b.Store))
 	}
 
 	b.post(fromPerson("use a map"))
@@ -245,12 +246,12 @@ func TestLine(t *testing.T) {
 		b.SetPlaces(t.Context(), b.id, map[string]store.LandingIn{"/repo": {Place: 2, Held: true}, "/site": {Place: 1}}),
 		b.SetPlaces(t.Context(), second.ID, map[string]store.LandingIn{"/repo": {Place: 1}}),
 		b.SetLandingStep(t.Context(), second.ID, store.StepCheck))
-	want := []store.InLine{
+	want := []storetest.InLine{
 		{Task: second.ID, Folder: "/repo", Place: 1, Step: store.StepCheck},
 		{Task: b.id, Folder: "/site", Place: 1},
 		{Task: b.id, Folder: "/repo", Target: "main", Place: 2, Held: true},
 	}
-	got := b.Line(t.Context())
+	got := storetest.Line(t.Context(), b.Store)
 	if len(got) != len(want) {
 		t.Fatalf("line = %+v", got)
 	}

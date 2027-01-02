@@ -13,6 +13,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
@@ -36,10 +37,10 @@ func TestLine_ATaskIsInTheLineOnce(t *testing.T) {
 	b.accept(task)
 	b.Land(task.ID)
 	runner.WaitUntil(t, "the task waits for its turn", func() bool {
-		line := b.store.Line(t.Context())
+		line := storetest.Line(t.Context(), b.store)
 		return len(line) == 1 && line[0].Place > 0 && line[0].Step == ""
 	})
-	if place := b.store.Line(t.Context())[0].Place; place != 1 {
+	if place := storetest.Line(t.Context(), b.store)[0].Place; place != 1 {
 		t.Errorf("the only task has place %d", place)
 	}
 	release()
