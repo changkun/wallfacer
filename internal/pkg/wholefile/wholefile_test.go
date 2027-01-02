@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"testing"
 	"time"
@@ -21,6 +22,9 @@ func TestWrite_WhileSomebodyReads(t *testing.T) {
 		"WriteSync": func(file string) error { return WriteSync(file, []byte(`"new"`), 0o600) },
 
 		"WriteJSONSync": func(file string) error { return WriteJSONSync(file, "new", 0o600) },
+		"WriteIn": func(file string) error {
+			return WriteIn(rootAt(t, filepath.Dir(file)), filepath.Base(file), []byte(`"new"`), 0o600)
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			file := filepath.Join(t.TempDir(), "kept.json")
@@ -57,6 +61,65 @@ func TestRename_WhileSomebodyReads(t *testing.T) {
 	}
 	if err := Rename(from, to); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("a folder that is not there: %v", err)
+	}
+}
+
+// rootAt returns a folder that no link leads out of.
+func rootAt(t *testing.T, dir string) *os.Root {
+	t.Helper()
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = root.Close() })
+	return root
+}
+
+func TestWriteIn(t *testing.T) {
+	dir, out := t.TempDir(), t.TempDir()
+	root := rootAt(t, dir)
+	if err := os.Mkdir(filepath.Join(dir, "in"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join("in", "a")
+	if err := WriteIn(root, file, []byte("a"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if text, err := os.ReadFile(filepath.Join(dir, file)); err != nil || string(text) != "a" {
+		t.Errorf("the file has %q, %v", text, err)
+	}
+	if info, err := os.Stat(filepath.Join(dir, file)); err != nil || runtime.GOOS != "windows" && info.Mode() != 0o644 {
+		t.Errorf("the file is %v, %v", info, err)
+	}
+	if err := os.Symlink(out, filepath.Join(dir, "link")); err != nil {
+		t.Skip("this computer makes no links: ", err)
+	}
+	if err := WriteIn(root, filepath.Join("link", "a"), []byte("a"), 0o644); err == nil {
+		t.Error("a file was written out of the root")
+	}
+	if err := WriteIn(root, "in", nil, 0o644); err == nil {
+		t.Error("a file is in the place of a folder")
+	}
+	for _, at := range []string{out, dir} {
+		if left, err := filepath.Glob(filepath.Join(at, ".tmp-*")); err != nil || len(left) > 0 {
+			t.Errorf("%v, %v is left", left, err)
+		}
+	}
+}
+
+func TestRenameIn_WhileSomebodyReads(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"from", "to"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(name), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	readFor(t, 50*time.Millisecond, filepath.Join(dir, "to"))
+	if err := RenameIn(rootAt(t, dir), "from", "to"); err != nil {
+		t.Fatal(err)
+	}
+	if text, err := os.ReadFile(filepath.Join(dir, "to")); err != nil || string(text) != "from" {
+		t.Errorf("the file has %q, %v", text, err)
 	}
 }
 

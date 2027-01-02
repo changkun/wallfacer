@@ -7,9 +7,12 @@
 package wholefile
 
 import (
+	"crypto/rand"
 	"encoding/json/v2"
+	"errors"
 	"io/fs"
 	"os"
+	"path/filepath"
 
 	"latere.ai/x/pkg/atomicfile"
 
@@ -19,6 +22,30 @@ import (
 // Write writes a file. After a crash of the computer it can be empty, see [WriteSync].
 func Write(file string, content []byte, mode fs.FileMode) error {
 	return whenFree(file, func() error { return atomicfile.Write(file, content, mode) })
+}
+
+// WriteIn is [Write] for a file in a root, by its path there. No link leads out of that.
+func WriteIn(root *os.Root, file string, content []byte, mode fs.FileMode) error {
+	return whenFree(filepath.Join(root.Name(), file), func() error {
+		next := filepath.Join(filepath.Dir(file), ".tmp-"+rand.Text())
+		err := writeNew(root, next, content, mode)
+		if err == nil {
+			err = root.Rename(next, file)
+		}
+		if err != nil {
+			_ = root.Remove(next) // the error says what is wrong, and it may not be there
+		}
+		return err
+	})
+}
+
+func writeNew(root *os.Root, file string, content []byte, mode fs.FileMode) error {
+	f, err := root.OpenFile(file, os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(content)
+	return errors.Join(err, f.Chmod(mode), f.Close())
 }
 
 // WriteJSON writes v as JSON that a person can read, like [Write].
@@ -57,6 +84,11 @@ func Read(file string) ([]byte, error) {
 // Who has another way when it cannot be moved uses [os.Rename], which does not wait.
 func Rename(from, to string) error {
 	return whenFree(to, func() error { return os.Rename(from, to) })
+}
+
+// RenameIn is [Rename] within a root.
+func RenameIn(root *os.Root, from, to string) error {
+	return whenFree(filepath.Join(root.Name(), to), func() error { return root.Rename(from, to) })
 }
 
 // Remove deletes a file that others read. Windows deletes none that somebody has open.
