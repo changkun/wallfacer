@@ -8,7 +8,7 @@ affects:
   - internal/envconfig/
 effort: large
 created: 2026-04-19
-updated: 2026-12-25
+updated: 2027-01-02
 author: changkun
 dispatched_task_id: null
 ---
@@ -69,8 +69,7 @@ transition:
    the change lands in `latere.ai/x/pkg/authkit/oidc` so every consumer
    benefits, and wallfacer only consumes the new configuration surface.
    Wallfacer-local code stays a thin handler layer
-   (`internal/edge/login.go`, the `authProvider` interface) plus env
-   plumbing.
+   (`internal/edge/login.go`) plus env plumbing.
 
 The platform package already has a part for other issuers that wallfacer does
 not use: `oidc.NewProvider` reads the issuer's discovery document and maps

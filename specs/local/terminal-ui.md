@@ -10,7 +10,7 @@ affects:
   - internal/edge/server.go
 effort: xlarge
 created: 2026-03-30
-updated: 2026-12-25
+updated: 2027-01-02
 author: changkun
 dispatched_task_id: null
 ---
@@ -499,7 +499,9 @@ The TUI should render the first frame within 200ms. This means:
 
 - **Embedded terminal** (shell inside the TUI): Running a PTY within a Bubble Tea app is possible but complex. Users can use tmux panes or the web terminal for shell access. Deferred.
 - **Split-view multiple tasks**: Showing logs for two tasks side-by-side. Useful but adds significant layout complexity. Deferred.
-- **File explorer**: Browsing workspace files in the TUI. The web UI's `ExplorerPanel.vue` is mouse-oriented and doesn't translate well to terminal. Users have `ls`, `tree`, and their editor. Deferred.
+- **File explorer**: Browsing workspace files in the TUI. The web UI's
+  `frontend/src/files/FileTree.vue` is mouse-oriented and doesn't translate well to terminal. Users
+  have `ls`, `tree`, and their editor. Deferred.
 - **Planning chat / spec tree**: The web UI's planning surfaces (`frontend/src/plan/`, `frontend/src/chat/`, `internal/agentsession/`) are out of scope for the first TUI release. Deferred.
 - **Drag-and-drop reordering**: Not possible in a terminal. Task ordering is managed via `s` (start) to promote, or PATCH with position field.
 

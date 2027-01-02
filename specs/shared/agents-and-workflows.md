@@ -204,8 +204,7 @@ the same drawing as the page of the workflow, and names the agent in place of "T
 
 1. One engine: `Task.Steps`, what an agent gets, conversations, Implement without its name.
 2. Sending back.
-3. Handing on, and the end of fleets in the runtime inside the server. Its package runs single
-   agents since then and is called `internal/inprocess`.
+3. Handing on, and the end of fleets in the runtime. It runs single agents, in `internal/builtin`.
 4. Files, one agent as a workflow, the workflow of the workspace, the draft of an agent.
 5. The page, the task, the form of a task.
 6. The guide, the internals, the changelog and the pictures.
