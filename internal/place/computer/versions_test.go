@@ -178,6 +178,12 @@ func TestRepository_Edited(t *testing.T) {
 	if len(content) != 3 || content["texts/gone.md"] != [32]byte{} || content["texts/a.md"] == [32]byte{} || content["texts/a.md"] != content["texts/same.md"] {
 		t.Errorf("edited: %+v", edited)
 	}
+	two, err := repo.Edited(ctx, "code.go", "texts/a.md")
+	must(t, err)
+	slices.SortFunc(two, func(a, b place.Edited) int { return strings.Compare(a.File, b.File) })
+	if len(two) != 2 || two[0].File != "code.go" || two[1].File != "texts/a.md" {
+		t.Errorf("edited at two paths: %+v", two)
+	}
 	git(t, folder, "update-index", "--force-remove", "code.go")
 	write(t, folder, ".git/index", "this is no index of git, and long enough to be read as one")
 	if _, err := repo.Edited(ctx, "texts"); err == nil {
