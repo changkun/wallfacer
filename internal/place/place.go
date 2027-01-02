@@ -60,6 +60,10 @@ type Repository interface {
 
 	// HasRemote reports whether there is a remote. Without one, Refresh and Push do nothing.
 	HasRemote(ctx context.Context) bool
+	// Address is where the remote is, as git reaches it, and empty when there is none. It can have the
+	// password of a person in it. It takes no ctx, because a caller who has gone meanwhile would hear that
+	// there is no remote.
+	Address() string
 	// Refresh gets the new commits of the branch that the one of the person follows, if it
 	// follows any. It never asks the person for anything.
 	Refresh(ctx context.Context) error

@@ -80,6 +80,8 @@ func (r repository) IsMain(ctx context.Context, branch string) bool {
 
 func (r repository) HasRemote(ctx context.Context) bool { return gitorigin.IsSet(ctx, string(r)) }
 
+func (r repository) Address() string { return gitorigin.Address(string(r)) }
+
 func (r repository) Refresh(ctx context.Context) error {
 	if followed, err := gitbranch.Followed(ctx, string(r)); err != nil || followed == "" {
 		return err
