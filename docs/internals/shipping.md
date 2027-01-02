@@ -8,7 +8,7 @@ How the server follows accepted work until its users have it: through a pull req
 | `internal/github` | The connection of the person, one question about a whole branch, and single actions on pull requests and checks |
 | `internal/pullreview` | Has two agents read a pull request, and keeps what they found. It asks the [place](architecture.md#the-border-to-the-code) what the commits change, knows a prompt, and knows neither the board nor the host. |
 | `internal/issues`, `internal/linear` | What a task needs of a place with issues, and Linear as one of them, see [A Task for an Issue](#a-task-for-an-issue) |
-| `internal/release` | Reads the releases from the tags, and makes one |
+| `internal/release` | Finds the releases among the tags, says which version comes next, and decides whether one can be made |
 | `internal/production` | Asks the sources of a workspace what is wrong in production, and keeps what they said. It knows no tasks. |
 | `internal/runner` | Lands work, also through a pull request, and takes it back |
 | `internal/core/shipping*.go`, `internal/core/automation_host.go` | What Shipping shows and does, and the watcher that acts by itself |
@@ -156,7 +156,7 @@ A task whose commits a part would cut is read to its end, so a change never has 
 
 ## Making a Release
 
-`release.Tag` makes an annotated tag and pushes it. If the remote does not take the tag, it is deleted here again. `release.Command` runs the command of the workspace in the person's folder, which has to be on the commit and without changes, and then looks for the tag on the remote. What the command said is no proof.
+`release.Tag` looks whether the release can be made, and then has the [place](architecture.md#the-border-to-the-code) make an annotated tag and push it (`MakeTag`). If the remote does not take the tag, it is deleted here again. `release.Command` runs the command of the workspace in the person's folder, which has to be on the commit and without changes, and then looks for the tag on the remote. What the command said is no proof.
 
 A command can commit and push, so it holds the line of the repository (`Runner.HoldRepository`): it waits for the landing at work, and the next landing waits for it. A tag alone holds nothing. There is one release at a time for each repository, also when it is in two workspaces.
 

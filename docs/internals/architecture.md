@@ -86,7 +86,7 @@ An arrow means that one part uses another. Six directions are worth knowing:
 - `work` changes tasks for whoever wants it: it makes them, starts them, tells their agents something, and has the work reviewed, brought up to date, accepted or given up. It knows no HTTP and no sentence for a person, and never asks git.
 - `runner` works on tasks that `work` has started, and changes them when an agent ends. When a task is started is decided in `core`, for a person or by a watcher of the [automation](automation.md).
 - `core` has everything that works without a request. An `App` is what all workspaces share, a `Board` is one open workspace. It imports neither `handler` nor a program, and no server side of HTTP. `handler` reads a request, asks the core and writes the answer, which can also be the [refusal](api-and-transport.md#refusals) of the core. `TestParts` in `internal/cli` checks both.
-- Neither `core` nor `handler` runs git or a program, and neither do chats (`agentsession`) and specs (`spec`, `specplace`) for what they commit and read. They ask a [place](#the-border-to-the-code).
+- Neither `core` nor `handler` runs git or a program, and neither do chats (`agentsession`) and specs (`spec`, `specplace`) for what they commit and read, or `shipping`, `release` and `record` for how far work has come. They ask a [place](#the-border-to-the-code).
 - `edge` puts the parts together. `Start` in `internal/edge/startup.go` shows how they are connected, in the order of the start.
 
 Every package says at its top what it is for: `go doc ./internal/runner` prints it. What other projects of latere.ai use as well, such as git commands, sign-in and the hub that passes changes on, is in the module `latere.ai/x/pkg`. Small helpers of this project alone are in `internal/pkg`.
@@ -101,10 +101,12 @@ Beside this server, the same program contains one for several people, who sign i
 |---|---|
 | The branches and the remote of a folder, and who changed a line last | Bringing a branch and that of the remote together, in `runner` |
 | What a task has changed, whether its files are there, are put away or have landed | Making, repairing, landing and removing working copies, in `runner` |
-| Which working copies are lost or in conflict, and how far they are behind | What makes releases |
-| Switching a branch, committing a file that was saved in the explorer, and pushing a branch | Reading the files of a folder, for the explorer, comments and specs, in `core` and `handler` |
-| The versions of specs: what a chat has written, its commit and its undo, the archive, and the log of a folder (`Versions`) | Writing the files that an agent has to read, in `runner` |
+| Which working copies are lost or in conflict, and how far they are behind | Reading the files of a folder, for the explorer, comments and specs, in `core` and `handler` |
+| Switching a branch, committing a file that was saved in the explorer, and pushing a branch | Writing the files that an agent has to read, in `runner` |
+| The versions of specs: what a chat has written, its commit and its undo, the archive, and the log of a folder (`Versions`) | |
 | What the commits of a [pull request](shipping.md) change, and what an agent without tools [asks to see](automation.md) of a commit (`Committed`) | |
+| The history that [Shipping](shipping.md) shows: where a commit has got to, who wrote lines, and what the newest commits have changed (`Past`) | |
+| The tags and what came with each, and making a release with a tag or a command (`Releases`) | |
 | Starting an agent, for a task, a chat or anything else, and following what it does ([Starting one](agents.md#starting-one)) | |
 | Running the command of a hook, and reading the hooks that a repository brings ([Hooks](hooks.md#how-a-command-runs)) | |
 | Running the programs of a [preview](preview.md) and finding free ports for them, and the command that prints the [faults of production](shipping.md#what-comes-back-from-production) | |

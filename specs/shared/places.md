@@ -362,7 +362,7 @@ Step 1 moves code and changes no behavior. Each row can land alone:
 | Landing | `Push` and `Land`: the steps of a landing. Whose turn it is and what follows is decided in the core |
 | Working copies | What makes, puts away, repairs and removes them: `Close`, and the work of `worktree_gc.go`. Which hooks a copy has had is noted in it |
 | The files of a folder | What the explorer, comments and the list of specs read. `internal/core` and `internal/handler` open these files themselves. Long texts that an agent is given to read are files as well, which `internal/runner` writes |
-| Releases | The commands of a release, its history, and what a commit says of who accepted it. `internal/release`, `internal/shipping` and `internal/record` ask git for it |
+| Releases | The commands of a release, its history, and what a commit says of who accepted it. It is built: which tags are versions and which comes next, when a fetch is tried again, whose work a line is, and why a release is not made stay with `internal/release`, `internal/shipping` and `internal/record` |
 | Reviews of pull requests | What the commits of a pull request change, and the files and lines of a commit that an agent without tools asks for. It is built (`Committed`, a part of `Versions`): what an agent may ask for, how an answer is cut and the order of files stay with `internal/pullreview` and `internal/codebase` |
 | Other commands of a project | The programs of a [preview](../../docs/internals/preview.md), and the command that reads the [faults of production](../intent/production.md). It is built (`Serve`, `Print`, `FreePorts`): the phases of a preview, its log, its limits and the search for its page stay with the caller, and so does what the end of a command means |
 
