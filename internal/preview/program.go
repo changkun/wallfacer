@@ -98,20 +98,10 @@ func (p Program) prefix() string {
 type Place struct {
 	Program
 
-	dir       string
-	variables string // the file, or empty
+	root string // its folder, or a copy of it
 }
 
-// In returns the program as it runs in root, which is its folder or a copy of it. Its
-// variables come from the folder, because a copy has no file that git ignores.
-func (p Program) In(root string) Place {
-	place := Place{Program: p, dir: filepath.Join(root, filepath.FromSlash(p.Within))}
-	switch {
-	case p.Variables == "":
-	case filepath.IsAbs(p.Variables):
-		place.variables = p.Variables
-	default:
-		place.variables = filepath.Join(p.Folder, filepath.FromSlash(p.Within), filepath.FromSlash(p.Variables))
-	}
-	return place
-}
+// In returns the program as it runs in root, which is its folder or a copy of it.
+func (p Program) In(root string) Place { return Place{p, root} }
+
+func (p Place) dir() string { return filepath.Join(p.root, filepath.FromSlash(p.Within)) }

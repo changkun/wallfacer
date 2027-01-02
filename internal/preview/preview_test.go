@@ -18,7 +18,8 @@ import (
 	"testing"
 	"time"
 
-	"latere.ai/x/wallfacer/internal/pkg/shell"
+	"latere.ai/x/wallfacer/internal/place"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/preview"
 )
 
@@ -27,7 +28,7 @@ func previews(t *testing.T) *preview.Previews {
 	// The folders of a test are deleted where the first one was asked for. That has to come
 	// after the end of the previews, because Windows deletes no folder that is in use.
 	t.TempDir()
-	p := preview.New()
+	p := preview.New(computer.New())
 	t.Cleanup(p.Close)
 	return p
 }
@@ -369,8 +370,9 @@ func TestAnAppIsNotStartedWhenItCouldNotBePrepared(t *testing.T) {
 		end  preview.End
 		code *int
 	}{
-		"a command fails": {exitWith(t, 4), preview.EndedPreparing, new(4)},
-		"nothing runs":    {errors.New("no such folder"), preview.EndedNotStarted, nil},
+		"a command fails":                 {exitWith(t, 4), preview.EndedPreparing, new(4)},
+		"a command leaves something open": {&place.Exited{Text: "the output stayed open"}, preview.EndedPreparing, new(0)},
+		"nothing runs":                    {errors.New("no such folder"), preview.EndedNotStarted, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
 			p, dir := previews(t), t.TempDir()
@@ -395,7 +397,7 @@ func TestAnAppIsNotStartedWhenItCouldNotBePrepared(t *testing.T) {
 // exitWith is what a command that ends with a code fails with.
 func exitWith(t *testing.T, code int) error {
 	t.Helper()
-	err := shell.Serve(t.Context(), t.TempDir(), app("exit", strconv.Itoa(code)), nil, io.Discard)
+	err := computer.New().Serve(t.Context(), place.Program{Line: app("exit", strconv.Itoa(code)), Copy: t.TempDir()}, func() {}, io.Discard)
 	if err == nil {
 		t.Fatal("the command has not failed")
 	}
@@ -519,7 +521,7 @@ func TestOnlySoManyRunAtOnce(t *testing.T) {
 }
 
 func TestNothingRunsAfterTheClose(t *testing.T) {
-	p := preview.New()
+	p := preview.New(computer.New())
 	start(t, p, of("a"), one(t.TempDir(), app("page")))
 	address := await(t, p, "a", "a page", allRun)[0].Address
 	p.Close()

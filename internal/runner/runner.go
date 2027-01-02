@@ -312,7 +312,7 @@ func NewRunner(s *store.Store, cfg RunnerConfig) *Runner {
 		rules:            cfg.Rules,
 		hookFiles:        cfg.HookFiles,
 		silence:          cfg.Silence,
-		previews:         preview.New(),
+		previews:         preview.New(cfg.Code),
 		atWork:           atwork.New(),
 	}
 	agentsDir, flowsDir := cfg.AgentsDir, cfg.FlowsDir

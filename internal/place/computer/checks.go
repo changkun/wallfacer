@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -17,6 +16,7 @@ import (
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/pkg/ansi"
 	"latere.ai/x/wallfacer/internal/pkg/shell"
+	"latere.ai/x/wallfacer/internal/place"
 )
 
 // Check implements [place.Checks].
@@ -36,7 +36,7 @@ func (computer) Check(ctx context.Context, hook hooks.Hook, on hooks.Work, out i
 	// A question of git for a password would wait for ever, because nobody sees it.
 	env := slices.Concat(shell.Environment(), []string{"GIT_TERMINAL_PROMPT=0"}, on.Variables())
 	open := newHider(out, secretsOf(env, given))
-	err = shell.Serve(ctx, dir, hook.Line(), with(env, given), ansi.NewPlainWriter(open))
+	err = exited(shell.Serve(ctx, dir, hook.Line(), with(env, given), ansi.NewPlainWriter(open)))
 	if last := open.close(); err == nil {
 		err = last
 	}
@@ -61,10 +61,10 @@ func fromHome(path string) (string, error) {
 	return filepath.Join(home, filepath.FromSlash(in)), err
 }
 
-// cannotRun reports whether a command line failed without having run, because there is no
-// such program. On Windows cmd ends the same way as a command that fails, so there it has
-// failed.
+// cannotRun reports whether how a command line has ended says nothing of the work: there is no such
+// program, or its output was not read to the end. On Windows cmd ends the same way as a command that
+// fails, so there it has failed.
 func cannotRun(err error) bool {
-	exit, ok := errors.AsType[*exec.ExitError](err)
-	return !ok || exit.ExitCode() == 126 || exit.ExitCode() == 127
+	exit, ran := errors.AsType[*place.Exited](err)
+	return !ran || slices.Contains([]int{0, 126, 127}, exit.Code)
 }

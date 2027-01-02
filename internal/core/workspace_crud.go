@@ -145,6 +145,11 @@ func (a *App) ProposedRepository(ctx context.Context, known []workspace.Workspac
 	return &StartedIn{Folder: folder, Branch: branch, Code: hasCode(folder)}
 }
 
+// ProposedPrograms returns how the repositories of the workspace say that they start.
+func (b *Board) ProposedPrograms(ctx context.Context) []preview.Found {
+	return preview.Find(ctx, b.place, b.Folders())
+}
+
 // RemoveWorkspace deletes a workspace, after its person has given their tasks on the board of a
 // team back.
 func (a *App) RemoveWorkspace(ctx context.Context, ws workspace.Workspace) error {

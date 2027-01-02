@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/preview"
 )
 
@@ -88,7 +89,7 @@ func TestFindReadsWhatARepositorySays(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir := folder(t, "tally", c.files)
-			found := preview.Find(t.Context(), []string{dir})
+			found := preview.Find(t.Context(), computer.New(), []string{dir})
 			if len(found) != len(c.want) {
 				t.Fatalf("found %+v, want %+v", found, c.want)
 			}
@@ -120,7 +121,7 @@ func TestFindLooksBelowARepositoryThatNamesNothing(t *testing.T) {
 	})
 	two := folder(t, "2 pages", map[string]string{"package.json": dev, "web/package.json": dev})
 	three := folder(t, "web", map[string]string{"index.html": ""})
-	found := preview.Find(t.Context(), []string{one, two, three, filepath.Join(three, "gone")})
+	found := preview.Find(t.Context(), computer.New(), []string{one, two, three, filepath.Join(three, "gone")})
 	var got []string
 	for _, f := range found {
 		got = append(got, f.Program.Name+": "+f.Program.Within+" "+f.File)
@@ -140,7 +141,7 @@ func TestFindNamesTheVariablesThatACopyLacks(t *testing.T) {
 	dir := folder(t, "tally", map[string]string{
 		"web/package.json": `{"scripts": {"dev": "x"}}`, "web/.env": "", "web/.env.development": "", ".gitignore": ".env\n",
 	})
-	variables := func() string { return preview.Find(t.Context(), []string{dir})[0].Program.Variables }
+	variables := func() string { return preview.Find(t.Context(), computer.New(), []string{dir})[0].Program.Variables }
 	if got := variables(); got != "" {
 		t.Errorf("a folder without git: %q, and its copy has all files", got)
 	}

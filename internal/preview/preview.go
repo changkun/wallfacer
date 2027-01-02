@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-// Package preview starts the programs of an app in a folder, says where its page is, and
+// Package preview has the programs of an app run in a folder, says where its page is, and
 // ends them with everything that they started. It knows folders and commands, and nothing
-// of tasks.
+// of tasks. The programs run where the code is, see [place.Commands].
 package preview
 
 import (
@@ -23,6 +23,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/pkg/bell"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
+	"latere.ai/x/wallfacer/internal/place"
 )
 
 const (
@@ -116,8 +117,9 @@ func (e *FullError) Error() string {
 	return fmt.Sprintf("%d previews run already: %s", len(e.Running), strings.Join(e.Running, "; "))
 }
 
-// Previews are those of this computer.
+// Previews are those of a server, whose programs run where its code is.
 type Previews struct {
+	in      place.Commands
 	changed bell.Bell
 
 	mu     sync.Mutex
@@ -143,11 +145,9 @@ func (v *preview) end() {
 	<-v.ended
 }
 
-// New returns previews of which none runs.
-func New() *Previews {
-	return &Previews{
-		open: map[Key]*preview{},
-	}
+// New returns previews of which none runs. Their programs run in this place.
+func New(in place.Commands) *Previews {
+	return &Previews{in: in, open: map[Key]*preview{}}
 }
 
 // Avoid says that a port is that of something else, so that no program is taken for it
@@ -300,7 +300,7 @@ func (v *preview) hasEnded() bool {
 }
 
 func (v *preview) isIn(dir string) bool {
-	return slices.ContainsFunc(v.programs, func(prog *program) bool { return isIn(prog.dir, dir) })
+	return slices.ContainsFunc(v.programs, func(prog *program) bool { return isIn(prog.dir(), dir) })
 }
 
 // isIn reports whether path is dir or below it. The program can have been started by another path

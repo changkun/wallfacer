@@ -2,7 +2,7 @@
 
 How the app of a task is started from its working copy, how its page is found, and what keeps an app that an agent wrote apart from the console. What a person sees is in the [guide](../guide/preview.md).
 
-`internal/preview` owns the processes and their state. It knows folders and commands, and nothing of tasks. `internal/handler/previews.go` turns a task into folders and has the routes. The [server for several people](auth-and-identity.md#people-and-organizations) runs no code and has none of it.
+`internal/preview` owns the programs and their state. It knows folders and commands, and nothing of tasks. It starts none itself: it asks the [place](architecture.md#the-border-to-the-code) of the code to run one (`Serve`) and for free ports (`FreePorts`), which `commands.go` in `internal/place/computer` does on this computer. `internal/handler/previews.go` turns a task into folders and has the routes. The [server for several people](auth-and-identity.md#people-and-organizations) runs no code and has none of it.
 
 ## Which Commands Run
 
@@ -15,7 +15,7 @@ A start is always a press. Nothing in the automation starts a preview.
 A preview belongs to a task or to the folders of the workspace as they are (`preview.Folder`). For a task, each folder of a program is replaced by its working copy.
 
 - **The copy is made ready first**, by the [hooks](hooks.md#before-an-agent-works) of the workspace that it has not had. `App.Prepare` does it once for all programs, and none starts when it fails. The phase is `preparing` once a hook runs, so a copy that has had all of them shows nothing of it. The folder of the person gets no hooks.
-- **Variables** are read from the file in the folder of the person at each start, and given to the process. They are not written to a file, because the agent works in the same copy, and no answer has them. Variables of the server that begin with `WALLFACER_` are left out.
+- **Variables** are read by the place from the file in the folder of the person at each start, and given to the process. They are not written to a file, because the agent works in the same copy, and no answer has them. Variables of the server that begin with `WALLFACER_` are left out.
 - **A preview ends before its copy is deleted.** The runner calls `StopIn` first, for each way in which a copy goes. On Windows a folder cannot be deleted while a program runs in it, and elsewhere the program would go on without its files.
 
 A program is started as the leader of a group of processes (`internal/pkg/procgroup`), and the whole group is ended with it. `npm run dev` alone is three processes.

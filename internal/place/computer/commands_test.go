@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
 	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/place/computer"
@@ -81,9 +82,10 @@ func TestCommands_HowOneEnds(t *testing.T) {
 	} {
 		repo := testrepo.New(t, "a.txt", "a\n")
 		line := testrepo.Command(t, repo, c.script)
+		_, checked := computer.New().Check(t.Context(), hooks.Hook{Run: line}, hooks.Work{Copy: repo}, io.Discard)
 		_, printed := computer.New().Print(t.Context(), repo, line, place.Most{})
 		served := computer.New().Serve(t.Context(), place.Program{Line: line, Copy: repo}, func() {}, io.Discard)
-		for what, err := range map[string]error{"one that prints": printed, "a program": served} {
+		for what, err := range map[string]error{"a hook": checked, "one that prints": printed, "a program": served} {
 			if c.want.Text == "" {
 				if err != nil {
 					t.Errorf("%s: %s fails with %v", c.script, what, err)
@@ -115,6 +117,14 @@ func TestCommands_ThatLeaveSomethingBehind(t *testing.T) {
 	const line = "echo done; sleep 300 &"
 	dir := t.TempDir()
 	for name, run := range map[string]func(t *testing.T) (out string, err error){
+		"a hook": func(t *testing.T) (string, error) {
+			var out hooks.Output
+			how, err := computer.New().Check(t.Context(), hooks.Hook{Run: line}, hooks.Work{Copy: dir}, &out)
+			if how != hooks.Impossible {
+				t.Errorf("it has %s", how)
+			}
+			return out.String(), err
+		},
 		"a program": func(t *testing.T) (string, error) {
 			var out bytes.Buffer
 			err := computer.New().Serve(t.Context(), place.Program{Line: line, Copy: dir}, func() {}, &out)

@@ -164,7 +164,6 @@ var besidePlaces = map[string][]string{
 	"coordinator": {"pkg/gitorigin"},
 	"handler":     {"pkg/gitbranch", "pkg/gitremote"},
 	"look":        {"cmdexec", "pkg/gitchanges", "pkg/gitrun"},
-	"preview":     {"cmdexec", "pkg/shell"},
 	"production":  {"pkg/shell"},
 	"pullreview":  {"cmdexec"},
 	"record":      {"cmdexec"},

@@ -26,6 +26,7 @@ import (
 	"latere.ai/x/wallfacer/internal/look"
 	"latere.ai/x/wallfacer/internal/pkg/bell"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/preview"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/runner"
@@ -461,7 +462,7 @@ func (m *MockRunner) Previews() *preview.Previews {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.previews == nil {
-		m.previews = preview.New()
+		m.previews = preview.New(computer.New())
 	}
 	return m.previews
 }

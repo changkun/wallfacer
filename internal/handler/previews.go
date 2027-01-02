@@ -69,7 +69,7 @@ type foundPrograms struct {
 
 // FindPrograms answers with how the repositories of the workspace say that they start.
 func (b *Board) FindPrograms(w http.ResponseWriter, r *http.Request) {
-	reply.JSON(w, http.StatusOK, foundPrograms{Programs: preview.Find(r.Context(), b.Folders())})
+	reply.JSON(w, http.StatusOK, foundPrograms{Programs: b.ProposedPrograms(r.Context())})
 }
 
 // previewKey returns the preview that a request is about. It answers the request when it

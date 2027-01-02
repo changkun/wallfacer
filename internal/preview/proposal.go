@@ -12,9 +12,8 @@ import (
 	"slices"
 	"strings"
 
-	"latere.ai/x/pkg/cmdexec"
-
 	"latere.ai/x/wallfacer/internal/hooks"
+	"latere.ai/x/wallfacer/internal/place"
 )
 
 // A Found is a program that a repository says it has. It runs only after a person has
@@ -28,8 +27,8 @@ type Found struct {
 
 // Find returns the programs that the files of the folders name. It looks into each folder,
 // and one level below it where the folder itself names none.
-func Find(ctx context.Context, folders []string) []Found {
-	found := hooks.Look(folders, func(p hooks.Place) []Found { return in(ctx, p) })
+func Find(ctx context.Context, code place.Place, folders []string) []Found {
+	found := hooks.Look(folders, func(p hooks.Place) []Found { return in(ctx, code, p) })
 	found = found[:min(len(found), MostPrograms)]
 	nameEach(found)
 	return found
@@ -62,7 +61,7 @@ func nameFrom(folders ...string) string {
 }
 
 // in returns the programs of one folder, by the first rule that finds one.
-func in(ctx context.Context, l hooks.Place) []Found {
+func in(ctx context.Context, code place.Place, l hooks.Place) []Found {
 	for _, rule := range []func(hooks.Place) (file string, programs []Program){
 		procfile, packageJSON, makefile, django, rails, page,
 	} {
@@ -70,7 +69,7 @@ func in(ctx context.Context, l hooks.Place) []Found {
 		if len(programs) == 0 {
 			continue
 		}
-		variables := ignoredVariables(ctx, l)
+		variables := ignoredVariables(ctx, code.Repository(filepath.Join(l.Folder, filepath.FromSlash(l.Within))), l)
 		found := make([]Found, 0, len(programs))
 		for _, p := range programs {
 			p.Folder, p.Within, p.Variables = l.Folder, l.Within, variables
@@ -83,12 +82,9 @@ func in(ctx context.Context, l hooks.Place) []Found {
 
 // ignoredVariables returns the file with variables that a copy of the folder does not have,
 // because git ignores it.
-func ignoredVariables(ctx context.Context, l hooks.Place) string {
+func ignoredVariables(ctx context.Context, of place.Versions, l hooks.Place) string {
 	for _, name := range []string{".env.local", ".env.development", ".env"} {
-		if !l.Has(name) {
-			continue
-		}
-		if _, err := cmdexec.Git(filepath.Join(l.Folder, l.Within), "check-ignore", "-q", name).WithContext(ctx).Output(); err == nil {
+		if l.Has(name) && of.Ignores(ctx, name) {
 			return name
 		}
 	}

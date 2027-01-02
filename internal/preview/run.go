@@ -8,18 +8,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
-	"os"
-	"os/exec"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"latere.ai/x/wallfacer/internal/pkg/ansi"
-	"latere.ai/x/wallfacer/internal/pkg/dotenv"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
-	"latere.ai/x/wallfacer/internal/pkg/shell"
+	"latere.ai/x/wallfacer/internal/place"
 )
 
 // program is one of a preview.
@@ -78,7 +74,7 @@ func (p *Previews) change(prog *program, fn func(*ProgramState)) {
 }
 
 // takePorts gives each program a port that nobody uses, the one that it had where it is
-// free again.
+// free again. One that gets 0 has to choose itself.
 func (p *Previews) takePorts(ctx context.Context, v, before *preview) {
 	had := map[string]int{}
 	if before != nil {
@@ -86,22 +82,15 @@ func (p *Previews) takePorts(ctx context.Context, v, before *preview) {
 			had[prog.Name] = prog.port
 		}
 	}
-	var free net.ListenConfig
-	for _, prog := range v.programs {
-		l, err := free.Listen(ctx, "tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(had[prog.Name])))
-		if err != nil {
-			l, err = free.Listen(ctx, "tcp", "127.0.0.1:0")
-		}
-		if err != nil {
-			continue // the program has 0, and chooses itself
-		}
-		// Open until all have one, so that no two get the same.
-		defer func() { _ = l.Close() }()
-		if at, ok := l.Addr().(*net.TCPAddr); ok {
-			p.mu.Lock()
-			prog.port = at.Port
-			p.mu.Unlock()
-		}
+	wanted := make([]int, len(v.programs))
+	for i, prog := range v.programs {
+		wanted[i] = had[prog.Name]
+	}
+	ports := p.in.FreePorts(ctx, wanted)
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for i, prog := range v.programs {
+		prog.port = ports[i]
 	}
 }
 
@@ -148,55 +137,31 @@ func (p *Previews) serve(ctx context.Context, v *preview, prog *program) {
 	looking, enough := context.WithCancel(ctx)
 	var search sync.WaitGroup
 	search.Go(func() { p.findPage(looking, prog) })
-	err := prog.command(ctx, v, prog.Start)
+	line := strings.ReplaceAll(prog.Start, PortWord, strconv.Itoa(prog.port))
+	err := p.in.Serve(ctx, place.Program{
+		Line: line, Folder: prog.Folder, Copy: prog.root, Within: prog.Within, Variables: prog.Variables, Env: v.environment(prog),
+	}, func() { _, _ = fmt.Fprintf(prog.log, "$ %s\n", line) }, prog.out) // a log takes everything
 	enough()
 	search.Wait()
 	p.finish(prog, err, EndedItself)
 }
 
-// command runs a line of a program, and writes it before its output.
-func (prog *program) command(ctx context.Context, v *preview, line string) error {
-	line = strings.ReplaceAll(line, PortWord, strconv.Itoa(prog.port))
-	// The system would name the shell as what is missing.
-	if _, err := os.Stat(prog.dir); err != nil {
-		return fmt.Errorf("go to the folder of the program: %w", err)
-	}
-	env, err := v.environment(prog)
-	if err != nil {
-		return err
-	}
-	_, _ = fmt.Fprintf(prog.log, "$ %s\n", line) // a log takes everything
-	return shell.Serve(ctx, prog.dir, line, env, prog.out)
-}
-
-// environment returns the variables for a program. Those of its file go to it alone:
-// what is written into the folder would be there for an agent too.
-func (v *preview) environment(prog *program) ([]string, error) {
-	env := shell.Environment()
-	if prog.variables != "" {
-		raw, err := os.ReadFile(prog.variables)
-		if err != nil {
-			return nil, fmt.Errorf("read the variables: %w", err)
-		}
-		for name, value := range dotenv.Parse(raw) {
-			env = append(env, name+"="+value)
-		}
-	}
-	// Where a name comes twice the last one counts.
-	env = append(env, "BROWSER=none", "PORT="+strconv.Itoa(prog.port))
+// environment returns the variables that say where the programs of a preview are.
+func (v *preview) environment(prog *program) map[string]string {
+	env := map[string]string{"BROWSER": "none", "PORT": strconv.Itoa(prog.port)}
 	for _, other := range v.programs {
 		if other != prog {
-			env = append(env, fmt.Sprintf("%s_PORT=%d", other.prefix(), other.port),
-				fmt.Sprintf("%s_URL=http://localhost:%d", other.prefix(), other.port))
+			env[other.prefix()+"_PORT"] = strconv.Itoa(other.port)
+			env[other.prefix()+"_URL"] = fmt.Sprintf("http://localhost:%d", other.port)
 		}
 	}
-	return env, nil
+	return env
 }
 
 // finish notes how a program ended, which is with err, and why when that is a command that has
 // run to its end.
 func (p *Previews) finish(prog *program, err error, why End) {
-	exit, exited := errors.AsType[*exec.ExitError](err)
+	exit, exited := errors.AsType[*place.Exited](err)
 	p.change(prog, func(s *ProgramState) {
 		s.Phase, s.Address, s.Framed = Ended, "", false
 		switch {
@@ -204,7 +169,7 @@ func (p *Previews) finish(prog *program, err error, why End) {
 			s.End = EndedTime
 		case errors.Is(err, errStopped):
 			// Nobody sees it any more.
-		case err == nil || errors.Is(err, exec.ErrWaitDelay):
+		case err == nil:
 			s.End, s.Code = why, new(0)
 		case !exited:
 			s.End = EndedNotStarted
@@ -212,7 +177,7 @@ func (p *Previews) finish(prog *program, err error, why End) {
 				_, _ = fmt.Fprintf(prog.log, "%v\n", err)
 			}
 		default:
-			s.End, s.Code = why, new(exit.ExitCode())
+			s.End, s.Code = why, new(exit.Code)
 		}
 	})
 	prog.log.Close()
