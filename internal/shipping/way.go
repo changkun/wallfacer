@@ -124,7 +124,7 @@ func inReview(p *Pull, queue bool) []Stage {
 func (s Source) toUsers(ctx context.Context, code place.Place, when shipchoice.Release, commit string, landed bool) []Stage {
 	switch when {
 	case shipchoice.ReleaseTag:
-		tag, state := s.releasedIn(ctx, commit, landed)
+		tag, state := s.releasedIn(ctx, code, commit, landed)
 		return []Stage{{Name: StageReleased, State: state, Of: tag}}
 	case shipchoice.ReleaseLanding:
 		var stages []Stage
@@ -238,13 +238,13 @@ func (s Source) checksSince(commit string, landed bool) StageState {
 	return StageWaits
 }
 
-func (s Source) releasedIn(ctx context.Context, commit string, landed bool) (tag string, state StageState) {
+func (s Source) releasedIn(ctx context.Context, code place.Place, commit string, landed bool) (tag string, state StageState) {
 	if !landed {
 		return "", StageAhead
 	}
 	// Without an answer of git it is shown as not released, which a look at the
 	// page of the releases corrects.
-	first, _ := release.First(ctx, s.Folder, commit)
+	first, _ := release.First(ctx, code, s.Folder, commit)
 	if tag = first[commit]; tag == "" {
 		return "", StageWaits
 	}

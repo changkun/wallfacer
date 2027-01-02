@@ -86,7 +86,7 @@ func (b *Board) newestRelease(ctx context.Context, folder string) string {
 	if err != nil {
 		return ""
 	}
-	history, err := release.Read(ctx, folder, at, 1)
+	history, err := release.Read(ctx, b.place, folder, at, 1)
 	if err != nil || len(history.Releases) == 0 {
 		return ""
 	}

@@ -62,7 +62,7 @@ func (b *Board) hasReleases(ctx context.Context) bool {
 		if ws.ShippingFor(folder).Release != shipchoice.ReleaseTag || b.RemoteOf(folder) != nil && !connected {
 			return false
 		}
-		has, err := release.Any(ctx, folder)
+		has, err := release.Any(ctx, b.place, folder)
 		if err != nil {
 			logger.Core.WarnContext(ctx, "it is not known whether a repository has had a release", "folder", folder, "error", err)
 		}

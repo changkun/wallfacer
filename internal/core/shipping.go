@@ -20,6 +20,7 @@ import (
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/release"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/shipping"
@@ -321,9 +322,9 @@ func (b *Board) makeRelease(ctx context.Context, order release.Order, command, n
 	var output string
 	var err error
 	if command != "" {
-		output, err = release.Command(ctx, order, command)
+		output, err = release.Command(ctx, b.place, order, command)
 	} else {
-		err = release.Tag(ctx, order, notes)
+		err = release.Tag(ctx, b.place, order, notes)
 	}
 	logger.Core.InfoContext(ctx, "release", "folder", order.Dir, "tag", order.Tag, "commit", order.Commit, "error", err)
 	if remote := b.RemoteOf(order.Dir); remote != nil {
@@ -406,7 +407,7 @@ func notReleased(err error, output string) *Refusal {
 	said := func(f failure.Failure, output string) *Refusal {
 		return &Refusal{Failure: f, Cause: err, Details: map[string]any{"output": strings.TrimSpace(output)}}
 	}
-	remote, isRefused := errors.AsType[*release.Refused](err)
+	remote, isRefused := errors.AsType[*place.Refused](err)
 	switch {
 	case isRefused:
 		return said(failReleaseRefused, remote.Output)

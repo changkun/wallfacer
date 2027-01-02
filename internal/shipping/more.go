@@ -38,12 +38,12 @@ func Changes(ctx context.Context, code place.Place, folder string, q Question, w
 	} else if err != nil {
 		return MoreChanges{}, err
 	}
-	revs, err := release.Range(ctx, folder, newest, q.Release)
+	came, err := release.Range(ctx, code, folder, newest, q.Release)
 	if err != nil {
 		return MoreChanges{}, err
 	}
 	mine := inFolder(work, folder)
-	page, err := record.Read(ctx, folder, record.Question{From: cmp.Or(q.From, revs[0]), Without: revs[1:], Only: q.Only, Landings: landings(mine)})
+	page, err := record.Read(ctx, code, folder, record.Question{From: cmp.Or(q.From, came.To), Without: came.Without, Only: q.Only, Landings: landings(mine)})
 	if err != nil {
 		return MoreChanges{}, err
 	}
@@ -65,7 +65,7 @@ func OlderReleases(ctx context.Context, code place.Place, folder, tag string, wo
 	if err != nil {
 		return more, err
 	}
-	list, err := release.Older(ctx, folder, branch, tag, shownReleases)
+	list, err := release.Older(ctx, code, folder, branch, tag, shownReleases)
 	if err != nil {
 		return more, err
 	}

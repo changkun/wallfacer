@@ -12,9 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"latere.ai/x/pkg/cmdexec"
-
-	"latere.ai/x/wallfacer/internal/pkg/gitpatch"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/release"
 )
 
@@ -86,8 +84,8 @@ var isCommit = regexp.MustCompile(`^[0-9a-f]{40,64}$`)
 
 // A Question asks for a page of the history of a branch.
 type Question struct {
-	// From is the commit of the branch that the page begins with, and Without are revisions
-	// that leave out what is older, each with a "^".
+	// From is the commit of the branch that the page begins with, and Without are those whose
+	// history is left out.
 	From    string
 	Without []string
 	Only    Only
@@ -96,7 +94,7 @@ type Question struct {
 }
 
 // Read returns a page of the history of the repository dir.
-func Read(ctx context.Context, dir string, q Question) (Page, error) {
+func Read(ctx context.Context, code place.Place, dir string, q Question) (Page, error) {
 	matches, known := filters[q.Only]
 	if !known || !isCommit.MatchString(q.From) {
 		return Page{}, ErrQuestion
@@ -104,7 +102,7 @@ func Read(ctx context.Context, dir string, q Question) (Page, error) {
 	page := Page{Changes: []Change{}}
 	from := q.From
 	for read := 0; from != "" && read < mostRead && len(page.Changes) < perPage; read += atOnce {
-		list, err := release.Log(ctx, dir, atOnce, append([]string{from}, q.Without...)...)
+		list, err := release.Log(ctx, code.Repository(dir), place.Range{To: from, Without: q.Without}, atOnce)
 		if err != nil {
 			return Page{}, err
 		}
@@ -138,43 +136,29 @@ type Whole struct {
 var ErrNoCommit = errors.New("there is no such commit")
 
 // Of returns the change that ended with a commit of the repository dir.
-func Of(ctx context.Context, dir, hash string) (Whole, error) {
+func Of(ctx context.Context, code place.Place, dir, hash string) (Whole, error) {
 	if !isCommit.MatchString(hash) {
 		return Whole{}, ErrNoCommit
 	}
-	if err := cmdexec.Git(dir, "cat-file", "-e", hash+"^{commit}").WithContext(ctx).Run(); err != nil {
+	repo := code.Repository(dir)
+	if here, err := repo.Commit(ctx, hash); err != nil {
 		return Whole{}, fmt.Errorf("%w: %w", ErrNoCommit, err)
+	} else if here == "" {
+		return Whole{}, ErrNoCommit
 	}
-	list, err := release.Log(ctx, dir, atOnce, hash)
+	list, err := release.Log(ctx, repo, place.Range{To: hash}, atOnce)
 	if err != nil {
 		return Whole{}, err
 	}
 	last := stepsOf(list, nil)[0]
-	releases, err := release.First(ctx, dir, hash)
+	releases, err := release.First(ctx, code, dir, hash)
 	if err != nil {
 		return Whole{}, err
 	}
 	whole := Whole{Change: last.describe(), Release: releases[hash]}
 	_, text, _ := strings.Cut(Without(messageOf(last.commits[0])), "\n")
 	whole.Text = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(text), whole.Title))
-	whole.Patch, whole.Cut, err = patchOf(ctx, dir, last)
+	// The first commit of a repository is compared with nothing.
+	whole.Patch, whole.Cut, err = repo.Patch(ctx, last.before(), last.commits[0].Hash)
 	return whole, err
-}
-
-// patchOf returns what the commits of a step did together.
-func patchOf(ctx context.Context, dir string, s step) (patch string, cut bool, err error) {
-	before := s.before()
-	if before == "" { // the first commit of a repository is compared with nothing
-		empty, err := gitpatch.EmptyTree(ctx, dir)
-		if err != nil {
-			return "", false, err
-		}
-		before = empty
-	}
-	last := s.commits[0].Hash
-	patch, cut, err = gitpatch.Read(ctx, dir, "diff", before, last, "--")
-	if err != nil {
-		return "", false, fmt.Errorf("read what %s changes: %w", last, err)
-	}
-	return patch, cut, nil
 }

@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/place"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/release"
 )
 
@@ -106,11 +108,11 @@ func TestTheNumberOfCommitsIsTrueWhereTheListIsCut(t *testing.T) {
 	}
 	of := func(tag string) int {
 		t.Helper()
-		revs, err := release.Range(t.Context(), r.dir, "main", tag)
+		came, err := release.Range(t.Context(), computer.New(), r.dir, "main", tag)
 		if err != nil {
 			t.Fatal(err)
 		}
-		list, err := release.Log(t.Context(), r.dir, 1000, revs...)
+		list, err := release.Log(t.Context(), computer.New().Repository(r.dir), came, 1000)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -119,7 +121,7 @@ func TestTheNumberOfCommitsIsTrueWhereTheListIsCut(t *testing.T) {
 	if got := fmt.Sprint(of("v0.2.0"), of("v0.1.0"), of("")); got != "501 1 0" {
 		t.Errorf("v0.2.0, v0.1.0 and the branch have %s", got)
 	}
-	if _, err := release.Range(t.Context(), r.dir, "main", "v9.0.0"); !errors.Is(err, release.ErrNoRelease) {
+	if _, err := release.Range(t.Context(), computer.New(), r.dir, "main", "v9.0.0"); !errors.Is(err, release.ErrNoRelease) {
 		t.Errorf("a release that is not there: %v", err)
 	}
 }
@@ -131,7 +133,7 @@ func TestReleasesGoOnWhereTheHistoryEnds(t *testing.T) {
 		r.commit("for " + tag)
 		r.git("tag", tag)
 	}
-	h, err := release.Read(t.Context(), r.dir, "main", 1)
+	h, err := release.Read(t.Context(), computer.New(), r.dir, "main", 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +142,7 @@ func TestReleasesGoOnWhereTheHistoryEnds(t *testing.T) {
 	}
 	older := func(tag string) (tags []string) {
 		t.Helper()
-		list, err := release.Older(t.Context(), r.dir, "main", tag, 2)
+		list, err := release.Older(t.Context(), computer.New(), r.dir, "main", tag, 2)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -155,7 +157,7 @@ func TestReleasesGoOnWhereTheHistoryEnds(t *testing.T) {
 	if got := append(older("v0.2.0"), older("v0.1.0")...); !slices.Equal(got, []string{"v0.1.0 init"}) {
 		t.Errorf("the first one is %q", got)
 	}
-	if _, err := release.Older(t.Context(), r.dir, "main", "v9.0.0", 2); !errors.Is(err, release.ErrNoRelease) {
+	if _, err := release.Older(t.Context(), computer.New(), r.dir, "main", "v9.0.0", 2); !errors.Is(err, release.ErrNoRelease) {
 		t.Errorf("before a release that is not there: %v", err)
 	}
 }
@@ -174,7 +176,7 @@ func TestLogKeepsWhatAMergeBroughtTogether(t *testing.T) {
 	r.commit("main 3\n\nIt has a text.")
 	log := func(most int) (subjects []string) {
 		t.Helper()
-		list, err := release.Log(t.Context(), r.dir, most, "main")
+		list, err := release.Log(t.Context(), computer.New().Repository(r.dir), place.Range{To: "main"}, most)
 		if err != nil {
 			t.Fatal(err)
 		}

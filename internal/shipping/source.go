@@ -134,7 +134,7 @@ func (s *Source) askGit(ctx context.Context, code place.Place) error {
 	if repo.HasRemote(ctx) {
 		s.Sent = tips.Remote
 	}
-	s.History, err = release.Read(ctx, s.Folder, at, shownReleases)
+	s.History, err = release.Read(ctx, code, s.Folder, at, shownReleases)
 	return err
 }
 

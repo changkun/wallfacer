@@ -38,7 +38,7 @@ type ShippedChange struct {
 
 // LookIntoChange returns the change that ended with a commit of a repository.
 func (b *Board) LookIntoChange(ctx context.Context, folder, commit string) (ShippedChange, error) {
-	whole, err := record.Of(ctx, folder, commit)
+	whole, err := record.Of(ctx, b.place, folder, commit)
 	if err != nil {
 		return ShippedChange{}, err
 	}

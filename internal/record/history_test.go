@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/record"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
@@ -55,7 +56,7 @@ func says(digit, by, rest string) string {
 
 func (r repo) read(from string, only record.Only) record.Page {
 	r.t.Helper()
-	page, err := record.Read(r.t.Context(), r.dir, record.Question{From: cmp.Or(from, r.git("rev-parse", "HEAD")), Only: only})
+	page, err := record.Read(r.t.Context(), computer.New(), r.dir, record.Question{From: cmp.Or(from, r.git("rev-parse", "HEAD")), Only: only})
 	if err != nil {
 		r.t.Fatal(err)
 	}
@@ -127,7 +128,7 @@ func TestRead(t *testing.T) {
 	if c := page.Changes[3]; c.Commit != r.git("rev-parse", "v0.2.0") || c.CameWith != c.Commit || c.Author == "" || c.At.IsZero() {
 		t.Errorf("the commit, its author or its time is wrong: %+v", c)
 	}
-	page, err := record.Read(t.Context(), r.dir, record.Question{From: page.Changes[1].Commit, Without: []string{"^v0.2.0"}})
+	page, err := record.Read(t.Context(), computer.New(), r.dir, record.Question{From: page.Changes[1].Commit, Without: []string{"v0.2.0"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -180,7 +181,7 @@ func TestRead_ALandingThatIsKnownHere(t *testing.T) {
 	r.commit("feat: a parser")
 	tip := r.commit("docs: count them")
 	r.commit("by hand")
-	page, err := record.Read(t.Context(), r.dir, record.Question{From: r.git("rev-parse", "HEAD"), Landings: []record.Landing{{Base: base, Tip: tip}}})
+	page, err := record.Read(t.Context(), computer.New(), r.dir, record.Question{From: r.git("rev-parse", "HEAD"), Landings: []record.Landing{{Base: base, Tip: tip}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -250,17 +251,17 @@ func TestRead_WhatCannotBeAsked(t *testing.T) {
 	r := newRepo(t)
 	head := r.git("rev-parse", "HEAD")
 	for _, q := range []record.Question{{From: "--all"}, {From: "HEAD"}, {From: head, Only: "mine"}} {
-		if _, err := record.Read(t.Context(), r.dir, q); !errors.Is(err, record.ErrQuestion) {
+		if _, err := record.Read(t.Context(), computer.New(), r.dir, q); !errors.Is(err, record.ErrQuestion) {
 			t.Errorf("%+v: %v", q, err)
 		}
 	}
-	if _, err := record.Read(t.Context(), r.dir, record.Question{From: strings.Repeat("a", 40)}); err == nil {
+	if _, err := record.Read(t.Context(), computer.New(), r.dir, record.Question{From: strings.Repeat("a", 40)}); err == nil {
 		t.Error("a commit that is not there has a history")
 	}
 	if err := os.Rename(filepath.Join(r.dir, ".git"), filepath.Join(r.dir, "gone")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := record.Read(t.Context(), r.dir, record.Question{From: head}); err == nil || errors.Is(err, record.ErrQuestion) {
+	if _, err := record.Read(t.Context(), computer.New(), r.dir, record.Question{From: head}); err == nil || errors.Is(err, record.ErrQuestion) {
 		t.Errorf("a folder without a repository: %v", err)
 	}
 }
@@ -268,7 +269,7 @@ func TestRead_WhatCannotBeAsked(t *testing.T) {
 // of returns a change as a short text: what it is, its message, and the files it changes.
 func (r repo) of(ref string) string {
 	r.t.Helper()
-	whole, err := record.Of(r.t.Context(), r.dir, r.git("rev-parse", ref))
+	whole, err := record.Of(r.t.Context(), computer.New(), r.dir, r.git("rev-parse", ref))
 	if err != nil {
 		r.t.Fatal(err)
 	}
@@ -317,7 +318,7 @@ func TestOf(t *testing.T) {
 		}
 	}
 	for _, unknown := range []string{"HEAD", "--all", strings.Repeat("0", 40)} {
-		if _, err := record.Of(t.Context(), r.dir, unknown); !errors.Is(err, record.ErrNoCommit) {
+		if _, err := record.Of(t.Context(), computer.New(), r.dir, unknown); !errors.Is(err, record.ErrNoCommit) {
 			t.Errorf("%q: %v", unknown, err)
 		}
 	}
