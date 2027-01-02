@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"latere.ai/x/wallfacer/internal/github"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
@@ -49,7 +50,7 @@ var main = shipping.Place{Repo: github.Repo{Owner: "octo", Name: "tally"}, Branc
 func TestManyPagesAskOnce(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h := &host{}
-		states := shipping.NewStates(h)
+		states := shipping.NewStates(computer.New(), h)
 		var pages sync.WaitGroup
 		for range 10 {
 			pages.Go(func() {
@@ -71,7 +72,7 @@ func TestManyPagesAskOnce(t *testing.T) {
 func TestSomethingNewIsAskedForAtOnce(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h := &host{}
-		states := shipping.NewStates(h)
+		states := shipping.NewStates(computer.New(), h)
 		get := func(tag string, pulls ...string) int {
 			return states.Get(t.Context(), main, tag, pulls, time.Minute).State.PullsTotal
 		}
@@ -100,7 +101,7 @@ func TestSomethingNewIsAskedForAtOnce(t *testing.T) {
 func TestAHostThatDoesNotAnswer(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h := &host{}
-		states := shipping.NewStates(h)
+		states := shipping.NewStates(computer.New(), h)
 		get := func() shipping.Known { return states.Get(t.Context(), main, "", nil, 30*time.Second) }
 		first := get()
 
@@ -135,7 +136,7 @@ func TestAHostThatDoesNotAnswer(t *testing.T) {
 
 func TestAClosedPageDoesNotWait(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		states := shipping.NewStates(&host{})
+		states := shipping.NewStates(computer.New(), &host{})
 		var first sync.WaitGroup
 		first.Go(func() { states.Get(t.Context(), main, "", nil, time.Minute) })
 		synctest.Wait()
@@ -153,7 +154,7 @@ func TestAClosedPageDoesNotWait(t *testing.T) {
 func TestAClosedPageSaysNothingAboutTheRepository(t *testing.T) {
 	closed, end := context.WithCancel(t.Context())
 	end()
-	_, err := shipping.NewStates(&host{}).Read(closed, testrepo.New(t, "a.txt", "a"), nil, nil, time.Minute)
+	_, err := shipping.NewStates(computer.New(), &host{}).Read(closed, testrepo.New(t, "a.txt", "a"), nil, nil, time.Minute)
 	if !errors.Is(err, context.Canceled) {
 		t.Errorf("err = %v", err)
 	}
@@ -162,7 +163,7 @@ func TestAClosedPageSaysNothingAboutTheRepository(t *testing.T) {
 func TestTheAnswerIsForAllWhenTheFirstPageCloses(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h := &host{}
-		states := shipping.NewStates(h)
+		states := shipping.NewStates(computer.New(), h)
 		closing, end := context.WithCancel(t.Context())
 		var first sync.WaitGroup
 		first.Go(func() { states.Get(closing, main, "", nil, time.Minute) })
@@ -179,7 +180,7 @@ func TestTheAnswerIsForAllWhenTheFirstPageCloses(t *testing.T) {
 func TestTheLastAnswerIsKept(t *testing.T) {
 	repo := testrepo.New(t, "a.txt", "a")
 	h := &host{}
-	states := shipping.NewStates(h)
+	states := shipping.NewStates(computer.New(), h)
 	if s, ok := states.Last(repo); ok {
 		t.Errorf("before anybody has asked: %+v", s)
 	}
@@ -217,7 +218,7 @@ func answerWith(t *testing.T, repo, script string) {
 // before something else is merged.
 func TestACommitIsFetchedAlthoughThePageWasClosed(t *testing.T) {
 	repo, h := ahead(t)
-	states := shipping.NewStates(h)
+	states := shipping.NewStates(computer.New(), h)
 	begun := filepath.ToSlash(filepath.Join(t.TempDir(), "begun"))
 	answerWith(t, repo, `: > "`+begun+`"; cat > /dev/null; false`)
 	closing, end := context.WithCancel(t.Context())
@@ -236,7 +237,7 @@ func TestACommitIsFetchedAlthoughThePageWasClosed(t *testing.T) {
 func TestACommitIsFetchedOnceTheHostCanBeReached(t *testing.T) {
 	repo, h := ahead(t)
 	synctest.Test(t, func(t *testing.T) {
-		states := shipping.NewStates(h)
+		states := shipping.NewStates(computer.New(), h)
 		sent := func() string {
 			got, err := states.Read(t.Context(), repo, &shipping.Remote{Repo: main.Repo}, nil, time.Hour)
 			if err != nil {

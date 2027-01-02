@@ -18,12 +18,12 @@ import (
 // MoreChanges returns a part of what came with a release of a repository, or of what is not
 // released.
 func (b *Board) MoreChanges(ctx context.Context, folder string, q shipping.Question) (shipping.MoreChanges, error) {
-	return shipping.Changes(ctx, folder, q, WorkOfTasks(b.Store.ListTasks(ctx, true)))
+	return shipping.Changes(ctx, b.place, folder, q, WorkOfTasks(b.Store.ListTasks(ctx, true)))
 }
 
 // OlderReleases returns the releases of a repository that came before the one of a tag.
 func (b *Board) OlderReleases(ctx context.Context, folder, tag string) (shipping.MoreReleases, error) {
-	return shipping.OlderReleases(ctx, folder, tag, WorkOfTasks(b.Store.ListTasks(ctx, true)))
+	return shipping.OlderReleases(ctx, b.place, folder, tag, WorkOfTasks(b.Store.ListTasks(ctx, true)))
 }
 
 // ShippedChange is one change with all that the page about it shows.
@@ -68,7 +68,7 @@ func (b *Board) tasksOf(ctx context.Context, folder string, change record.Change
 func (b *Board) ProposalsOfRepositories(ctx context.Context, ws workspace.Workspace) []shipping.Proposal {
 	var proposals []shipping.Proposal
 	for _, source := range b.Repositories(ctx, ws) {
-		if p, differs := source.Propose(ctx, ws.ShippingFor(source.Folder)); differs {
+		if p, differs := source.Propose(ctx, b.place, ws.ShippingFor(source.Folder)); differs {
 			proposals = append(proposals, p)
 		}
 	}
@@ -94,7 +94,7 @@ func (b *Board) WaysOf(ctx context.Context, task *store.Task) []shipping.Way {
 		source.Name = shown[i]
 		b.FollowPulls(ctx, []shipping.Source{source}, []store.Task{*task})
 		for _, work := range parts[folder] {
-			if way, accepted := source.Way(ctx, work, chosen); accepted {
+			if way, accepted := source.Way(ctx, b.place, work, chosen); accepted {
 				ways = append(ways, way)
 				break
 			}
@@ -111,7 +111,7 @@ func (b *Board) TouchedFiles(ctx context.Context) ([]shipping.TouchedFile, error
 		if !b.HasCommit(folder) {
 			continue
 		}
-		touched, err := shipping.Touched(ctx, folder, work)
+		touched, err := shipping.Touched(ctx, b.place, folder, work)
 		if err != nil {
 			return nil, err
 		}

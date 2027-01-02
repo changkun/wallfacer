@@ -47,7 +47,7 @@ func (b *Board) closeIssues(ctx context.Context) {
 			continue
 		}
 		for _, t := range b.Store.ListTasksByStatus(ctx, store.TaskStatusDone) {
-			if t.About.KeptIn() == place.Name && t.LeavesIssueOpen() && !t.HasLeft() && shipping.IsOnDefaultBranches(ctx, &t) {
+			if t.About.KeptIn() == place.Name && t.LeavesIssueOpen() && !t.HasLeft() && shipping.IsOnDefaultBranches(ctx, b.place, &t) {
 				b.closeIssue(ctx, place, closer, &t)
 			}
 		}

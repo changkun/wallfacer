@@ -9,14 +9,9 @@ import (
 	"fmt"
 	"time"
 
-	"latere.ai/x/pkg/cmdexec"
-
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
-	"latere.ai/x/wallfacer/internal/pkg/gitorigin"
-	"latere.ai/x/wallfacer/internal/pkg/gitref"
-	"latere.ai/x/wallfacer/internal/pkg/gitremote"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/release"
 )
 
@@ -60,25 +55,25 @@ func (s *States) Last(folder string) (source Source, ok bool) {
 }
 
 func (s *States) readNow(ctx context.Context, folder string, remote *Remote, pulls []string, age time.Duration) (Source, error) {
-	source := Source{Folder: folder, Branch: BranchOf(ctx, folder)}
-	if err := source.readGit(ctx); err != nil {
+	source := Source{Folder: folder, Branch: s.code.Repository(folder).Main(ctx)}
+	if err := source.readGit(ctx, s.code); err != nil {
 		return source, err
 	}
 	if remote == nil {
 		return source, nil
 	}
 	source.OnHost, source.URL = true, remote.URL
-	place := Place{Repo: remote.Repo, Branch: source.Branch}
-	source.Known = s.Get(ctx, place, source.newestTag(), pulls, age)
-	if at := s.place(place); at.isNews(ctx, source) {
-		if err := gitremote.Fetch(ctx, folder); err != nil {
+	on := Place{Repo: remote.Repo, Branch: source.Branch}
+	source.Known = s.Get(ctx, on, source.newestTag(), pulls, age)
+	if at := s.place(on); at.isNews(ctx, s.code, source) {
+		if err := s.code.Repository(folder).Fetch(ctx); err != nil {
 			at.fetchAgain(ctx)
 			if ctx.Err() == nil {
 				logger.Git.WarnContext(ctx, "new commits on the host could not be fetched", "folder", folder, "error", err)
 			}
 			return source, nil
 		}
-		if err := source.readGit(ctx); err != nil {
+		if err := source.readGit(ctx, s.code); err != nil {
 			return source, err
 		}
 	}
@@ -91,9 +86,12 @@ const fetchPause = time.Minute
 // isNews reports whether the host has a newer commit than the repository of
 // source. It says so once for each commit, because a fetch that did not bring it
 // would not bring it the next time either.
-func (p *place) isNews(ctx context.Context, source Source) bool {
+func (p *asked) isNews(ctx context.Context, code place.Place, source Source) bool {
 	commits := source.Known.State.Commits
-	if len(commits) == 0 || commits[0].Hash == source.Sent || hasCommit(ctx, source.Folder, commits[0].Hash) {
+	if len(commits) == 0 || commits[0].Hash == source.Sent {
+		return false
+	}
+	if here, err := code.Repository(source.Folder).Commit(ctx, commits[0].Hash); err == nil && here != "" {
 		return false
 	}
 	p.mu.Lock()
@@ -107,7 +105,7 @@ func (p *place) isNews(ctx context.Context, source Source) bool {
 
 // fetchAgain lets the commit that a failed fetch did not bring be fetched once more: at once when
 // it was only stopped because somebody closed the page, and else when the reason may have gone.
-func (p *place) fetchAgain(ctx context.Context) {
+func (p *asked) fetchAgain(ctx context.Context) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.retry = time.Now()
@@ -116,37 +114,25 @@ func (p *place) fetchAgain(ctx context.Context) {
 	}
 }
 
-// BranchOf returns the branch that the releases of the repository in folder are
-// made from: the main one of the remote, or the present one without a remote.
-func BranchOf(ctx context.Context, folder string) string {
-	if gitorigin.IsSet(ctx, folder) {
-		return gitbranch.OfRemote(ctx, folder)
-	}
-	branch, err := gitbranch.CheckedOut(ctx, folder)
-	if err != nil {
-		return "main"
-	}
-	return branch
-}
-
 // readGit reads what git knows. When ctx ends before git has answered, that is the
 // error: a question without an answer says nothing about the repository.
-func (s *Source) readGit(ctx context.Context) error {
-	err := s.askGit(ctx)
+func (s *Source) readGit(ctx context.Context, code place.Place) error {
+	err := s.askGit(ctx, code)
 	if ended := ctx.Err(); ended != nil {
 		return ended
 	}
 	return err
 }
 
-func (s *Source) askGit(ctx context.Context) error {
-	at, err := newest(ctx, s.Folder, s.Branch)
+func (s *Source) askGit(ctx context.Context, code place.Place) error {
+	repo := code.Repository(s.Folder)
+	at, tips, err := newest(ctx, repo, s.Folder, s.Branch)
 	if err != nil {
 		return err
 	}
 	s.Sent = at
-	if gitorigin.IsSet(ctx, s.Folder) {
-		s.Sent = tip(ctx, s.Folder, "refs/remotes/origin/"+s.Branch)
+	if repo.HasRemote(ctx) {
+		s.Sent = tips.Remote
 	}
 	s.History, err = release.Read(ctx, s.Folder, at, shownReleases)
 	return err
@@ -156,20 +142,22 @@ func (s *Source) askGit(ctx context.Context) error {
 // releases from, here or on the remote as it was fetched last: the one that has the commits
 // of both. After the two went apart, what is on the remote counts, because only that can be
 // released.
-func Newest(ctx context.Context, folder string) (commit string, err error) {
-	return newest(ctx, folder, BranchOf(ctx, folder))
+func Newest(ctx context.Context, code place.Place, folder string) (commit string, err error) {
+	repo := code.Repository(folder)
+	commit, _, err = newest(ctx, repo, folder, repo.Main(ctx))
+	return commit, err
 }
 
-func newest(ctx context.Context, folder, branch string) (commit string, err error) {
-	here, there := tip(ctx, folder, "refs/heads/"+branch), tip(ctx, folder, "refs/remotes/origin/"+branch)
-	commit = there
-	if here != "" && (there == "" || there == here || isAncestor(ctx, folder, there, here)) {
-		commit = here
+func newest(ctx context.Context, repo place.Repository, folder, branch string) (commit string, tips place.Tips, err error) {
+	tips, _ = repo.Tips(ctx, branch) // the caller looks whether its context has ended
+	commit = tips.Remote
+	if tips.Here != "" && (tips.Remote == "" || tips.Remote == tips.Here || repo.IsIn(ctx, tips.Remote, tips.Here)) {
+		commit = tips.Here
 	}
 	if commit == "" {
-		return "", fmt.Errorf("%s of %s: %w", branch, folder, ErrNoBranch)
+		return "", tips, fmt.Errorf("%s of %s: %w", branch, folder, ErrNoBranch)
 	}
-	return commit, nil
+	return commit, tips, nil
 }
 
 func (s *Source) newestTag() string {
@@ -177,19 +165,4 @@ func (s *Source) newestTag() string {
 		return ""
 	}
 	return s.History.Releases[0].Tag
-}
-
-// tip returns the commit that a ref names, or "" when there is no such ref.
-func tip(ctx context.Context, folder, ref string) string {
-	at, _ := gitref.Tip(ctx, folder, ref) // the caller looks whether its context has ended
-	return at
-}
-
-func hasCommit(ctx context.Context, folder, hash string) bool {
-	return cmdexec.Git(folder, "cat-file", "-e", hash+"^{commit}").WithContext(ctx).Run() == nil
-}
-
-func isAncestor(ctx context.Context, folder, older, newer string) bool {
-	has, err := gitbranch.Has(ctx, folder, newer, older)
-	return has && err == nil // a commit that is not here is in the history of none
 }

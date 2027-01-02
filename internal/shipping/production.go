@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/production"
 	"latere.ai/x/wallfacer/internal/record"
 	"latere.ai/x/wallfacer/internal/release"
@@ -172,7 +173,7 @@ type repositoryNow struct {
 
 // Production makes the part of the page about production from what the sources say. The
 // lines of code that new errors name are looked up in the repositories.
-func (o *Origins) Production(ctx context.Context, states []production.State, sources []Source, work []Work, now time.Time) Production {
+func (o *Origins) Production(ctx context.Context, code place.Place, states []production.State, sources []Source, work []Work, now time.Time) Production {
 	p := Production{Sources: []SourceState{}, Errors: []ErrorNote{}, Older: []ErrorNote{}}
 	repositories := repositoriesNow(sources, work)
 	repairs := repairsIn(repositories, work)
@@ -188,7 +189,7 @@ func (o *Origins) Production(ctx context.Context, states []production.State, sou
 			if note.Repair.isOver(now) {
 				continue
 			}
-			o.explain(ctx, &note, repositories)
+			o.explain(ctx, code, &note, repositories)
 			p.Errors = append(p.Errors, note)
 		}
 		p.Errors = append(p.Errors, gone(state, repairs, now)...)
@@ -202,10 +203,10 @@ func (o *Origins) Production(ctx context.Context, states []production.State, sou
 }
 
 // Explain returns one error with all that is known of it, also when it is an older one.
-func (o *Origins) Explain(ctx context.Context, of production.Source, f production.Found, sources []Source, work []Work, now time.Time) ErrorNote {
+func (o *Origins) Explain(ctx context.Context, code place.Place, of production.Source, f production.Found, sources []Source, work []Work, now time.Time) ErrorNote {
 	repositories := repositoriesNow(sources, work)
 	note := noteOf(of, f, repositories, repairsIn(repositories, work), now)
-	o.explain(ctx, &note, repositories)
+	o.explain(ctx, code, &note, repositories)
 	return note
 }
 
@@ -251,7 +252,7 @@ func isAside(f production.Found, repositories []repositoryNow) bool {
 }
 
 // explain says with which version an error came, and whose work can be the reason.
-func (o *Origins) explain(ctx context.Context, note *ErrorNote, repositories []repositoryNow) {
+func (o *Origins) explain(ctx context.Context, code place.Place, note *ErrorNote, repositories []repositoryNow) {
 	in, came, ok := cameWith(note.Fault, repositories)
 	if !ok {
 		if note.Fault.Release != "" {
@@ -279,8 +280,8 @@ func (o *Origins) explain(ctx context.Context, note *ErrorNote, repositories []r
 	// The error is of the version that was in use when it happened last, and so are the
 	// numbers of its lines.
 	if used, ok := lastBefore(in.versions, note.Fault.Last); ok && len(used.commits) > 0 {
-		for _, place := range note.Fault.At {
-			if w := taskOf(o.commitOf(ctx, in.Folder, used.commits[0], place)); w != nil {
+		for _, line := range note.Fault.At {
+			if w := taskOf(o.commitOf(ctx, code, in.Folder, used.commits[0], line)); w != nil {
 				note.Tasks, note.Likely = []TaskName{w.Task}, true
 				return
 			}

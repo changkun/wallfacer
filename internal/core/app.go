@@ -136,7 +136,7 @@ func New(workspaces *workspace.Manager, r runner.Interface, configDir string, re
 		diffCache:       newDiffCache(),
 		sizeCache:       &sizeCache{},
 		upstreams:       newUpstreams(workspaces.Code),
-		shipped:         shipping.NewStates(nil),
+		shipped:         shipping.NewStates(workspaces.Code, nil),
 		hearing:         make(chan struct{}, 1),
 		signIns:         programlogin.NewDesk(),
 		reg:             reg,

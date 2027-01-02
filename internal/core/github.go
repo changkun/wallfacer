@@ -36,7 +36,7 @@ var (
 
 // SetGitHub sets the connection to GitHub. Without one, nothing here asks GitHub.
 func (a *App) SetGitHub(c *github.Connection) {
-	a.github, a.shipped = c, shipping.NewStates(c)
+	a.github, a.shipped = c, shipping.NewStates(a.place, c)
 }
 
 // GitHub returns the connection to GitHub, or nil without one.

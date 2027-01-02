@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/shipping"
 )
 
@@ -41,7 +42,7 @@ func TestWriterOf(t *testing.T) {
 		{what: "lines that are not there", file: "a.txt", from: 40, to: 41},
 		{what: "no such file", file: "d.txt", from: 1, to: 1},
 	} {
-		got, ok := shipping.WriterOf(t.Context(), s.dir, tt.file, tt.from, tt.to, s.work)
+		got, ok := shipping.WriterOf(t.Context(), computer.New(), s.dir, tt.file, tt.from, tt.to, s.work)
 		if got != tt.want || ok != (tt.want != shipping.TaskName{}) {
 			t.Errorf("%s: the lines are by %q (%t), want %q", tt.what, got.Title, ok, tt.want.Title)
 		}

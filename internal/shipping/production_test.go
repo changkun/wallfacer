@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/production"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/store"
@@ -92,13 +93,13 @@ func about(id string) *store.About {
 
 func (s *shop) production(now time.Time, faults ...production.Found) shipping.Production {
 	s.Helper()
-	source, err := shipping.NewStates(nil).Read(s.Context(), s.dir, nil, nil, 0)
+	source, err := shipping.NewStates(computer.New(), nil).Read(s.Context(), s.dir, nil, nil, 0)
 	if err != nil {
 		s.Fatal(err)
 	}
 	source.Name, source.Tags = "shop", s.tags
 	state := production.State{Source: production.Source{ID: "logs", Kind: production.Command}, Faults: faults, At: now}
-	return s.origins.Production(s.Context(), []production.State{state}, []shipping.Source{source}, s.work, now)
+	return s.origins.Production(s.Context(), computer.New(), []production.State{state}, []shipping.Source{source}, s.work, now)
 }
 
 // happens returns a new fault that began and ended at a time.

@@ -5,15 +5,10 @@ package shipping
 
 import (
 	"context"
-	"fmt"
-	"os"
-	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
 
-	"latere.ai/x/pkg/cmdexec"
-
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/record"
 	"latere.ai/x/wallfacer/internal/release"
 )
@@ -34,35 +29,27 @@ const commitsTouched = 300
 // Touched returns the files in the folder of a repository whose newest change is the work of
 // a task, the newest first. A file that somebody changed after the task, or that is not
 // committed as it is now, is not among them, so that no task answers for the work of another.
-func Touched(ctx context.Context, folder string, work []Work) ([]TouchedFile, error) {
-	commits, err := touching(ctx, folder)
-	if err != nil {
-		return nil, err
-	}
-	known, err := uncommitted(ctx, folder)
+func Touched(ctx context.Context, code place.Place, folder string, work []Work) ([]TouchedFile, error) {
+	commits, err := code.Repository(folder).Touched(ctx, commitsTouched)
 	if err != nil {
 		return nil, err
 	}
 	mine := inFolder(work, folder)
 	line := make([]release.Commit, len(commits))
 	for i, c := range commits {
-		line[i].Hash = c.hash
+		line[i].Hash = c.Hash
 	}
-	files := []TouchedFile{}
+	files, known := []TouchedFile{}, map[string]bool{}
 	for i, c := range commits {
-		task := taskOf(line, i, c.message, mine)
-		for _, path := range c.paths {
+		task := taskOf(line, i, c.Message, mine)
+		for _, path := range c.Files {
 			if known[path] {
 				continue
 			}
 			known[path] = true
-			if task == nil {
-				continue
+			if task != nil {
+				files = append(files, TouchedFile{Folder: folder, Path: path, At: c.At, Task: *task})
 			}
-			if _, err := os.Lstat(filepath.Join(folder, filepath.FromSlash(path))); err != nil {
-				continue // the task has deleted it
-			}
-			files = append(files, TouchedFile{Folder: folder, Path: path, At: c.at, Task: *task})
 		}
 	}
 	return files, nil
@@ -82,56 +69,4 @@ func taskOf(all []release.Commit, i int, message string, work []Work) *TaskName 
 		}
 	}
 	return nil
-}
-
-type touchingCommit struct {
-	hash    string
-	at      time.Time
-	message string
-	paths   []string
-}
-
-// touching returns the newest commits of the folder with the files that each has changed.
-func touching(ctx context.Context, folder string) ([]touchingCommit, error) {
-	// A control character stands before each commit and one after its message, since -z ends
-	// both the parts of a commit and the names of the files with the same sign.
-	const begin, end = "\x01", "\x02"
-	out, err := cmdexec.Git(folder, "log", "-z", "--relative", "--name-only", "--no-renames",
-		"--max-count="+strconv.Itoa(commitsTouched), "--format=%x01%H%x00%ct%x00%B%x02", "HEAD", "--").WithContext(ctx).Output()
-	if err != nil {
-		return nil, fmt.Errorf("read which files the commits of %s changed: %w", folder, err)
-	}
-	var commits []touchingCommit
-	for part := range strings.SplitSeq(out, begin) {
-		head, names, _ := strings.Cut(part, end)
-		fields := strings.SplitN(head, "\x00", 3)
-		if len(fields) < 3 {
-			continue // what stands before the first commit
-		}
-		seconds, err := strconv.ParseInt(fields[1], 10, 64)
-		if err != nil {
-			return nil, fmt.Errorf("read when %s of %s was made: %w", fields[0], folder, err)
-		}
-		c := touchingCommit{hash: fields[0], at: time.Unix(seconds, 0).UTC(), message: fields[2]}
-		for name := range strings.SplitSeq(names, "\x00") {
-			if name = strings.TrimPrefix(name, "\n"); name != "" {
-				c.paths = append(c.paths, name)
-			}
-		}
-		commits = append(commits, c)
-	}
-	return commits, nil
-}
-
-// uncommitted returns the files in the folder that are not as the last commit has them.
-func uncommitted(ctx context.Context, folder string) (map[string]bool, error) {
-	out, err := cmdexec.Git(folder, "diff", "-z", "--relative", "--name-only", "--no-renames", "HEAD", "--").WithContext(ctx).Output()
-	if err != nil {
-		return nil, fmt.Errorf("read which files of %s are not committed: %w", folder, err)
-	}
-	changed := map[string]bool{}
-	for name := range strings.SplitSeq(out, "\x00") {
-		changed[name] = true
-	}
-	return changed, nil
 }

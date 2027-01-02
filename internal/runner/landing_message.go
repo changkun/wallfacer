@@ -63,7 +63,7 @@ func (l *landing) closes(ctx context.Context, task *store.Task, p *share) string
 	if !known || p.way.ByPull() {
 		return ""
 	}
-	return shipping.Closing(ctx, task, repo, p.folder, p.onto)
+	return shipping.Closing(ctx, l.r.place, task, repo, p.folder, p.onto)
 }
 
 // keeps returns the record of the work in a share, or nil when none is kept.

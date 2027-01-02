@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"latere.ai/x/wallfacer/internal/github"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/release"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
@@ -81,7 +82,7 @@ const stageUnknown = ""
 
 // Way returns how far the work has come. It is false for work that nobody has
 // accepted yet and that has no pull request.
-func (s Source) Way(ctx context.Context, w Work, chosen shipchoice.Shipping) (Way, bool) {
+func (s Source) Way(ctx context.Context, code place.Place, w Work, chosen shipchoice.Shipping) (Way, bool) {
 	pull, open := s.openPullOf(w)
 	if w.Tip == "" && w.Place == 0 && w.PullID == "" && !open {
 		return Way{}, false
@@ -93,7 +94,7 @@ func (s Source) Way(ctx context.Context, w Work, chosen shipchoice.Shipping) (Wa
 	if open {
 		way.Pull = s.pullOf(w, pull)
 	}
-	landed := w.Tip != "" && (chosen.Land == shipchoice.LandHere || isAncestor(ctx, s.Folder, w.Tip, s.Sent))
+	landed := w.Tip != "" && (chosen.Land == shipchoice.LandHere || code.Repository(s.Folder).IsIn(ctx, w.Tip, s.Sent))
 	byPull := chosen.Land.ByPull() || w.PullID != "" || open
 	if byPull {
 		way.Stages = append(way.Stages, Stage{Name: StagePull, State: s.pullStage(w, open, landed)})
@@ -105,7 +106,7 @@ func (s Source) Way(ctx context.Context, w Work, chosen shipchoice.Shipping) (Wa
 		Stage{Name: StageBranch, State: branchStage(w, byPull, landed)},
 		Stage{Name: StageChecks, State: s.checksSince(w.Tip, landed)},
 	)
-	way.Stages = append(way.Stages, s.toUsers(ctx, chosen.Release, w.Tip, landed)...)
+	way.Stages = append(way.Stages, s.toUsers(ctx, code, chosen.Release, w.Tip, landed)...)
 	way.Stages = slices.DeleteFunc(way.Stages, func(stage Stage) bool { return stage.State == stageUnknown })
 	return way, true
 }
@@ -120,15 +121,16 @@ func inReview(p *Pull, queue bool) []Stage {
 }
 
 // toUsers has the stages after a commit is on the branch.
-func (s Source) toUsers(ctx context.Context, when shipchoice.Release, commit string, landed bool) []Stage {
+func (s Source) toUsers(ctx context.Context, code place.Place, when shipchoice.Release, commit string, landed bool) []Stage {
 	switch when {
 	case shipchoice.ReleaseTag:
 		tag, state := s.releasedIn(ctx, commit, landed)
 		return []Stage{{Name: StageReleased, State: state, Of: tag}}
 	case shipchoice.ReleaseLanding:
 		var stages []Stage
-		for _, environment := range s.environments(ctx) {
-			stages = append(stages, Stage{Name: StageDeployed, State: s.deployedTo(ctx, environment, commit, landed), Of: environment})
+		repo := code.Repository(s.Folder)
+		for _, environment := range s.environments(ctx, repo) {
+			stages = append(stages, Stage{Name: StageDeployed, State: s.deployedTo(ctx, repo, environment, commit, landed), Of: environment})
 		}
 		return stages
 	}
@@ -251,22 +253,22 @@ func (s Source) releasedIn(ctx context.Context, commit string, landed bool) (tag
 
 // environments names where commits of the branch are deployed to. Those of a
 // preview get the commits of pull requests and are left out.
-func (s Source) environments(ctx context.Context) []string {
+func (s Source) environments(ctx context.Context, repo place.Repository) []string {
 	var names []string
 	for _, d := range s.Known.State.Deployments {
-		if !slices.Contains(names, d.Environment) && isAncestor(ctx, s.Folder, d.Commit, s.Sent) {
+		if !slices.Contains(names, d.Environment) && repo.IsIn(ctx, d.Commit, s.Sent) {
 			names = append(names, d.Environment)
 		}
 	}
 	return names
 }
 
-func (s Source) deployedTo(ctx context.Context, environment, commit string, landed bool) StageState {
+func (s Source) deployedTo(ctx context.Context, repo place.Repository, environment, commit string, landed bool) StageState {
 	if !landed {
 		return StageAhead
 	}
 	with := slices.DeleteFunc(slices.Clone(s.Known.State.Deployments), func(d github.Deployment) bool {
-		return d.Environment != environment || !isAncestor(ctx, s.Folder, commit, d.Commit)
+		return d.Environment != environment || !repo.IsIn(ctx, commit, d.Commit)
 	})
 	switch {
 	case len(with) == 0:

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
@@ -113,7 +114,7 @@ func TestLanding_IsOnTheDefaultBranches(t *testing.T) {
 	t.Parallel()
 	is := func(t *testing.T, task *store.Task, want bool, when string) {
 		t.Helper()
-		if got := shipping.IsOnDefaultBranches(t.Context(), task); got != want {
+		if got := shipping.IsOnDefaultBranches(t.Context(), computer.New(), task); got != want {
 			t.Errorf("%s, others have it: %v", when, got)
 		}
 	}

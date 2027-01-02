@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/record"
 	"latere.ai/x/wallfacer/internal/release"
 )
@@ -30,8 +31,8 @@ type Question struct {
 
 // Changes returns a part of the changes of the repository in folder. A repository whose branch
 // has no commit has none.
-func Changes(ctx context.Context, folder string, q Question, work []Work) (MoreChanges, error) {
-	newest, err := Newest(ctx, folder)
+func Changes(ctx context.Context, code place.Place, folder string, q Question, work []Work) (MoreChanges, error) {
+	newest, err := Newest(ctx, code, folder)
 	if errors.Is(err, ErrNoBranch) {
 		return MoreChanges{Changes: []Change{}}, nil
 	} else if err != nil {
@@ -58,9 +59,9 @@ type MoreReleases struct {
 
 // OlderReleases returns the releases of the repository in folder that came before the one of a
 // tag, as many as the page has.
-func OlderReleases(ctx context.Context, folder, tag string, work []Work) (MoreReleases, error) {
+func OlderReleases(ctx context.Context, code place.Place, folder, tag string, work []Work) (MoreReleases, error) {
 	more := MoreReleases{Releases: []Released{}}
-	branch, err := Newest(ctx, folder)
+	branch, err := Newest(ctx, code, folder)
 	if err != nil {
 		return more, err
 	}

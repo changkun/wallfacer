@@ -107,7 +107,7 @@ func (b *Board) writerOf(ctx context.Context, folder, path string, at comments.L
 	if spec.Is(path) {
 		return ""
 	}
-	writer, ok := shipping.WriterOf(ctx, folder, path, at.From, at.To, WorkOfTasks(b.Store.ListTasks(ctx, true)))
+	writer, ok := shipping.WriterOf(ctx, b.place, folder, path, at.From, at.To, WorkOfTasks(b.Store.ListTasks(ctx, true)))
 	if !ok {
 		return ""
 	}

@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"latere.ai/x/wallfacer/internal/github"
-	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -17,9 +17,9 @@ import (
 // such line. GitHub looks at the default branch only. Work in another repository leaves the
 // issue open, because its line would name a repository that not everybody who reads it may
 // know.
-func Closing(ctx context.Context, task *store.Task, repo github.Repo, folder, branch string) string {
+func Closing(ctx context.Context, code place.Place, task *store.Task, repo github.Repo, folder, branch string) string {
 	about := task.About
-	if about.KeptIn() != store.TrackerGitHub || !about.Closes || !strings.EqualFold(about.Source, repo.String()) || branch != BranchOf(ctx, folder) {
+	if about.KeptIn() != store.TrackerGitHub || !about.Closes || !strings.EqualFold(about.Source, repo.String()) || branch != code.Repository(folder).Main(ctx) {
 		return ""
 	}
 	return "Closes " + about.Source + "#" + about.ID
@@ -29,11 +29,11 @@ func Closing(ctx context.Context, task *store.Task, repo github.Repo, folder, br
 // the default branch of each repository. An issue whose tracker does not read the commits is
 // closed then. Work that has landed on another branch leaves it open for good, as on GitHub,
 // and so does a repository without a remote. What git cannot answer counts as not yet.
-func IsOnDefaultBranches(ctx context.Context, task *store.Task) bool {
+func IsOnDefaultBranches(ctx context.Context, code place.Place, task *store.Task) bool {
 	landed := task.LandedCommits()
 	for folder, commit := range landed {
-		branch := BranchOf(ctx, folder)
-		if gitbranch.Upstream(ctx, folder, task.Targets[folder]) != branch || !isAncestor(ctx, folder, commit, gitbranch.Remote(branch)) {
+		repo := code.Repository(folder)
+		if !repo.HasRemote(ctx) || !repo.IsMain(ctx, task.Targets[folder]) || !repo.IsSent(ctx, commit, repo.Main(ctx)) {
 			return false
 		}
 	}

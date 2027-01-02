@@ -122,7 +122,7 @@ func (b *Board) InProduction(ctx context.Context, states []production.State) shi
 	if len(states) > 0 {
 		sources, work = b.whatShipped(ctx)
 	}
-	return b.origins.Production(ctx, states, sources, work, time.Now())
+	return b.origins.Production(ctx, b.place, states, sources, work, time.Now())
 }
 
 // ProductionError is an error with the prompt of a task that repairs it.
@@ -140,7 +140,7 @@ func (b *Board) LookIntoError(ctx context.Context, source, fault string) (Produc
 		return ProductionError{}, err
 	}
 	sources, work := b.whatShipped(ctx)
-	note := b.origins.Explain(ctx, of, found, sources, work, time.Now())
+	note := b.origins.Explain(ctx, b.place, of, found, sources, work, time.Now())
 	return ProductionError{ErrorNote: note, Prompt: shipping.AboutProduction(note, of)}, nil
 }
 

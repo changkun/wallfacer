@@ -5,14 +5,12 @@ package shipping
 
 import (
 	"context"
-	"path"
 	"slices"
-	"strings"
 
 	"gopkg.in/yaml.v3"
-	"latere.ai/x/pkg/cmdexec"
 
 	"latere.ai/x/wallfacer/internal/hooks"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 )
 
@@ -56,7 +54,7 @@ func ProposeOfOrganization(chosen shipchoice.Shipping, landing []hooks.Hook, way
 }
 
 // Propose compares what is chosen for the repository with what is found in it.
-func (s Source) Propose(ctx context.Context, chosen shipchoice.Shipping) (Proposal, bool) {
+func (s Source) Propose(ctx context.Context, code place.Place, chosen shipchoice.Shipping) (Proposal, bool) {
 	p := Proposal{Folder: s.Folder, Name: s.Name, Shipping: chosen}
 	rules := s.Known.State.Rules
 	switch {
@@ -68,7 +66,7 @@ func (s Source) Propose(ctx context.Context, chosen shipchoice.Shipping) (Propos
 	}
 	tagged := len(s.History.Releases) > 0
 	switch {
-	case tagged && s.tagStartsWorkflow(ctx):
+	case tagged && s.tagStartsWorkflow(ctx, code):
 		p.Shipping.Release, p.Reasons = shipchoice.ReleaseTag, append(p.Reasons, BecauseTags)
 	case s.deploysWhatLands():
 		p.Shipping.Release, p.Reasons = shipchoice.ReleaseLanding, append(p.Reasons, BecauseDeploys)
@@ -100,19 +98,17 @@ func (s Source) deploysWhatLands() bool {
 }
 
 // tagStartsWorkflow reports whether a workflow of the branch starts with a tag.
-func (s Source) tagStartsWorkflow(ctx context.Context) bool {
-	const dir = ".github/workflows/"
-	git := func(args ...string) string {
-		out, err := cmdexec.Git(s.Folder, args...).WithContext(ctx).Output()
-		if err != nil {
-			return "" // a repository without workflows, or a branch only here
-		}
-		return out
+func (s Source) tagStartsWorkflow(ctx context.Context, code place.Place) bool {
+	workflows, err := code.Repository(s.Folder).TextsIn(ctx, s.Sent, ".github/workflows", ".yml", ".yaml")
+	if err != nil {
+		return false // a branch only here
 	}
-	return slices.ContainsFunc(strings.Fields(git("ls-tree", "--name-only", s.Sent, dir)), func(file string) bool {
-		ext := path.Ext(file)
-		return (ext == ".yml" || ext == ".yaml") && startsWithTag(git("show", s.Sent+":"+file))
-	})
+	for _, workflow := range workflows {
+		if startsWithTag(workflow) {
+			return true
+		}
+	}
+	return false
 }
 
 // startsWithTag reports whether a workflow names tags among what starts it. One

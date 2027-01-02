@@ -77,12 +77,12 @@ func (b *Board) hostHolds(ctx context.Context, folder string) (github.Holds, err
 	if remote == nil {
 		return github.Holds{}, errNoHost
 	}
-	return b.github.Holds(ctx, remote.Repo, shipping.BranchOf(ctx, folder), cmp.Or(newestRelease(ctx, folder), "v1.0.0"))
+	return b.github.Holds(ctx, remote.Repo, b.place.Repository(folder).Main(ctx), cmp.Or(b.newestRelease(ctx, folder), "v1.0.0"))
 }
 
 // newestRelease returns the newest version tag of a repository, or "" before the first.
-func newestRelease(ctx context.Context, folder string) string {
-	at, err := shipping.Newest(ctx, folder)
+func (b *Board) newestRelease(ctx context.Context, folder string) string {
+	at, err := shipping.Newest(ctx, b.place, folder)
 	if err != nil {
 		return ""
 	}

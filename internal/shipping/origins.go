@@ -11,9 +11,7 @@ import (
 	"strings"
 	"sync"
 
-	"latere.ai/x/pkg/cmdexec"
-
-	"latere.ai/x/wallfacer/internal/pkg/gitblame"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/release"
 )
 
@@ -26,14 +24,14 @@ const originsKept = 2000
 type Origins struct {
 	mu    sync.Mutex
 	files map[string][]string // of a commit, by folder and commit
-	lines map[string]string   // commits, by folder, commit and place
+	lines map[string]string   // commits, by folder, commit and line
 }
 
-// commitOf returns the commit that wrote the line at place, which is "file:line" as an
-// error names it, as of the commit at. It returns "" when the place names no line of the
-// repository, or a file that could be several.
-func (o *Origins) commitOf(ctx context.Context, folder, at, place string) string {
-	key := folder + "\x00" + at + "\x00" + place
+// commitOf returns the commit that wrote the line that an error names as "file:line", as of the
+// commit at. It returns "" when that is no line of the repository, or a file that could be
+// several.
+func (o *Origins) commitOf(ctx context.Context, code place.Place, folder, at, named string) string {
+	key := folder + "\x00" + at + "\x00" + named
 	o.mu.Lock()
 	known, ok := o.lines[key]
 	o.mu.Unlock()
@@ -41,8 +39,10 @@ func (o *Origins) commitOf(ctx context.Context, folder, at, place string) string
 		return known
 	}
 	commit := ""
-	if file, line, ok := o.lineAt(ctx, folder, at, place); ok {
-		if wrote := blame(ctx, folder, file, line, line, at); len(wrote) == 1 {
+	repo := code.Repository(folder)
+	if file, line, ok := o.lineAt(ctx, repo, folder, at, named); ok {
+		// Without an answer it is only not said whose work it is.
+		if wrote, err := repo.Writers(ctx, file, line, line, at); err == nil && len(wrote) == 1 {
 			commit = wrote[0]
 		}
 	}
@@ -58,25 +58,25 @@ func (o *Origins) commitOf(ctx context.Context, folder, at, place string) string
 	return commit
 }
 
-func (o *Origins) lineAt(ctx context.Context, folder, at, place string) (file string, line int, ok bool) {
-	name, number, _ := strings.CutLast(place, ":")
+func (o *Origins) lineAt(ctx context.Context, repo place.Repository, folder, at, named string) (file string, line int, ok bool) {
+	name, number, _ := strings.CutLast(named, ":")
 	line, err := strconv.Atoi(number)
 	if err != nil || line < 1 {
 		return "", 0, false
 	}
-	file, ok = sameFile(o.filesAt(ctx, folder, at), name)
+	file, ok = sameFile(o.filesAt(ctx, repo, folder, at), name)
 	return file, line, ok
 }
 
 // filesAt returns the paths of the files that a commit has.
-func (o *Origins) filesAt(ctx context.Context, folder, at string) []string {
+func (o *Origins) filesAt(ctx context.Context, repo place.Repository, folder, at string) []string {
 	key := folder + "\x00" + at
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if files, ok := o.files[key]; ok {
 		return files
 	}
-	out, err := cmdexec.Git(folder, "ls-tree", "-r", "-z", "--name-only", at).WithContext(ctx).Output()
+	files, err := repo.FilesAt(ctx, at)
 	if err != nil {
 		return nil // it is only not said whose work it can be
 	}
@@ -84,8 +84,8 @@ func (o *Origins) filesAt(ctx context.Context, folder, at string) []string {
 	if len(o.files) > 8 || o.files == nil {
 		o.files = map[string][]string{}
 	}
-	o.files[key] = strings.Split(strings.TrimSuffix(out, "\x00"), "\x00")
-	return o.files[key]
+	o.files[key] = files
+	return files
 }
 
 // sameFile returns the one of files that name means. A program names its files as they were
@@ -114,36 +114,20 @@ func sameFile(files []string, name string) (file string, ok bool) {
 	return file, file != ""
 }
 
-// blame returns the commits that wrote lines of a file, as of the commit at, or without one as
-// the file is now. It returns nothing when there are no such lines, or one is not committed.
-func blame(ctx context.Context, folder, file string, from, to int, at ...string) []string {
-	wrote, err := gitblame.Of(ctx, folder, file, append([]string{"-L", strconv.Itoa(from) + "," + strconv.Itoa(to)}, at...)...)
-	if err != nil {
-		return nil // it is only not said whose work it is
-	}
-	if slices.ContainsFunc(wrote.Lines, func(l gitblame.Lines) bool { return l.Commit == gitblame.NotCommitted }) {
-		return nil
-	}
-	var commits []string
-	for _, c := range wrote.Commits {
-		commits = append(commits, c.Hash)
-	}
-	return commits
-}
-
 // WriterOf returns the task that wrote lines of a file, as they are now in its folder. There is
 // none when a line is not committed or not the work of a task, and when they are of several.
-func WriterOf(ctx context.Context, folder, file string, from, to int, work []Work) (writer TaskName, ok bool) {
-	commits := blame(ctx, folder, file, from, to)
-	if len(commits) == 0 {
+func WriterOf(ctx context.Context, code place.Place, folder, file string, from, to int, work []Work) (writer TaskName, ok bool) {
+	repo := code.Repository(folder)
+	commits, err := repo.Writers(ctx, file, from, to, "")
+	if err != nil || len(commits) == 0 {
 		return TaskName{}, false
 	}
-	out, err := cmdexec.Git(folder, "rev-list", "HEAD").WithContext(ctx).Output()
+	hashes, err := repo.Hashes(ctx)
 	if err != nil {
 		return TaskName{}, false
 	}
 	var all []release.Commit
-	for hash := range strings.FieldsSeq(out) {
+	for _, hash := range hashes {
 		all = append(all, release.Commit{Hash: hash})
 	}
 	here := slices.DeleteFunc(slices.Clone(work), func(w Work) bool { return w.Folder != folder || w.Tip == "" })

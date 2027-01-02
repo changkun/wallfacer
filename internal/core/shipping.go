@@ -156,7 +156,7 @@ func (a *App) BranchOnHost(ctx context.Context, folder string) (shipping.Place, 
 	if remote == nil {
 		return shipping.Place{}, false
 	}
-	return shipping.Place{Repo: remote.Repo, Branch: shipping.BranchOf(ctx, folder)}, true
+	return shipping.Place{Repo: remote.Repo, Branch: a.place.Repository(folder).Main(ctx)}, true
 }
 
 // WorkOfTasks returns what the tasks did in each repository.
@@ -290,7 +290,7 @@ func (b *Board) Release(ctx context.Context, req *shipping.ReleaseRequest) (ship
 	}
 	ctx, cancel := context.WithTimeout(ctx, releaseLimit)
 	defer cancel()
-	order := release.Order{Dir: req.Folder, Branch: shipping.BranchOf(ctx, req.Folder), Commit: req.Commit, Tag: req.Version}
+	order := release.Order{Dir: req.Folder, Branch: b.place.Repository(req.Folder).Main(ctx), Commit: req.Commit, Tag: req.Version}
 	if b.checksFailed(ctx, order) {
 		return shipping.ReleaseResult{}, &Refusal{Failure: failReleaseChecks}
 	}

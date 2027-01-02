@@ -169,7 +169,6 @@ var besidePlaces = map[string][]string{
 		"cmdexec", "pkg/gitbranch", "pkg/gitchanges", "pkg/gitcommit", "pkg/gitfolder", "pkg/gitorigin", "pkg/gitpast",
 		"pkg/gitref", "pkg/gitremote", "pkg/gittree", "place/computer", "workcopy",
 	},
-	"shipping": {"cmdexec", "pkg/gitblame", "pkg/gitbranch", "pkg/gitorigin", "pkg/gitref", "pkg/gitremote"},
 }
 
 // The core decides, and a place has the code. So neither the core nor what answers a request runs

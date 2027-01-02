@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/github"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/release"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
@@ -94,12 +95,12 @@ func TestARepositoryProposesHowItShips(t *testing.T) {
 				}
 			}
 			s := shipping.Source{Folder: folder, Name: "tally", Sent: "main", History: c.history, Known: c.known}
-			got, differs := s.Propose(t.Context(), c.chosen)
+			got, differs := s.Propose(t.Context(), computer.New(), c.chosen)
 			if differs != (c.want != c.chosen) || got.Shipping != c.want || !slices.Equal(got.Reasons, c.reasons) {
 				t.Errorf("proposed %+v (%v), want %+v because of %v", got, differs, c.want, c.reasons)
 			}
 			// Once it is taken there is nothing more to propose.
-			if again, differs := s.Propose(t.Context(), got.Shipping); differs {
+			if again, differs := s.Propose(t.Context(), computer.New(), got.Shipping); differs {
 				t.Errorf("proposed again: %+v", again)
 			}
 		})

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"latere.ai/x/wallfacer/internal/github"
+	"latere.ai/x/wallfacer/internal/place"
 )
 
 // A Host is the service that a remote lives on.
@@ -39,19 +40,21 @@ type Known struct {
 // who wants to know at that time. The number of questions depends on the places
 // and not on how many pages show them.
 type States struct {
+	code place.Place
 	host Host
 
 	mu     sync.Mutex
-	places map[Place]*place
+	places map[Place]*asked
 	read   map[string]Source // by folder, as it was read last
 }
 
-// NewStates returns States without an answer yet.
-func NewStates(host Host) *States {
-	return &States{host: host, places: map[Place]*place{}, read: map[string]Source{}}
+// NewStates returns States without an answer yet, for repositories whose code is in this place.
+func NewStates(code place.Place, host Host) *States {
+	return &States{code: code, host: host, places: map[Place]*asked{}, read: map[string]Source{}}
 }
 
-type place struct {
+// asked is what is known about a [Place], and what the host was asked for.
+type asked struct {
 	// asking has room for one question. A lock would do, but whoever waits for it
 	// could not leave when their page is closed.
 	asking chan struct{}
@@ -60,8 +63,8 @@ type place struct {
 	known Known
 	tried time.Time // the last question, answered or not
 	again time.Time // the host takes no question before
-	asked []string
-	tag   string
+	pulls []string  // the pull requests that the last question was about
+	tag   string    // the release that it was about
 	// missed is the last commit of the host that was not here. A fetch that has failed is made
 	// once more after retry, and one that was made did not bring it.
 	missed string
@@ -102,36 +105,36 @@ func (s *States) Forget(p Place) {
 	at.tried = time.Time{}
 }
 
-func (s *States) place(p Place) *place {
+func (s *States) place(p Place) *asked {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	at, ok := s.places[p]
 	if !ok {
-		at = &place{asking: make(chan struct{}, 1)}
+		at = &asked{asking: make(chan struct{}, 1)}
 		s.places[p] = at
 	}
 	return at
 }
 
-func (p *place) last() Known {
+func (p *asked) last() Known {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.known
 }
 
-func (p *place) fresh(tag string, pulls []string, age time.Duration) (Known, bool) {
+func (p *asked) fresh(tag string, pulls []string, age time.Duration) (Known, bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	now := time.Now()
-	same := (tag == "" || p.tag == tag) && !slices.ContainsFunc(pulls, func(id string) bool { return !slices.Contains(p.asked, id) })
+	same := (tag == "" || p.tag == tag) && !slices.ContainsFunc(pulls, func(id string) bool { return !slices.Contains(p.pulls, id) })
 	return p.known, now.Before(p.again) || same && now.Sub(p.tried) < age
 }
 
-func (p *place) set(state github.State, err error, tag string, pulls []string) Known {
+func (p *asked) set(state github.State, err error, tag string, pulls []string) Known {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.tried, p.again = time.Now(), time.Time{}
-	p.tag, p.asked = tag, pulls
+	p.tag, p.pulls = tag, pulls
 	if err == nil {
 		p.known = Known{State: state, At: p.tried}
 		return p.known
