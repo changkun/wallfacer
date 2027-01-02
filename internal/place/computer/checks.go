@@ -16,27 +16,27 @@ import (
 
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/pkg/ansi"
-	"latere.ai/x/wallfacer/internal/pkg/dotenv"
 	"latere.ai/x/wallfacer/internal/pkg/shell"
 )
 
 // Check implements [place.Checks].
 func (computer) Check(ctx context.Context, hook hooks.Hook, on hooks.Work, out io.Writer) (hooks.Outcome, error) {
-	dir := filepath.Join(on.Copy, filepath.FromSlash(hook.Within))
-	if _, err := os.Stat(dir); err != nil { // the shell would not say that it is the folder
-		return hooks.Impossible, err
-	}
-	given, err := variablesIn(hook.Variables)
+	dir, err := folderIn(on.Copy, hook.Within)
 	if err != nil {
 		return hooks.Impossible, err
+	}
+	file, err := fromHome(hook.Variables)
+	if err != nil {
+		return hooks.Impossible, err
+	}
+	given, err := variablesIn(file)
+	if err != nil {
+		return hooks.Impossible, fmt.Errorf("the environment file cannot be read: %w", err)
 	}
 	// A question of git for a password would wait for ever, because nobody sees it.
 	env := slices.Concat(shell.Environment(), []string{"GIT_TERMINAL_PROMPT=0"}, on.Variables())
 	open := newHider(out, secretsOf(env, given))
-	for name, value := range given {
-		env = append(env, name+"="+value)
-	}
-	err = shell.Serve(ctx, dir, hook.Line(), env, ansi.NewPlainWriter(open))
+	err = shell.Serve(ctx, dir, hook.Line(), with(env, given), ansi.NewPlainWriter(open))
 	if last := open.close(); err == nil {
 		err = last
 	}
@@ -51,23 +51,14 @@ func (computer) Check(ctx context.Context, hook hooks.Hook, on hooks.Work, out i
 	return hooks.Failed, err
 }
 
-// variablesIn returns the variables of a file of the person, and none without a path.
-func variablesIn(path string) (map[string]string, error) {
-	if path == "" {
-		return nil, nil
+// fromHome returns the path of a file of the person, which can begin with their home directory.
+func fromHome(path string) (string, error) {
+	in, ok := strings.CutPrefix(filepath.ToSlash(path), "~/")
+	if !ok {
+		return path, nil
 	}
-	if in, ok := strings.CutPrefix(filepath.ToSlash(path), "~/"); ok {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return nil, err
-		}
-		path = filepath.Join(home, filepath.FromSlash(in))
-	}
-	content, err := os.ReadFile(path)
-	if err != nil {
-		return nil, fmt.Errorf("the environment file cannot be read: %w", err)
-	}
-	return dotenv.Parse(content), nil
+	home, err := os.UserHomeDir()
+	return filepath.Join(home, filepath.FromSlash(in)), err
 }
 
 // cannotRun reports whether a command line failed without having run, because there is no
