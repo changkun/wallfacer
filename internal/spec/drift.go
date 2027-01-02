@@ -48,9 +48,6 @@ const (
 // matters: most of the existing corpus has no acceptance-criteria section, and
 // the criteria path would otherwise read 0/0 as a perfect score and always
 // report minimal, giving false confidence on a divergent change.
-//
-// (The spec's file_ratio term is intentionally dropped — it was computed but
-// never used in the classification.)
 func ClassifyDrift(v DriftVerdict) DriftLevel {
 	if v.Criteria.Total == 0 {
 		switch {
