@@ -95,7 +95,7 @@ Beside this server, the same program contains one for several people, who sign i
 
 ### The Border to the Code
 
-`internal/place` is the border between what Wallfacer decides and where the code is. A `place.Place` answers for a folder (`Repository`) and for the work of a task (`Work`), has agents work there (`Ask`), and runs the commands of hooks (`Check`). `internal/place/computer` is this computer, and the only place so far. `edge` makes one for the whole server, because it counts the agents that work at the same time (`computer.With`). It gives it to the runner and to the list of workspaces (`workspace.Config`), where `core`, the chats and the specs find it. Later [the same core works on a server](../../specs/shared/places.md), where the code is on another machine.
+`internal/place` is the border between what Wallfacer decides and where the code is. A `place.Place` answers for a folder (`Repository`) and for the work of a task (`Work`), has agents work there (`Ask`), and runs the commands of hooks (`Check`), the programs of an app (`Serve`) and a command whose output is read (`Print`). `internal/place/computer` is this computer, and the only place so far. `edge` makes one for the whole server, because it counts the agents that work at the same time (`computer.With`). It gives it to the runner and to the list of workspaces (`workspace.Config`), where `core`, the chats and the specs find it. Later [the same core works on a server](../../specs/shared/places.md), where the code is on another machine.
 
 | Asked through the border | Still beside it |
 |---|---|
@@ -104,8 +104,9 @@ Beside this server, the same program contains one for several people, who sign i
 | Which working copies are lost or in conflict, and how far they are behind | What makes releases |
 | Switching a branch, committing a file that was saved in the explorer, and pushing a branch | Reading the files of a folder, for the explorer, comments and specs, in `core` and `handler` |
 | The versions of specs: what a chat has written, its commit and its undo, the archive, and the log of a folder (`Versions`) | Writing the files that an agent has to read, in `runner` |
-| Starting an agent, for a task, a chat or anything else, and following what it does ([Starting one](agents.md#starting-one)) | The programs of a [preview](preview.md), and the command that reads the faults of production |
+| Starting an agent, for a task, a chat or anything else, and following what it does ([Starting one](agents.md#starting-one)) | |
 | Running the command of a hook, and reading the hooks that a repository brings ([Hooks](hooks.md#how-a-command-runs)) | |
+| Running the programs of a [preview](preview.md) and finding free ports for them, and the command that prints the [faults of production](shipping.md#what-comes-back-from-production) | |
 
 Where the work of a task begins is answered in one file, `internal/place/computer/begins.go`, which `runner` uses as well. `TestParts` has the list of what is beside the border, by package. Take out of it what has moved, and add nothing.
 

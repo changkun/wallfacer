@@ -124,6 +124,12 @@ type Place interface {
 	// Check runs the command of a hook on work, such as the tests of a project, and writes what it
 	// prints to out as it comes. The error says why the hook has not passed.
 	Check(ctx context.Context, hook hooks.Hook, on hooks.Work, out io.Writer) (hooks.Outcome, error)
+	// Serve runs a program of an app for as long as it wants, and writes what it prints to out.
+	Serve(ctx context.Context, program Program, starts func(), out io.Writer) error
+	// Print runs a command line in a folder and returns what it prints, no more than most.
+	Print(ctx context.Context, folder, line string, most Most) (Printed, error)
+	// FreePorts returns a port that nobody uses for each of those that are wanted.
+	FreePorts(ctx context.Context, wanted []int) []int
 }
 
 // A Run is a piece of work for an agent: the prompt, the folder, the model, what the agent may do,
@@ -350,7 +356,7 @@ Step 1 moves code and changes no behavior. Each row can land alone:
 | The files of a folder | What the explorer, comments and the list of specs read. `internal/core` and `internal/handler` open these files themselves. Long texts that an agent is given to read are files as well, which `internal/runner` writes |
 | Releases | The commands of a release, its history, and what a commit says of who accepted it. `internal/release`, `internal/shipping` and `internal/record` ask git for it |
 | Reviews of pull requests | What the commits of a pull request change. `internal/pullreview` asks git for it |
-| Other commands of a project | The programs of a [preview](../../docs/internals/preview.md), and the command that reads the [faults of production](../intent/production.md). `internal/preview` and `internal/production` start them |
+| Other commands of a project | The programs of a [preview](../../docs/internals/preview.md), and the command that reads the [faults of production](../intent/production.md). It is built (`Serve`, `Print`, `FreePorts`): the phases of a preview, its log, its limits and the search for its page stay with the caller, and so does what the end of a command means |
 
 `TestParts` in `internal/cli` lists every package that reaches git, starts an agent or runs a
 command line beside the border. A package leaves the list when its subject has moved, and none is

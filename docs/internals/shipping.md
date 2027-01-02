@@ -164,7 +164,7 @@ A command can commit and push, so it holds the line of the repository (`Runner.H
 
 ## What Comes Back From Production
 
-A `production.Desk` has the sources of one workspace, in `production.json` beside its tasks, and their last answers in memory. A source is an address, Sentry or a command of the person, behind the interface `reader`. The rules are in [the spec](../../specs/intent/production.md); this is what is easy to break:
+A `production.Desk` has the sources of one workspace, in `production.json` beside its tasks, and their last answers in memory. A source is an address, Sentry or a command of the person, behind the interface `reader`. The [place](architecture.md#the-border-to-the-code) of the code runs the command (`Print`). The rules are in [the spec](../../specs/intent/production.md); this is what is easy to break:
 
 - **The texts of an error were written by strangers.** They reach an agent only in the prompt that `shipping.AboutProduction` writes, inside a fenced block that the text cannot close, and only after the person has added the task. No watcher makes a task of an error.
 - **An answer is whole or not there.** A line that cannot be read makes the answer invalid. A missing error counts as gone, so half an answer would show repairs that nobody made.
