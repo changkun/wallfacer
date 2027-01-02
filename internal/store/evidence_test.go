@@ -6,6 +6,7 @@ package store
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
@@ -92,6 +93,26 @@ func TestEvidence_OfAnEarlierVersion(t *testing.T) {
 		if got := mustTask(t, s, id).Evidence; got != want {
 			t.Errorf("with the requirement %q it has %+v, want %+v", criteria, got, want)
 		}
+	}
+}
+
+// TestEvidencePicture_IsThereAsLongAsItsEntry has an agent show another picture than before.
+func TestEvidencePicture_IsThereAsLongAsItsEntry(t *testing.T) {
+	s, ctx := newTestStore(t), t.Context()
+	made, err := s.CreateTaskWithOptions(ctx, TaskCreateOptions{Prompt: "One"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"first.png", "second.png"} {
+		if err := s.KeepEvidence(ctx, made.ID, []evidence.Entry{{Says: "It is one", By: evidence.Picture, File: name}}, map[string][]byte{name: []byte(name)}); err != nil {
+			t.Fatal(err)
+		}
+		if picture, err := s.EvidencePicture(made.ID, name); err != nil || string(picture) != name {
+			t.Errorf("%s has %q, %v", name, picture, err)
+		}
+	}
+	if _, err := s.EvidencePicture(made.ID, "first.png"); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the picture of an earlier entry: %v", err)
 	}
 }
 

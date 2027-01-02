@@ -88,12 +88,11 @@ func (x *taskRun) layOutEvidence(before []evidence.Entry) error {
 	if len(before) == 0 || onDisk(file) && slices.Equal(before, x.shows.entries) {
 		return nil
 	}
-	pictures := string(x.store.EvidencePictures(x.id))
 	for _, e := range x.shows.entries {
 		if e.File == "" || onDisk(filepath.Join(folder, e.File)) {
 			continue
 		}
-		content, err := os.ReadFile(filepath.Join(pictures, e.File))
+		content, err := x.store.EvidencePicture(x.id, e.File)
 		if err != nil {
 			return err
 		}

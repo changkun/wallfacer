@@ -92,6 +92,11 @@ func (s *Store) EvidencePictures(id uuid.UUID) attachment.Folder {
 	return attachment.Folder(filepath.Join(s.dir, id.String(), evidenceFolder))
 }
 
+// EvidencePicture returns the content of a picture of the evidence, by the name in its entry.
+func (s *Store) EvidencePicture(id uuid.UUID, name string) ([]byte, error) {
+	return s.backend.ReadBlob(id, path.Join(evidenceFolder, name))
+}
+
 // KeepEvidence stores what the agents of a task have shown, in the place of what they had shown
 // before. pictures has the contents of those that are new.
 func (s *Store) KeepEvidence(_ context.Context, id uuid.UUID, entries []evidence.Entry, pictures map[string][]byte) error {
