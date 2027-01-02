@@ -11,7 +11,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 html { scroll-padding-top: calc(var(--bar) + 20px); -webkit-text-size-adjust: 100%; }
 body { margin: 0; padding-top: var(--bar); background: var(--bg); color: var(--ink); font: 400 16px/1.6 var(--font-sans); letter-spacing: -0.006em; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
-h1, h2, h3, h4, p, ul, ol, dl, dd, figure { margin: 0; }
+h1, h2, h3, h4, p, ul, ol, dl, dd { margin: 0; }
 ul, ol { padding: 0; list-style: none; }
 h1, h2, h3, h4 { font-weight: var(--fw-strong); }
 b, dt { font-weight: var(--fw-medium); }
@@ -21,7 +21,7 @@ h1, h2, h3 { line-height: 1.2; letter-spacing: -0.018em; text-wrap: balance; }
 p, li, dd { text-wrap: pretty; }
 a { color: var(--accent); text-underline-offset: 0.18em; text-decoration-thickness: 1px; }
 a:hover { color: var(--ink-2); }
-img, svg, video { display: block; max-width: 100%; }
+img, svg { display: block; max-width: 100%; }
 button { font: inherit; letter-spacing: inherit; color: inherit; cursor: pointer; }
 code { font-family: var(--font-mono); font-size: 0.88em; letter-spacing: 0; }
 :lang(zh) { letter-spacing: 0; }
@@ -214,7 +214,7 @@ section.demo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; 
 .prose h2 { margin: 42px 0 12px; font-size: 22px; }
 .prose h3 { margin: 28px 0 8px; font-size: 17px; letter-spacing: -0.012em; }
 .prose h2 small { margin-left: 8px; color: var(--ink-3); font-size: 15px; font-weight: 400; letter-spacing: 0; }
-.prose p, .prose ul, .prose ol, .prose pre, .prose .table, .prose .shot, .prose figure { margin-bottom: 16px; }
+.prose p, .prose ul, .prose ol, .prose pre, .prose .table, .prose .shot { margin-bottom: 16px; }
 .prose ul { padding-left: 20px; list-style: disc; }
 .prose ol { padding-left: 22px; list-style: decimal; }
 .prose li { margin-bottom: 5px; }
