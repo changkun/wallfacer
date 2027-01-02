@@ -145,7 +145,7 @@ func (x *branchSync) exchange(ctx context.Context, done *Synced) (*branchesApart
 	}
 	if _, ok := errors.AsType[*gitbranch.Conflict](err); ok {
 		// The agent would work for nothing.
-		return at, gitbranch.CanReplace(ctx, x.Folder, at.branch, at.there)
+		return at, gitbranch.CanTake(ctx, x.Folder, at.branch, at.there)
 	}
 	if err != nil {
 		return nil, err

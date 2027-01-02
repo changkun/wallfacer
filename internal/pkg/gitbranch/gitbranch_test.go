@@ -572,6 +572,10 @@ func TestReplace(t *testing.T) {
 				history = "change later.txt\n" + history
 			}
 			write(t, repo, "b.txt", "not committed\n")
+			tip := git(t, repo, "rev-parse", "main")
+			if err := gitbranch.CanReplace(t.Context(), repo, "main", mine, resolved, t.TempDir()); err != nil || git(t, repo, "rev-parse", "main") != tip {
+				t.Errorf("the branch cannot move, or has: %v", err)
+			}
 			if err := gitbranch.Replace(t.Context(), repo, "main", mine, resolved, t.TempDir()); err != nil {
 				t.Fatal(err)
 			}
@@ -614,6 +618,9 @@ func TestReplace_LeavesTheBranch(t *testing.T) {
 			if err := gitbranch.Replace(t.Context(), repo, cmp.Or(c.branch, "main"), mine, resolved, t.TempDir()); !c.is(err) {
 				t.Errorf("err = %v", err)
 			}
+			if err := gitbranch.CanReplace(t.Context(), repo, cmp.Or(c.branch, "main"), mine, resolved, t.TempDir()); !c.is(err) {
+				t.Errorf("asked before, err = %v", err)
+			}
 			if git(t, repo, "rev-parse", "main") != tip || !maps.Equal(everything(t, repo), files) {
 				t.Error("the branch or the folder has changed")
 			}
@@ -621,17 +628,17 @@ func TestReplace_LeavesTheBranch(t *testing.T) {
 	}
 }
 
-// TestCanReplace says before the work what would be in the way after it.
-func TestCanReplace(t *testing.T) {
+// TestCanTake says before the work what would be in the way after it.
+func TestCanTake(t *testing.T) {
 	t.Parallel()
 	repo, work := withWork(t)
 	commit(t, repo, "a.txt", "mine\n")
 	theirs := commit(t, work, "a.txt", "theirs\n")
-	if err := gitbranch.CanReplace(t.Context(), repo, "main", theirs); err != nil {
+	if err := gitbranch.CanTake(t.Context(), repo, "main", theirs); err != nil {
 		t.Errorf("err = %v with nothing in the way", err)
 	}
 	write(t, repo, "a.txt", "a draft\n")
-	blocked, ok := errors.AsType[*gitbranch.InTheWay](gitbranch.CanReplace(t.Context(), repo, "main", theirs))
+	blocked, ok := errors.AsType[*gitbranch.InTheWay](gitbranch.CanTake(t.Context(), repo, "main", theirs))
 	if !ok || !slices.Equal(blocked.Files, []string{"a.txt"}) {
 		t.Errorf("in the way is %+v, want a.txt", blocked)
 	}
@@ -875,7 +882,8 @@ func TestNoRepository(t *testing.T) {
 		"Forward":    func() error { return gitbranch.Forward(ctx, dir, "main", "HEAD") },
 		"CanForward": func() error { return gitbranch.CanForward(ctx, dir, "main", "HEAD") },
 		"Replace":    func() error { return gitbranch.Replace(ctx, dir, "main", "main", "main", dir) },
-		"CanReplace": func() error { return gitbranch.CanReplace(ctx, dir, "main", "main") },
+		"CanReplace": func() error { return gitbranch.CanReplace(ctx, dir, "main", "main", "main", dir) },
+		"CanTake":    func() error { return gitbranch.CanTake(ctx, dir, "main", "main") },
 		"Besides":    func() error { _, err := gitbranch.Besides(ctx, dir, "main", "main", "main"); return err },
 		"Markers":    func() error { _, err := gitbranch.Markers(ctx, dir, "main", "main"); return err },
 		"Committed":  func() error { _, err := gitbranch.Committed(ctx, dir, "main", "main"); return err },

@@ -112,46 +112,68 @@ func CanForward(ctx context.Context, repo, branch, commit string) error {
 // person does with a rebase, but in a copy, so that a [Conflict] leaves their folder as it was. The
 // copy is in the folder temporary, see [ForgetCopies].
 func Reapply(ctx context.Context, repo, branch, onto, temporary string) error {
-	return again(ctx, repo, branch, onto, "", temporary)
+	old, err := gitref.Tip(ctx, repo, Local(branch))
+	if err != nil {
+		return err
+	}
+	commit, err := again(ctx, repo, old, onto, "", temporary)
+	if err != nil {
+		return err
+	}
+	return exchange(ctx, repo, branch, old, commit)
 }
 
 // Replace moves a branch to a commit that has the work up to the commit from in another form. What
 // the branch has got since then goes on top of it, as with [Reapply]. It returns [ErrMoved] when
 // the branch does not have the commit from any more.
 func Replace(ctx context.Context, repo, branch, from, to, temporary string) error {
-	now, err := gitref.Tip(ctx, repo, Local(branch))
+	now, commit, err := replaced(ctx, repo, branch, from, to, temporary)
 	if err != nil {
 		return err
 	}
-	if now == from {
-		return exchange(ctx, repo, branch, from, to)
-	}
-	if now == "" {
-		return &Gone{Repo: repo, Branch: branch}
-	}
-	if has, err := Has(ctx, repo, now, from); err != nil {
-		return err
-	} else if !has {
-		return ErrMoved
-	}
-	return again(ctx, repo, branch, to, from, temporary)
+	return exchange(ctx, repo, branch, now, commit)
 }
 
-// again puts the commits that a branch has after the commit from on top of another one. Without
-// from those are the ones that the other does not have.
-func again(ctx context.Context, repo, branch, onto, from, temporary string) error {
-	old, err := gitref.Tip(ctx, repo, Local(branch))
+// CanReplace returns the error that Replace would have now, and moves nothing.
+func CanReplace(ctx context.Context, repo, branch, from, to, temporary string) error {
+	now, commit, err := replaced(ctx, repo, branch, from, to, temporary)
 	if err != nil {
 		return err
 	}
+	return canMove(ctx, repo, branch, now, commit)
+}
+
+// replaced returns where a branch is, and the commit that Replace would move it to.
+func replaced(ctx context.Context, repo, branch, from, to, temporary string) (now, commit string, err error) {
+	if now, err = gitref.Tip(ctx, repo, Local(branch)); err != nil {
+		return "", "", err
+	}
+	switch now {
+	case from:
+		return now, to, nil
+	case "":
+		return "", "", &Gone{Repo: repo, Branch: branch}
+	}
+	if has, err := Has(ctx, repo, now, from); err != nil {
+		return "", "", err
+	} else if !has {
+		return "", "", ErrMoved
+	}
+	commit, err = again(ctx, repo, now, to, from, temporary)
+	return now, commit, err
+}
+
+// again makes the commits up to old that come after the commit from once more on top of another one,
+// and returns the last of them. Without from those are the ones that the other does not have.
+func again(ctx context.Context, repo, old, onto, from, temporary string) (string, error) {
 	dir, err := os.MkdirTemp(temporary, copyPrefix)
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer func() { _ = os.RemoveAll(dir) }() // what stays goes with the temporary folder
 	copied := filepath.Join(dir, copyName)
 	if _, err := git(ctx, repo, "worktree", "add", "-q", "--detach", copied, old); err != nil {
-		return err
+		return "", err
 	}
 	defer func() {
 		// Git forgets a working copy whose folder is gone by itself.
@@ -159,17 +181,13 @@ func again(ctx context.Context, repo, branch, onto, from, temporary string) erro
 	}()
 	if from == "" {
 		if from, err = Fork(ctx, copied, "HEAD", onto); err != nil {
-			return err
+			return "", err
 		}
 	}
 	if err := Rebase(ctx, copied, onto, from); err != nil {
-		return err
+		return "", err
 	}
-	commit, err := gitref.Tip(ctx, copied, "HEAD")
-	if err != nil {
-		return err
-	}
-	return exchange(ctx, repo, branch, old, commit)
+	return gitref.Tip(ctx, copied, "HEAD")
 }
 
 // exchange moves a branch between two commits of which neither has to have the other. Where it is
@@ -185,9 +203,9 @@ func exchange(ctx context.Context, repo, branch, from, to string) error {
 	})
 }
 
-// CanReplace returns the [InTheWay] that would keep a branch from the changes of another commit
-// now, and moves nothing.
-func CanReplace(ctx context.Context, repo, branch, commit string) error {
+// CanTake returns the [InTheWay] that would keep a branch from the changes of another commit now,
+// and moves nothing.
+func CanTake(ctx context.Context, repo, branch, commit string) error {
 	return canMove(ctx, repo, branch, Local(branch), commit)
 }
 
