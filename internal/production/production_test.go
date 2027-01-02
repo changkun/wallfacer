@@ -19,6 +19,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/place"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/production"
 	"latere.ai/x/wallfacer/internal/production/productiontest"
 	"latere.ai/x/wallfacer/internal/testenv"
@@ -74,13 +76,13 @@ type office struct {
 
 func newOffice(t *testing.T) *office {
 	o := &office{data: t.TempDir(), keys: &keys{kept: map[string]string{}}}
-	o.Desk = production.Open(t.Context(), o.data, o.keys.of)
+	o.Desk = production.Open(t.Context(), o.data, computer.New(), o.keys.of)
 	return o
 }
 
 // again is the office after a restart.
 func (o *office) again(t *testing.T) *office {
-	return &office{o.data, o.keys, production.Open(t.Context(), o.data, o.keys.of)}
+	return &office{o.data, o.keys, production.Open(t.Context(), o.data, computer.New(), o.keys.of)}
 }
 
 func (o *office) connect(t *testing.T, s production.Source, key string) production.Source {
@@ -306,6 +308,43 @@ func TestACommandThatFailsSaysWhy(t *testing.T) {
 	of, ok := errors.AsType[*production.SourceError](err)
 	if !ok || of.Problem != production.Failed || of.Said != "no such host" {
 		t.Errorf("err = %+v", of)
+	}
+}
+
+// ends is a place where a command prints something and ends in one way.
+type ends struct {
+	place.Commands
+	with func(ctx context.Context) error
+}
+
+func (e ends) Print(ctx context.Context, _, _ string, _ place.Most) (place.Printed, error) {
+	return place.Printed{Out: []byte(" half\n")}, e.with(ctx)
+}
+
+// A command that is too slow has not failed, and neither has one whose output was given up.
+func TestHowACommandEnds(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		with func(ctx context.Context) error
+		want production.Problem
+		says string
+	}{
+		"with a code":            {func(context.Context) error { return &place.Exited{Code: 3, Text: "exit status 3"} }, production.Failed, "failed: exit status 3"},
+		"with its output open":   {func(context.Context) error { return &place.Exited{Text: "still open"} }, production.NoCommand, "no_command: still open"},
+		"without having started": {func(context.Context) error { return errors.New("no shell") }, production.NoCommand, "no_command: no shell"},
+		"not in time":            {func(ctx context.Context) error { <-ctx.Done(); return context.Cause(ctx) }, production.TooSlow, "too_slow: the command did not end in time"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			data, keys := t.TempDir(), &keys{kept: map[string]string{}}
+			synctest.Test(t, func(t *testing.T) {
+				desk := production.Open(t.Context(), data, ends{with: c.with}, keys.of)
+				_, err := desk.Connect(t.Context(), production.Source{Kind: production.Command, Command: "errors"}, "")
+				if production.ProblemOf(err) != c.want || err.Error() != c.says || production.SaidIn(err) != "half" {
+					t.Errorf("err = %v, which is %q, and it said %q", err, production.ProblemOf(err), production.SaidIn(err))
+				}
+			})
+		})
 	}
 }
 
@@ -562,7 +601,7 @@ func TestASlowSourceKeepsNobodyWaiting(t *testing.T) {
 	defer app.Close()
 	o := newOffice(t)
 	open, shut := context.WithCancel(t.Context())
-	o.Desk = production.Open(open, o.data, o.keys.of)
+	o.Desk = production.Open(open, o.data, computer.New(), o.keys.of)
 	o.connect(t, production.Source{Kind: production.Address, Address: app.URL}, "")
 	slow.Store(true)
 

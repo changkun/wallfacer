@@ -10,14 +10,13 @@ import (
 	"context"
 	"encoding/json/v2"
 	"errors"
-	"os/exec"
 	"strings"
 	"time"
 
 	"latere.ai/x/pkg/sanitize"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
-	"latere.ai/x/wallfacer/internal/pkg/shell"
+	"latere.ai/x/wallfacer/internal/place"
 )
 
 const (
@@ -31,23 +30,28 @@ const (
 	placesKept = 30
 )
 
+// mostRead is how much of what a command prints is read.
+var mostRead = place.Most{Out: 1 << 20, Said: 4 << 10}
+
 // command prints what is wrong, one JSON object in a line. Its other output is what it
 // has to say when it fails.
-type command struct{ Source }
+type command struct {
+	Source
+	in place.Commands // where it runs
+}
 
 func (c command) read(ctx context.Context) ([]Fault, error) {
 	ctx, stop := context.WithTimeoutCause(ctx, endsIn, errSlow)
 	defer stop()
-	out, said := &capped{limit: 1 << 20}, &capped{limit: 4 << 10}
-	err := shell.Print(ctx, c.Folder, c.Command, out, said)
+	printed, err := c.in.Print(ctx, c.Folder, c.Command, mostRead)
 	if err != nil {
 		// Some programs say what failed where their result should be.
-		return nil, c.failed(err, cmp.Or(strings.TrimSpace(said.kept.String()), sanitize.Truncate(strings.TrimSpace(out.kept.String()), said.limit)))
+		return nil, c.failed(err, cmp.Or(strings.TrimSpace(string(printed.Said)), sanitize.Truncate(strings.TrimSpace(string(printed.Out)), mostRead.Said)))
 	}
-	if out.over {
-		return nil, problem(NotRead, "it printed more than %d bytes", out.limit)
+	if printed.Cut {
+		return nil, problem(NotRead, "it printed more than %d bytes", mostRead.Out)
 	}
-	return faultsIn(out.kept.Bytes(), time.Now())
+	return faultsIn(printed.Out, time.Now())
 }
 
 func (c command) try(ctx context.Context) ([]Fault, error) { return c.read(ctx) }
@@ -56,7 +60,7 @@ var errSlow = errors.New("the command did not end in time")
 
 func (c command) failed(err error, said string) error {
 	of := problem(NoCommand, "%w", err)
-	if _, ended := errors.AsType[*exec.ExitError](err); ended {
+	if exit, ended := errors.AsType[*place.Exited](err); ended && exit.Code != 0 {
 		of.Problem = Failed
 	}
 	if errors.Is(err, errSlow) {
@@ -115,18 +119,3 @@ func shortened(all []Fault, now time.Time) []Fault {
 }
 
 func oneLine(text string) string { return strings.Join(strings.Fields(text), " ") }
-
-// capped keeps the beginning of what is written to it. The buffer is no part of its type:
-// a program is copied into whatever has a ReadFrom without the limit.
-type capped struct {
-	kept  bytes.Buffer
-	limit int
-	over  bool
-}
-
-func (c *capped) Write(p []byte) (int, error) {
-	room := c.limit - c.kept.Len()
-	c.over = c.over || len(p) > room
-	c.kept.Write(p[:min(len(p), room)])
-	return len(p), nil
-}

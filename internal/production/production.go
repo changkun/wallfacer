@@ -15,6 +15,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"latere.ai/x/wallfacer/internal/place"
 )
 
 // A Kind is what a source is.
@@ -159,13 +161,14 @@ func (s Source) tidied() (Source, error) {
 	return s, &FieldError{"kind"}
 }
 
-// reader returns what asks the source. key is that of a service.
-func (s Source) reader(key string) reader {
+// reader returns what asks the source. key is that of a service, and a command runs in the
+// place.
+func (s Source) reader(key string, in place.Commands) reader {
 	switch s.Kind {
 	case Sentry:
 		return sentry{Source: s, key: key}
 	case Command:
-		return command{s}
+		return command{s, in}
 	}
 	return &address{Source: s}
 }

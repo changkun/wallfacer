@@ -18,6 +18,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/pkg/bell"
 	"latere.ai/x/wallfacer/internal/pkg/jsonfile"
+	"latere.ai/x/wallfacer/internal/place"
 )
 
 const (
@@ -49,6 +50,7 @@ type Keeper interface {
 type Desk struct {
 	kept jsonfile.Kept[book]
 	key  func(source string) Keeper
+	in   place.Commands  // runs the commands that are sources
 	open context.Context // the end of it ends the questions
 	asks sync.WaitGroup
 
@@ -98,9 +100,9 @@ func SecretNames(data string) ([]string, error) {
 }
 
 // Open returns the desk of the workspace whose data is in the folder data, until ctx ends.
-// key gives the place for the key of a source.
-func Open(ctx context.Context, data string, key func(source string) Keeper) *Desk {
-	return &Desk{kept: jsonfile.Kept[book]{Path: filepath.Join(data, fileName)}, key: key, open: ctx, asked: map[string]*asked{}}
+// key gives the keeper for the key of a source, and the commands run in the place.
+func Open(ctx context.Context, data string, in place.Commands, key func(source string) Keeper) *Desk {
+	return &Desk{kept: jsonfile.Kept[book]{Path: filepath.Join(data, fileName)}, key: key, in: in, open: ctx, asked: map[string]*asked{}}
 }
 
 // Wait returns when no source is being asked any more. It is called after the context of
@@ -220,7 +222,7 @@ func (d *Desk) of(s Source) (*asked, error) {
 	if err != nil {
 		return nil, problem(Refused, "read the key: %w", err)
 	}
-	at := &asked{reader: s.reader(key), more: map[string]Fault{}}
+	at := &asked{reader: s.reader(key, d.in), more: map[string]Fault{}}
 	d.asked[s.ID] = at
 	return at, nil
 }
@@ -405,7 +407,7 @@ func (d *Desk) Connect(ctx context.Context, s Source, key string) (Source, error
 	if s.Kind == Sentry && key == "" {
 		return s, &FieldError{"key"}
 	}
-	first, err := s.reader(key).try(ctx)
+	first, err := s.reader(key, d.in).try(ctx)
 	if err != nil {
 		return s, err
 	}

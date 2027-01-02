@@ -104,7 +104,7 @@ func ProductionRefusal(err error) *Refusal {
 // sourcesIn returns the sources of the workspace whose data is in the folder data, until ctx
 // ends.
 func (a *App) sourcesIn(ctx context.Context, data string) *production.Desk {
-	return production.Open(ctx, data, func(source string) production.Keeper {
+	return production.Open(ctx, data, a.place, func(source string) production.Keeper {
 		return envconfig.Secret{EnvFile: a.envFile, Name: production.SecretName(source)}
 	})
 }
