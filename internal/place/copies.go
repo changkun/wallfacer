@@ -238,6 +238,9 @@ type Target struct {
 	Branch string
 	Here   string // in the repository of the person
 	Remote string // at the remote, as of the last fetch
+	// Follows is the name that the branch has at the remote, which is its own unless the person has set
+	// another one. It is always there, so that two targets are the same when nothing has moved.
+	Follows string
 }
 
 // On returns the commits that work with this way to land builds on. Where the branch is only at the

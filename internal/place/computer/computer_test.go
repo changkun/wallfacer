@@ -577,12 +577,12 @@ func TestWork_Target(t *testing.T) {
 	there := testrepo.Tip(t, folder, "HEAD")
 	here := commit(t, folder, "a.txt", "b\n")
 	git(t, folder, "switch", "-q", "-c", "other")
-	want := place.Target{Branch: "main", Here: here, Remote: there}
+	want := place.Target{Branch: "main", Here: here, Remote: there, Follows: "main"}
 	stored := &store.Task{Targets: map[string]string{folder: "main"}}
 	if at, err := computer.New().Work(stored).Target(t.Context(), folder); at != want || err != nil {
 		t.Errorf("the target is %+v (%v), want %+v", at, err, want)
 	}
-	want = place.Target{Branch: "other", Here: here}
+	want = place.Target{Branch: "other", Here: here, Follows: "other"}
 	if at, err := computer.New().Work(&store.Task{}).Target(t.Context(), folder); at != want || err != nil {
 		t.Errorf("the target is %+v (%v), want %+v", at, err, want)
 	}

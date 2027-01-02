@@ -21,11 +21,7 @@ import (
 // Target has the branch stored with the task when its work begins, so that a person who checks out
 // another branch meanwhile does not redirect the work.
 func (w work) Target(ctx context.Context, folder string) (place.Target, error) {
-	branch, err := targetOf(ctx, w.task, folder)
-	if err != nil {
-		return place.Target{}, err
-	}
-	return TipsOf(ctx, folder, branch)
+	return repository(folder).Target(ctx, w.task.Targets[folder])
 }
 
 func targetOf(ctx context.Context, task *store.Task, repo string) (string, error) {
@@ -50,7 +46,7 @@ func TipsOf(ctx context.Context, repo, branch string) (place.Target, error) {
 
 // TipsAt is [TipsOf] for a target that is known to follow the branch upstream.
 func TipsAt(ctx context.Context, repo, branch, upstream string) (place.Target, error) {
-	at := place.Target{Branch: branch}
+	at := place.Target{Branch: branch, Follows: upstream}
 	var err error
 	if at.Here, err = gitref.Tip(ctx, repo, gitbranch.Local(branch)); err == nil {
 		at.Remote, err = gitref.Tip(ctx, repo, gitbranch.Remote(upstream))

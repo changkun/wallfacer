@@ -40,6 +40,7 @@ type Repository interface {
 	Past
 	Releases
 	Keys
+	Targets
 
 	// Exists reports whether the folder is in a repository at all, which git works with.
 	Exists() bool
