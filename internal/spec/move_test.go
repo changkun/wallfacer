@@ -71,14 +71,12 @@ func TestMove(t *testing.T) {
 		}
 		return nil
 	}
-	moved, err := spec.Move(t.Context(), app, to, settle)
-	if err != nil {
+	if err := spec.Move(t.Context(), app, to, settle); err != nil {
 		t.Fatal(err)
 	}
 	want := []string{"docs/specs/.archive/local/b.md", "docs/specs/README.md", "docs/specs/local/a.md"}
-	slices.Sort(moved.Files)
-	if moved.Specs != 2 || !slices.Equal(moved.Files, want) {
-		t.Errorf("moved %+v, want 2 specs as %v", moved, want)
+	if got := spectest.Git(t, repo, "log", "-1", "--format=%s"); got != "docs/specs: add 2 specs" {
+		t.Errorf("the commit is called %q", got)
 	}
 	if got := spectest.Read(t, repo, "docs/specs/local/a.md"); got != "# specs/local/a.md\n\n- one\n" {
 		t.Errorf("the spec has the text %q now", got)
@@ -97,9 +95,9 @@ func TestMove(t *testing.T) {
 	}
 
 	at := spectest.Git(t, repo, "rev-parse", "HEAD")
-	again, err := spec.Move(t.Context(), app, to, func() error { return errors.New("asked again") })
-	if err != nil || again.Specs != 0 || spectest.Git(t, repo, "rev-parse", "HEAD") != at {
-		t.Errorf("a second move does %+v, %v; want nothing", again, err)
+	err := spec.Move(t.Context(), app, to, func() error { return errors.New("asked again") })
+	if err != nil || spectest.Git(t, repo, "rev-parse", "HEAD") != at {
+		t.Errorf("a second move has done something: %v", err)
 	}
 }
 
@@ -159,7 +157,7 @@ func TestMove_NothingOrAll(t *testing.T) {
 				tc.settle = settled
 			}
 			inRepo, inApp := filesBelow(t, repo), filesBelow(t, app.Dir)
-			if _, err := spec.Move(t.Context(), app, spectest.At(repo, tc.dir), tc.settle); !tc.refused(err) {
+			if err := spec.Move(t.Context(), app, spectest.At(repo, tc.dir), tc.settle); !tc.refused(err) {
 				t.Errorf("the move ends with %v", err)
 			}
 			if got := filesBelow(t, repo); !slices.Equal(got, inRepo) {
@@ -183,7 +181,7 @@ func TestMove_GoesOn(t *testing.T) {
 	spectest.Write(t, repo, "specs/README.md", "# Ours\n\n- two\n")
 	spectest.Write(t, repo, "specs/local/a.md", "# specs/local/a.md\n\n- one\n")
 	for range 2 {
-		if _, err := spec.Move(t.Context(), app, to, settled); err != nil {
+		if err := spec.Move(t.Context(), app, to, settled); err != nil {
 			t.Fatal(err)
 		}
 		if got, want := spectest.Read(t, repo, "specs/README.md"), "# Ours\n\n- two\n\n- one\n"; got != want {
@@ -201,7 +199,7 @@ func TestMove_WithoutGit(t *testing.T) {
 	folder, keeper := t.TempDir(), specplace.New(computer.New(), t.TempDir())
 	app := keeper.Of(folder, specplace.Choices{})
 	spectest.Write(t, filepath.Dir(app.Dir), "specs/local/a.md", "# A\n")
-	if _, err := spec.Move(t.Context(), app, spectest.At(folder, "design"), settled); err != nil {
+	if err := spec.Move(t.Context(), app, spectest.At(folder, "design"), settled); err != nil {
 		t.Fatal(err)
 	}
 	if got := filesBelow(t, folder); !slices.Equal(got, []string{"design/local/a.md"}) {

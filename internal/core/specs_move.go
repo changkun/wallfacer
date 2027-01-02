@@ -76,10 +76,9 @@ func (a *App) RelocateSpecs(ctx context.Context, id, repository string, to specp
 	defer resume()
 	place := spec.In(a.place, repository, to.Folder)
 	defer b.SharesSpecs(ctx, []spec.Place{place})()
-	_, err = spec.Move(context.WithoutCancel(ctx), a.Workspaces.Specs().InApp(repository), place, func() error {
+	return spec.Move(context.WithoutCancel(ctx), a.Workspaces.Specs().InApp(repository), place, func() error {
 		return a.Workspaces.KeepSpecsIn(repository, to)
 	})
-	return err
 }
 
 // holdChats keeps the agents of all open workspaces with a repository from answering, until

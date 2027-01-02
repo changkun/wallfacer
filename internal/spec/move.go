@@ -34,12 +34,6 @@ func (e *TakenError) Error() string {
 	return strings.Join(e.Files, ", ") + ": other files are already there"
 }
 
-// A Moved is what [Move] has done.
-type Moved struct {
-	Specs int
-	Files []string // where they are now, from the workspace folder on
-}
-
 // Move brings all files of a place to another one of the same workspace folder, in the folder,
 // and commits them there. Either all of them go or none does. It writes over nothing: when a
 // file with another text is there, the error is a [*TakenError]. Only a roadmap that is there
@@ -49,33 +43,32 @@ type Moved struct {
 // places, and when it fails they stay only where they were. A process that ends in between
 // leaves them in both, and the next call finds them equal and goes on. A place without files is
 // moved already.
-func Move(ctx context.Context, from, to Place, settle func() error) (Moved, error) {
+func Move(ctx context.Context, from, to Place, settle func() error) error {
 	defer changing.Lock(from.Folder)()
 	files, err := from.files()
 	if err != nil || len(files) == 0 {
-		return Moved{}, err
+		return err
 	}
 	if err := to.takesFiles(ctx); err != nil {
-		return Moved{}, err
+		return err
 	}
 	texts, err := from.texts(files, to)
 	if err != nil {
-		return Moved{}, err
+		return err
 	}
 	undo, err := to.put(texts)
 	if err != nil {
-		return Moved{}, err
+		return err
 	}
 	if err := settle(); err != nil {
-		return Moved{}, errors.Join(err, undo())
+		return errors.Join(err, undo())
 	}
-	moved := Moved{Specs: count(files), Files: to.inGit(files)}
 	within, _ := to.Within()
-	if _, err := to.Commit(ctx, to.Person(ctx), fmt.Sprintf("%s: add %d specs", within, moved.Specs), files, Change{}); err != nil {
+	if _, err := to.Commit(ctx, to.Person(ctx), fmt.Sprintf("%s: add %d specs", within, count(files)), files, Change{}); err != nil {
 		slog.Warn("spec: the specs are in the folder and not committed", "folder", to.Folder, "err", err)
 	}
 	from.clear(ctx, files)
-	return moved, nil
+	return nil
 }
 
 // takesFiles returns why no specs can be moved to the place, or nil.
