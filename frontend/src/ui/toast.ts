@@ -1,5 +1,4 @@
-// App-wide transient toasts (ports ui/js/dispatch-toast.js + the various
-// undo/notification toasts). A single <Toaster> mounted at the app root renders
+// App-wide transient toasts. A single <Toaster> mounted at the app root renders
 // the active stack; callers push messages with an optional action button.
 import { defineStore } from 'pinia';
 import { ref } from 'vue';

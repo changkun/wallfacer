@@ -11,9 +11,7 @@ describe('escapeHtml', () => {
     expect(escapeHtml('&lt;')).toBe('&amp;lt;');
   });
 
-  // The ansi.ts copy escaped neither quote. Its output only ever landed in text
-  // content, so nothing broke, but a caller reusing it for an attribute would
-  // have had a hole. Pinning both quotes keeps the shared helper attribute-safe.
+  // Both quotes are escaped, so that the result is safe in an attribute too.
   it('escapes quotes so the result is safe inside an attribute value', () => {
     const attr = `<img title="${escapeHtml('" onerror="alert(1)')}">`;
     expect(attr).not.toMatch(/onerror="/);

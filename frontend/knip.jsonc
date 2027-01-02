@@ -3,7 +3,7 @@
 // only a test uses is found as well.
 {
   "entry": [
-    // Run by scripts/ui-test.sh, not by the page.
+    // Run by scripts/ui-shots/ui-test.sh and the scripts beside it, not by the page.
     "scripts/**/*.mjs",
     // Run by scripts/ui-shots/playwright.sh, for these.
     "scripts/i18n/names.ts",
@@ -13,8 +13,8 @@
   ],
   "vite": { "config": ["vite.config.ts", "vite.demo.config.ts"] },
   "project": ["src/**/*.{ts,vue}!", "!src/**/*.test.ts!", "demo/**/*.{ts,vue}!", "!demo/**/*.test.ts!", "tests/**/*.ts", "scripts/**/*.{mjs,ts}"],
-  // Installed by scripts/ui-test.sh from scripts/ui-shots/package.json, because it is large
-  // and only that test needs it.
+  // Installed by scripts/ui-shots/playwright.sh from scripts/ui-shots/package.json, because it
+  // is large and only the scripts there need it.
   "ignoreDependencies": ["playwright"],
   // What only its own file uses is not dead, its export is only a word too many.
   "ignoreExportsUsedInFile": true

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { setActivePinia, createPinia } from 'pinia';
 
 // happy-dom ships only a partial localStorage stub, so install an in-memory one
-// the store's persistence can rely on (mirrors PlanPage.resize.test.ts).
+// the store's persistence can rely on.
 const memStore = new Map<string, string>();
 vi.stubGlobal('localStorage', {
   getItem: (k: string) => (memStore.has(k) ? memStore.get(k)! : null),

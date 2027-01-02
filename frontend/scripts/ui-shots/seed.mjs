@@ -37,7 +37,8 @@ function folder(name) {
 }
 const [data, home, workspace] = ['data', 'home', 'ws'].map(folder);
 
-// The name of a workspace's data: prompts.InstructionsKey in the server.
+// The name of a workspace's data: what keyOfFolders in internal/migrate gives an older
+// workspace with this one folder.
 const key = createHash('sha256').update(workspace).digest('hex').slice(0, 16);
 const store = join(data, key);
 const config = join(home, '.latere');

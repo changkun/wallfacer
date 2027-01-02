@@ -2,7 +2,7 @@
 //
 // Every function here is a pure `(layout, ...) => layout` (or a pure query) over
 // the DockLayout tree. No Vue, no DOM, no localStorage. The dock store
-// (stores/dock.ts) wraps these and handles reactivity + persistence; these are
+// (terminal/dock.ts) wraps these and handles reactivity + persistence; these are
 // the unit-tested core (see layout.test.ts).
 
 import {
