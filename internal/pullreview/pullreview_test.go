@@ -17,6 +17,7 @@ import (
 	"latere.ai/x/pkg/cmdexec"
 
 	"latere.ai/x/wallfacer/internal/ask"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/pullreview"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
@@ -61,7 +62,7 @@ func (r repo) commit(files map[string]string) string {
 // subject returns the pull request whose commits lead to head.
 func (r repo) subject(ctx context.Context, target, head string) pullreview.Subject {
 	r.t.Helper()
-	c, err := pullreview.Between(ctx, r.dir, target, head)
+	c, err := pullreview.Between(ctx, computer.New().Repository(r.dir), target, head)
 	if err != nil {
 		r.t.Fatal(err)
 	}
@@ -293,7 +294,7 @@ func TestRead_AnswersThatAreNone(t *testing.T) {
 			t.Errorf("%s: %v after %d answers", answer, err, len(finder.asked))
 		}
 	}
-	if _, err := pullreview.Between(t.Context(), r.dir, target, strings.Repeat("0", 40)); err == nil {
+	if _, err := pullreview.Between(t.Context(), computer.New().Repository(r.dir), target, strings.Repeat("0", 40)); err == nil {
 		t.Error("a commit that is not there has a change")
 	}
 }

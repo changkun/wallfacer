@@ -49,7 +49,7 @@ func (a *App) ChangeOfPull(ctx context.Context, folder string, sub github.Submis
 			return pullreview.Change{}, fmt.Errorf("%w: %w", ErrNotFetched, err)
 		}
 	}
-	return pullreview.Between(ctx, folder, sub.Target, sub.Head)
+	return pullreview.Between(ctx, repo, sub.Target, sub.Head)
 }
 
 // StartReading has two agents read a pull request.

@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 // Package codebase takes text out of a repository as it is at a commit, for an agent that has
-// no tools and says what it wants to see. Git reads no file outside of the repository and
-// follows no link, so nothing else of the computer can be reached.
+// no tools and says what it wants to see. It has only what [place.Committed] has, so nothing else
+// of the computer can be reached.
 package codebase
 
 import (
@@ -11,15 +11,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"path"
 	"slices"
-	"strconv"
 	"strings"
 
-	"latere.ai/x/pkg/cmdexec"
 	"latere.ai/x/pkg/sanitize"
 
-	"latere.ai/x/wallfacer/internal/pkg/gitrun"
+	"latere.ai/x/wallfacer/internal/place"
 )
 
 const (
@@ -31,12 +30,8 @@ const (
 
 // A Tree is a repository at a commit.
 type Tree struct {
-	Folder string
+	In     place.Committed
 	Commit string
-}
-
-func (t Tree) git(ctx context.Context, args ...string) ([]byte, error) {
-	return cmdexec.Git(t.Folder, args...).WithContext(ctx).OutputBytes()
 }
 
 // errNotThere is that the repository has nothing at a path.
@@ -58,59 +53,28 @@ func (t Tree) File(ctx context.Context, name string) (text string, folder bool, 
 	if name == "" {
 		return "", false, errNotThere
 	}
-	object := t.Commit + ":"
-	if name != "." {
-		object += name
+	entry, err := t.In.Entry(ctx, t.Commit, name)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return "", false, errNotThere
+	case err != nil:
+		return "", false, err
+	case entry.IsFolder:
+		return strings.Join(entry.Names, "\n"), true, nil
+	case bytes.IndexByte(entry.Text, 0) >= 0:
+		return "", false, errors.New("it is a binary file")
 	}
-	kind, err := t.git(ctx, "cat-file", "-t", object)
-	if err != nil {
-		return "", false, errNotThere // or of another kind, such as a repository inside this one
-	}
-	switch strings.TrimSpace(string(kind)) {
-	case "tree":
-		out, err := t.git(ctx, "ls-tree", "--name-only", "-z", object)
-		if err != nil {
-			return "", false, fmt.Errorf("list %s: %w", name, err)
-		}
-		return strings.ReplaceAll(strings.TrimSuffix(string(out), "\x00"), "\x00", "\n"), true, nil
-	case "blob":
-		out, err := t.git(ctx, "cat-file", "blob", object)
-		if err != nil {
-			return "", false, fmt.Errorf("read %s: %w", name, err)
-		}
-		if bytes.IndexByte(out, 0) >= 0 {
-			return "", false, errors.New("it is a binary file")
-		}
-		return strings.ToValidUTF8(string(out), "\uFFFD"), false, nil
-	}
-	return "", false, errNotThere
+	return strings.ToValidUTF8(string(entry.Text), "\uFFFD"), false, nil
 }
 
 // Names returns the names of all files, or of what is at the top when there are more than most.
 func (t Tree) Names(ctx context.Context, most int) string {
-	out, err := t.git(ctx, "ls-tree", "-r", "--name-only", "-z", t.Commit)
-	names := strings.Split(strings.TrimSuffix(strings.ToValidUTF8(string(out), "\uFFFD"), "\x00"), "\x00")
+	names, err := t.In.All(ctx, t.Commit)
 	if err == nil && len(names) <= most {
-		return strings.Join(names, "\n")
+		return strings.ToValidUTF8(strings.Join(names, "\n"), "\uFFFD")
 	}
 	_, top := t.Lines(ctx, ".", 0, 0)
 	return top
-}
-
-// Find returns the lines that have some words, as "path:line:text". The words are no pattern.
-func (t Tree) Find(ctx context.Context, words string) ([]string, error) {
-	out, err := t.git(ctx, "grep", "--no-color", "-I", "-n", "-F", "-e", words, t.Commit, "--")
-	if gitrun.SaidNo(ctx, err) {
-		return nil, nil // nothing has them
-	}
-	if err != nil {
-		return nil, fmt.Errorf("search for %s: %w", strconv.Quote(words), err)
-	}
-	var found []string
-	for line := range strings.Lines(strings.ToValidUTF8(string(out), "\uFFFD")) {
-		found = append(found, strings.TrimPrefix(strings.TrimSuffix(line, "\n"), t.Commit+":"))
-	}
-	return found, nil
 }
 
 // ruleFiles are where a repository says how it wants to be worked on. Each program for agents
@@ -142,7 +106,7 @@ func Cut(text string, limit int) string {
 // Hits returns the lines that have some words, or why there are none, below a name for them.
 func (t Tree) Hits(ctx context.Context, words string) (name, text string) {
 	name = fmt.Sprintf("Lines with %q", words)
-	found, err := t.Find(ctx, words)
+	found, err := t.In.Find(ctx, t.Commit, words)
 	switch {
 	case err != nil:
 		return name, "The search failed."

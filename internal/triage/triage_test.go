@@ -17,6 +17,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/ask"
 	"latere.ai/x/wallfacer/internal/automation"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/project"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
@@ -26,7 +27,12 @@ import (
 // repository returns one with these files at its last commit.
 func repository(t *testing.T, name string, files map[string]string) triage.Repository {
 	t.Helper()
-	dir := testrepo.New(t, "README.md", "# "+name+"\n")
+	return repositoryIn(t, testrepo.New(t, "README.md", "# "+name+"\n"), name, files)
+}
+
+// repositoryIn is repository for one that is in this folder.
+func repositoryIn(t *testing.T, dir, name string, files map[string]string) triage.Repository {
+	t.Helper()
 	for file, text := range files {
 		path := filepath.Join(dir, file)
 		if err := errors.Join(os.MkdirAll(filepath.Dir(path), 0o755), os.WriteFile(path, []byte(text), 0o644)); err != nil {
@@ -38,7 +44,7 @@ func repository(t *testing.T, name string, files map[string]string) triage.Repos
 			t.Fatalf("git %v: %v\n%s", args, err, out)
 		}
 	}
-	return triage.Repository{Name: name, Folder: dir, Commit: testrepo.Tip(t, dir, "main")}
+	return triage.Repository{Name: name, In: computer.New().Repository(dir), Commit: testrepo.Tip(t, dir, "main")}
 }
 
 // An agent gives one answer after another, and keeps what it was asked.
@@ -70,8 +76,9 @@ const answered = `{"title":"Open the page  without entries","text":"The list is 
 // of the commit and nothing else of the computer.
 func TestRead(t *testing.T) {
 	t.Parallel()
-	repo := repository(t, "app", map[string]string{"AGENTS.md": "No panics.\n", "web/app.js": "one\ntwo.length\nthree\n"})
-	if err := os.WriteFile(filepath.Join(repo.Folder, "web/app.js"), []byte("not committed"), 0o644); err != nil {
+	dir := testrepo.New(t, "README.md", "# app\n")
+	repo := repositoryIn(t, dir, "app", map[string]string{"AGENTS.md": "No panics.\n", "web/app.js": "one\ntwo.length\nthree\n"})
+	if err := os.WriteFile(filepath.Join(dir, "web/app.js"), []byte("not committed"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	open, done := uuid.New(), uuid.New()

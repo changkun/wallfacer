@@ -13,10 +13,12 @@ import (
 	"latere.ai/x/pkg/cmdexec"
 
 	"latere.ai/x/wallfacer/internal/codebase"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
-func tree(t *testing.T, files map[string]string) codebase.Tree {
+// tree returns a repository with these files at its last commit, and its folder.
+func tree(t *testing.T, files map[string]string) (codebase.Tree, string) {
 	t.Helper()
 	dir := testrepo.New(t, "README.md", "# app\n")
 	for name, text := range files {
@@ -41,12 +43,12 @@ func tree(t *testing.T, files map[string]string) codebase.Tree {
 	if err := os.WriteFile(filepath.Join(dir, "later.txt"), []byte("later"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	return codebase.Tree{Folder: dir, Commit: commit}
+	return codebase.Tree{In: computer.New().Repository(dir), Commit: commit}, dir
 }
 
 func TestTree_File(t *testing.T) {
 	t.Parallel()
-	r := tree(t, map[string]string{"a/b.txt": "one\n", "bin": "\x00"})
+	r, dir := tree(t, map[string]string{"a/b.txt": "one\n", "bin": "\x00"})
 	for _, c := range []struct {
 		name, text string
 		folder, ok bool
@@ -55,7 +57,7 @@ func TestTree_File(t *testing.T) {
 		{" /a/./b.txt ", "one\n", false, true},
 		{"a", "b.txt", true, true},
 		{"hosts", "/etc/hosts", false, true}, // where the link leads, and not what is there
-		{"../" + filepath.Base(r.Folder) + "/a/b.txt", "", false, false},
+		{"../" + filepath.Base(dir) + "/a/b.txt", "", false, false},
 		{"a/../../x", "", false, false},
 		{"later.txt", "", false, false},
 		{"bin", "", false, false},
@@ -73,7 +75,7 @@ func TestTree_LinesAndHits(t *testing.T) {
 	for i := range codebase.MostLines + 50 {
 		long.WriteString("line " + strconv.Itoa(i+1) + "\n")
 	}
-	r := tree(t, map[string]string{"long.txt": long.String(), "empty.txt": "", "dots.txt": "a.c\nabc\n"})
+	r, _ := tree(t, map[string]string{"long.txt": long.String(), "empty.txt": "", "dots.txt": "a.c\nabc\n"})
 	for _, c := range []struct {
 		file        string
 		from, to    int
@@ -103,7 +105,7 @@ func TestTree_LinesAndHits(t *testing.T) {
 
 func TestTree_NamesAndRules(t *testing.T) {
 	t.Parallel()
-	r := tree(t, map[string]string{"AGENTS.md": "Be short.\n", "CLAUDE.md": "Be short.\n", "GEMINI.md": "Test it.\n", "a/b/c.txt": "x"})
+	r, _ := tree(t, map[string]string{"AGENTS.md": "Be short.\n", "CLAUDE.md": "Be short.\n", "GEMINI.md": "Test it.\n", "a/b/c.txt": "x"})
 	if got := r.Names(t.Context(), 100); !strings.Contains(got, "a/b/c.txt") {
 		t.Errorf("the names are %q", got)
 	}

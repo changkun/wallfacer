@@ -4,7 +4,6 @@
 package core
 
 import (
-	"cmp"
 	"context"
 	"slices"
 	"time"
@@ -160,15 +159,22 @@ func eventProblem(err error) (failed failure.Failure, counts bool) {
 func (b *Board) proposalFor(ctx context.Context, event automation.Event) (automation.Proposal, error) {
 	subject := triage.Subject{Event: event}
 	folders := b.Folders()
+	var others []triage.Repository
 	for i, name := range RepositoryNames(folders) {
+		repo := b.place.Repository(folders[i])
 		// A new task begins at this commit as well.
-		commit, err := b.place.Repository(folders[i]).Commit(ctx, "HEAD")
+		commit, err := repo.Commit(ctx, "HEAD")
 		if err != nil || commit == "" {
 			continue // it is no repository, or has no commit: there is nothing to read
 		}
-		subject.Repositories = append(subject.Repositories, triage.Repository{Name: name, Folder: folders[i], Commit: commit})
+		one := triage.Repository{Name: name, In: repo, Commit: commit}
+		if b.isFrom(folders[i], event.About) {
+			subject.Repositories = append(subject.Repositories, one) // it is the main one
+		} else {
+			others = append(others, one)
+		}
 	}
-	b.mainFirst(subject.Repositories, event.About)
+	subject.Repositories = append(subject.Repositories, others...)
 	projects, err := b.Store.Projects().List()
 	if err != nil {
 		return automation.Proposal{}, err
@@ -185,18 +191,10 @@ func (b *Board) proposalFor(ctx context.Context, event automation.Event) (automa
 	return triage.Read(ctx, subject, b.withoutTools(at, store.SandboxActivityTriage, false))
 }
 
-// mainFirst puts the repository first that an issue is from.
-func (b *Board) mainFirst(repositories []triage.Repository, about store.About) {
-	slices.SortStableFunc(repositories, func(x, y triage.Repository) int {
-		return cmp.Compare(b.isFrom(y.Folder, about), b.isFrom(x.Folder, about))
-	})
-}
-
-func (b *Board) isFrom(folder string, about store.About) int {
-	if remote := b.RemoteOf(folder); remote != nil && about.KeptIn() == store.TrackerGitHub && remote.Repo.String() == about.Source {
-		return 1
-	}
-	return 0
+// isFrom reports whether an issue is from the repository in a folder.
+func (b *Board) isFrom(folder string, about store.About) bool {
+	remote := b.RemoteOf(folder)
+	return remote != nil && about.KeptIn() == store.TrackerGitHub && remote.Repo.String() == about.Source
 }
 
 // TaskFromEvent puts the task for an event into the backlog, because a person wants it or because

@@ -160,11 +160,9 @@ func theCoreSignsNobodyIn(t *testing.T, all map[string][]string) {
 // internal/place leaves the list, and nothing is added to it, see specs/shared/places.md.
 var besidePlaces = map[string][]string{
 	"boardkey":    {"cmdexec", "pkg/gitremote"},
-	"codebase":    {"cmdexec", "pkg/gitrun"},
 	"coordinator": {"pkg/gitorigin"},
 	"handler":     {"pkg/gitbranch", "pkg/gitremote"},
 	"look":        {"cmdexec", "pkg/gitchanges", "pkg/gitrun"},
-	"pullreview":  {"cmdexec"},
 	"record":      {"cmdexec"},
 	"release":     {"cmdexec", "pkg/gitorigin", "pkg/gitpast", "pkg/gitref", "pkg/gitremote", "pkg/shell"},
 	"runner": {
