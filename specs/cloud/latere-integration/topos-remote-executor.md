@@ -17,17 +17,17 @@ affects:
   - docs/guide/
 effort: large
 created: 2026-06-01
-updated: 2027-01-01
+updated: 2027-01-02
 author: changkun
 dispatched_task_id: null
 ---
 
 # Hosted Agents as the Remote Executor
 
-> **What no longer fits.** There are no fleets, and `runGraph` and `internal/agentgraph`
-> are gone with them. `runOn` in `internal/runner/agent.go` runs one agent, either as a
-> process or with `runInProcess` (`internal/runner/inprocess.go`), and
-> `internal/inprocess` is the only importer of the runtime. A task has a
+> **Where this design meets the code.** `runOn` in `internal/runner/agent.go` has the
+> place start a process for every agent, also for the one that is a part of Wallfacer.
+> That one is in `internal/builtin`, which is the only importer of the runtime and runs
+> as a process of its own. There are no fleets. A task has a
 > [workflow](../../shared/agents-and-workflows.md) of several steps, so whether all or
 > some of them run hosted is open.
 >
@@ -81,8 +81,8 @@ Two consequences shape everything below.
    the CLI harnesses.** Claude Code, Codex, Grok Build, OpenCode and Pi are
    processes, on a computer or in a sandbox that Wallfacer asks for, and not a
    session. The hosted session is the
-   same kind of run as the in-process native harness
-   (Topos, `runInProcess`): one agent,
+   same kind of run as that of the native harness on a computer
+   (Topos, `internal/builtin`): one agent,
    a model from the gateway, built-in tools. The choice wallfacer adds is
    where that run happens.
 2. **The session owns the workspace.** Wallfacer does not upload a worktree.
@@ -91,18 +91,18 @@ Two consequences shape everything below.
 
 ## Decision
 
-Add a hosted run to the runner as a third case of `runGraph`
-(`internal/runner/agentic.go`), beside a fleet whose agents delegate and the
-single native agent. `runInProcess`, which calls it, already forwards live
-events onto the task timeline, persists the final text and trace, classifies
-failure, and walks the task through `in_progress`, `waiting`, `committing` and
-`done`. A hosted run supplies the same `(agentgraph.Result, error)` and the
-same event callback from a session on the platform instead of from an
-in-process runtime.
+Add a hosted run to the runner beside the run of a process. `runOn`
+(`internal/runner/agent.go`) has the place start a process for each agent. The
+runner already forwards live events onto the task timeline, persists the final
+text and the events, classifies failure, and walks the task through
+`in_progress`, `waiting`, `committing` and `done`. A hosted run supplies the
+same `(*agentResult, error)` and the same `harness.Event` values from a session
+on the platform instead of from the output of a process.
 
 The platform calls live in a new package, planned as `internal/hostedagents`,
-which imports nothing from the embedded runtime. `internal/agentgraph` stays the
-only importer of the runtime module, as its boundary test requires.
+which imports nothing from the embedded runtime. `internal/builtin` stays the
+only importer of the runtime module, as its boundary test requires
+(`internal/builtin/imports_test.go`).
 
 `executor.Backend` is not the seam. It is shaped for a process, here and in a
 sandbox: a stdout reader, a stderr reader, an exit code. A session has an event log, statuses
@@ -117,8 +117,8 @@ they are.
 
 A task runs hosted when both hold:
 
-- its resolved harness is the native harness (`harness.InProcess` reports
-  true for it), and
+- its resolved harness is the native harness (`harness.BuiltIn` returns its
+  name), and
 - its execution target is `hosted`.
 
 The execution target is a new per-task field with two values, `local` (the
@@ -251,23 +251,24 @@ first and waits for the `interrupted` status before it ends.
 
 ### Events
 
-`internal/hostedagents` reads the stream and emits `agentgraph.Event` values
-through the callback `runGraph` supplies, so `agenticEvent` and the list of
-agents under Activity in the open task need no hosted-specific branch for the events they already
-render.
+`internal/hostedagents` reads the stream and tells the listener of the run
+(`Agent` in `place.Told`) of `harness.Event` values. So what the runner does with
+the events of an agent, and the list of agents under Activity in the open task,
+need no hosted-specific branch for the events they already know.
 
 | Session event | Emitted as | Timeline |
 |---|---|---|
-| `agent.message` | `AssistantMessage`, text from `payload.message.blocks` | The agent's reply for the turn |
-| `agent.tool_use` | `PostToolUse` once its `tool.result` arrives | "used `<tool>`", with input and outcome |
+| `agent.message` | `KindAssistantText`, text from `payload.message.blocks` | The agent's reply for the turn |
+| `agent.tool_use` | `KindToolCallEnd` once its `tool.result` arrives | "used `<tool>`", with input and outcome |
 | `session.machine` | new kind, `Machine` | The workload, and each repository with its branch and commit |
 | `approval.requested` | new kind, `Approval` | The pending call, with allow and deny |
 | `session.status` | drives the lifecycle table above | State change |
-| `session.error` | error | The code and message |
+| `session.error` | `KindError` | The code and message |
 | `model.request` | not a timeline row | Added to the task's usage |
 
-The trace of a hosted run is one node: its id is the session id, its name is
-the agent's. Events carry that id in `Node`, as an in-process run's do.
+A hosted run is one agent, and its name is that of the applied agent. Its first
+event has the kind `KindSystemInit`, as that of every run, and carries the session
+id in `SessionID`.
 
 `model.request` carries the model, the tokens, the cost and the latency of
 one request. The runner adds each to the task's usage as it arrives. The cost
@@ -405,14 +406,16 @@ Excluded:
 
 ## Open questions
 
-1. **Client package.** The Agents project specifies a typed Go client but has
-   not published one, and wallfacer pins the module at a version from before
-   its rebuild, for the in-process runtime. Moving the pin for a
-   client would force the in-process migration at the same time. The
-   recommendation is a small client in `internal/hostedagents` written
-   against the published OpenAPI document, with a test that fails when a
-   route it calls leaves that document, replaced by the published client
-   when the in-process runtime moves to the rebuilt module.
+1. **Client package.** The Agents project publishes a typed Go client,
+   `latere.ai/x/sdk-go/agents`. `internal/builtin/hosted.go` holds a conversation
+   with it: the agent thinks at latere.ai, its tools work on this computer, and
+   the events of the session become `harness.Event` values. A boundary test
+   (`internal/builtin/imports_test.go`) allows the client and the runtime in
+   `internal/builtin` only. Where the calls of a hosted run live is open: in
+   `internal/hostedagents`, which the test then allows to import the client, in
+   `internal/builtin`, or in `internal/hostedagents` with a small client written
+   against the published OpenAPI document and a test that fails when a route it
+   calls leaves that document.
 2. **Audience.** The public sign-in client must be allowed to mint an actor
    token for `api.latere.ai`. That is a registration at the issuer, not a
    wallfacer change, and it gates the first end-to-end run.

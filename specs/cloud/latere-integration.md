@@ -5,12 +5,12 @@ depends_on: []
 affects:
   - internal/executor/
   - internal/runner/
-  - internal/agentgraph/
+  - internal/builtin/
   - internal/auth/
   - internal/coordinator/
 effort: large
 created: 2026-05-30
-updated: 2027-01-01
+updated: 2027-01-02
 author: changkun
 dispatched_task_id: null
 ---
@@ -125,8 +125,8 @@ is addressed to no service. For each service it calls, wallfacer mints a
 short-lived **actor token** from that session, addressed to the service's
 audience (`oidc.Client.ActorToken`). The coordination connector already works
 this way for the coordinator's audience
-(`coordinationMinter` in `internal/edge/coordination.go`). A platform call
-mints for the audience `api.latere.ai`.
+(`commenter.token` in `internal/edge/coordination.go`, with `login.Keeper.Actor`).
+A platform call mints for the audience `api.latere.ai`.
 
 Consequences:
 
@@ -147,7 +147,7 @@ seam is inert and local behavior is byte-identical to a build without it.
 | Seam | Platform side | Wallfacer side | Status | Spec |
 |------|---------------|----------------|--------|------|
 | **Identity** | `auth.latere.ai` | `internal/auth` middleware over `authkit/jwt` and `authkit/oidc`; `authkit.Identity{Sub,OrgID}` principal | shipped | [Accounts](../../docs/internals/auth-and-identity.md) |
-| **Models for local runs** | `/v1/models` | The harness's base-URL variable and key in the env file; `inprocess.ModelConfig` in Lux mode, with `gatewayRoot` in `internal/runner/inprocess.go` deriving the gateway root from the harness-shaped URL | shipped | none needed |
+| **Models for local runs** | `/v1/models` | The harness's base-URL variable and key in the env file; for the agent that is a part of Wallfacer, `connect` in `internal/builtin/connect.go` finds the address and the key of a model | shipped | none needed |
 | **Remote execution** | `/v1/agents`, `/v1/environments` | A session whose events go onto the task timeline, and an `executor.Backend` that starts a program in a sandbox | drafted | [topos-remote-executor.md](latere-integration/topos-remote-executor.md) |
 | **Coordination plane** | none; wallfacer's own server role | One outbound connection per signed-in, opted-in instance; a `store.TaskEvent` tap redacted to an allow-list | part shipped | [coordination-plane.md](latere-integration/coordination-plane.md) |
 | **Workspaces on a server** | none; wallfacer's own server role | The core in `wallfacer web`, with Postgres | drafted | [Places](../shared/places.md) |
@@ -168,7 +168,7 @@ seam is inert and local behavior is byte-identical to a build without it.
    self-hosted core serves the same routes at the root of its own address.
    No code names a per-service host.
 4. **Interface first.** A seam implements an interface wallfacer already has
-   (`executor.Backend`, the `agentgraph` runner seam, `core.Host`)
+   (`executor.Backend`, `core.Host`)
    before it introduces a new one.
 5. **Data boundary holds.** Anything leaving the machine obeys
    [data-boundary-enforcement.md](data-boundary-enforcement.md): metadata may
