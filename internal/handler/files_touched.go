@@ -5,12 +5,9 @@ package handler
 
 import (
 	"net/http"
-	"slices"
 
-	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/reply"
-	"latere.ai/x/wallfacer/internal/shipping"
 )
 
 // touchedFiles bounds a list of which a person reads the beginning.
@@ -22,19 +19,10 @@ var failTouchedUnread = failure.New(failure.Fault, "touched_files_not_read",
 // ListTouchedFiles answers with the files of the workspace that a task changed last, as far
 // as whoever asks can open the task.
 func (b *Board) ListTouchedFiles(w http.ResponseWriter, r *http.Request) {
-	work := core.WorkOfTasks(b.Store.ListTasks(r.Context(), true))
-	files := []shipping.TouchedFile{}
-	for _, folder := range b.Folders() {
-		if !b.HasCommit(folder) {
-			continue
-		}
-		touched, err := shipping.Touched(r.Context(), folder, work)
-		if err != nil {
-			fail(w, r, failTouchedUnread, err)
-			return
-		}
-		files = append(files, touched...)
+	files, err := b.TouchedFiles(r.Context())
+	if err != nil {
+		fail(w, r, failTouchedUnread, err)
+		return
 	}
-	slices.SortStableFunc(files, func(a, b shipping.TouchedFile) int { return b.At.Compare(a.At) })
 	reply.JSON(w, http.StatusOK, files[:min(len(files), touchedFiles)])
 }

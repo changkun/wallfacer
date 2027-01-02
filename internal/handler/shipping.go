@@ -38,11 +38,7 @@ func (b *Board) GetShippingProposals(w http.ResponseWriter, r *http.Request) {
 	if p, differs := b.ProposalOfOrganization(r.Context(), ws); differs {
 		answer.Proposals = append(answer.Proposals, p)
 	}
-	for _, source := range b.Repositories(r.Context(), ws) {
-		if p, differs := source.Propose(r.Context(), ws.ShippingFor(source.Folder)); differs {
-			answer.Proposals = append(answer.Proposals, p)
-		}
-	}
+	answer.Proposals = append(answer.Proposals, b.ProposalsOfRepositories(r.Context(), ws)...)
 	reply.JSON(w, http.StatusOK, answer)
 }
 

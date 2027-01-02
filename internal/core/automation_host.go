@@ -43,8 +43,8 @@ func (b *Board) lookAtHost(ctx context.Context) {
 		if !repairs && !follows && !hasOpenPull(b.Store.ListTasks(ctx, false), folder) {
 			continue
 		}
-		if remote := b.RemoteOf(folder); remote != nil {
-			b.lookAtRepository(ctx, shipping.Place{Repo: remote.Repo, Branch: shipping.BranchOf(ctx, folder)}, folder, repairs)
+		if on, isOnHost := b.BranchOnHost(ctx, folder); isOnHost {
+			b.lookAtRepository(ctx, on, folder, repairs)
 		}
 	}
 }

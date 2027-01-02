@@ -7,13 +7,11 @@ import (
 	"context"
 	"net/http"
 	"slices"
-	"time"
 
 	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/production"
 	"latere.ai/x/wallfacer/internal/reply"
-	"latere.ai/x/wallfacer/internal/shipping"
 )
 
 var failSourceFolder = failure.New(failure.Unprocessable, "production_folder_invalid",
@@ -34,12 +32,7 @@ func (b *Board) GetProduction(w http.ResponseWriter, r *http.Request) {
 		failProduction(w, r, err)
 		return
 	}
-	var sources []shipping.Source
-	var work []shipping.Work
-	if len(states) > 0 {
-		sources, work = b.WhatShipped(r.Context())
-	}
-	reply.JSON(w, http.StatusOK, b.Origins().Production(r.Context(), states, sources, work, time.Now()))
+	reply.JSON(w, http.StatusOK, b.InProduction(r.Context(), states))
 }
 
 // ConnectProduction connects a source to the workspace when it answers.

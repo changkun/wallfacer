@@ -93,11 +93,11 @@ func (b *Board) createWithWork(ctx context.Context, then work.Then, opts store.T
 func (b *Board) failuresOf(ctx context.Context, id uuid.UUID, folders []string, tasks []store.Task) []string {
 	var news []string
 	for _, folder := range folders {
-		remote := b.RemoteOf(folder)
-		if remote == nil {
+		on, isOnHost := b.BranchOnHost(ctx, folder)
+		if !isOnHost {
 			continue
 		}
-		broken, fails := b.brokenBranch(ctx, shipping.Place{Repo: remote.Repo, Branch: shipping.BranchOf(ctx, folder)}, folder, tasks)
+		broken, fails := b.brokenBranch(ctx, on, folder, tasks)
 		if note := broken.note; fails && !note.Others && len(note.Tasks) == 1 && note.Tasks[0].ID == id {
 			news = append(news, shipping.NewsOfFailure(broken.failure))
 		}

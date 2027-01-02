@@ -44,12 +44,11 @@ func (b *Board) placeOf(w http.ResponseWriter, r *http.Request, folder string) (
 		fail(w, r, failGitHubNotSetUp, nil)
 		return shipping.Place{}, false
 	}
-	remote := b.RemoteOf(folder)
-	if remote == nil {
+	place, isOnHost := b.BranchOnHost(r.Context(), folder)
+	if !isOnHost {
 		fail(w, r, failNotOnHost, nil)
-		return shipping.Place{}, false
 	}
-	return shipping.Place{Repo: remote.Repo, Branch: shipping.BranchOf(r.Context(), folder)}, true
+	return place, isOnHost
 }
 
 // checkList has the checks of a commit, those that failed first.

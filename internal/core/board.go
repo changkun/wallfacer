@@ -266,9 +266,6 @@ func (b *Board) ID() string { return b.id }
 // when only its history is left. The caller may change the slice.
 func (b *Board) Folders() []string { return b.Workspaces.FoldersForKey(b.key) }
 
-// Origins returns what finds the commit that an error in production comes from.
-func (b *Board) Origins() *shipping.Origins { return &b.origins }
-
 // restoreSwitches puts the switches into force that are stored for the
 // workspace. A switch that was never set is off, so a new workspace starts with a
 // person doing every step. Whether the server pushes is a setting for all

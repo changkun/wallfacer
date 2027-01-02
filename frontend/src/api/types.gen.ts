@@ -3686,7 +3686,7 @@ export interface SharedTask {
   remarks: SharedRemark[];
 }
 
-/** shippedChange is one change with all that the page about it shows. */
+/** ShippedChange is one change with all that the page about it shows. */
 export interface ShippedChange {
   /** the last one */
   commit: string;

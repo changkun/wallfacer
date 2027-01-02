@@ -37,9 +37,8 @@ func (b *Board) GetShippingChanges(w http.ResponseWriter, r *http.Request) {
 	if !b.requireGitFolder(w, r, folder) {
 		return
 	}
-	work := core.WorkOfTasks(b.Store.ListTasks(r.Context(), true))
 	question := shipping.Question{Release: ask.Get("release"), From: ask.Get("from"), Only: record.Only(ask.Get("only"))}
-	changes, err := shipping.Changes(r.Context(), folder, question, work)
+	changes, err := b.MoreChanges(r.Context(), folder, question)
 	switch {
 	case errors.Is(err, record.ErrQuestion):
 		fail(w, r, failChangesQuestion, err)
@@ -60,8 +59,7 @@ func (b *Board) GetShippingReleases(w http.ResponseWriter, r *http.Request) {
 	if !b.requireGitFolder(w, r, folder) {
 		return
 	}
-	work := core.WorkOfTasks(b.Store.ListTasks(r.Context(), true))
-	releases, err := shipping.OlderReleases(r.Context(), folder, ask.Get("before"), work)
+	releases, err := b.OlderReleases(r.Context(), folder, ask.Get("before"))
 	switch {
 	case errors.Is(err, release.ErrNoRelease):
 		fail(w, r, failChangesRelease, err)

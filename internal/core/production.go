@@ -109,9 +109,20 @@ func (a *App) sourcesIn(ctx context.Context, data string) *production.Desk {
 	})
 }
 
-// WhatShipped returns the repositories of the workspace and the work in them.
-func (b *Board) WhatShipped(ctx context.Context) ([]shipping.Source, []shipping.Work) {
+// whatShipped returns the repositories of the workspace and the work in them.
+func (b *Board) whatShipped(ctx context.Context) ([]shipping.Source, []shipping.Work) {
 	return b.Repositories(ctx, b.Record()), WorkOfTasks(b.Store.ListTasks(ctx, true))
+}
+
+// InProduction puts what the sources say together with the releases and the tasks that it has to do
+// with.
+func (b *Board) InProduction(ctx context.Context, states []production.State) shipping.Production {
+	var sources []shipping.Source
+	var work []shipping.Work
+	if len(states) > 0 {
+		sources, work = b.whatShipped(ctx)
+	}
+	return b.origins.Production(ctx, states, sources, work, time.Now())
 }
 
 // ProductionError is an error with the prompt of a task that repairs it.
@@ -128,7 +139,7 @@ func (b *Board) LookIntoError(ctx context.Context, source, fault string) (Produc
 	if err != nil {
 		return ProductionError{}, err
 	}
-	sources, work := b.WhatShipped(ctx)
+	sources, work := b.whatShipped(ctx)
 	note := b.origins.Explain(ctx, of, found, sources, work, time.Now())
 	return ProductionError{ErrorNote: note, Prompt: shipping.AboutProduction(note, of)}, nil
 }

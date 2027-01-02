@@ -149,6 +149,16 @@ func (a *App) RemoteOf(folder string) *shipping.Remote {
 	return &shipping.Remote{Repo: repo, URL: a.github.Page(repo)}
 }
 
+// BranchOnHost returns where the repository in folder lives, with the branch that its releases are
+// made from. It is false for one that is on no host that can be asked.
+func (a *App) BranchOnHost(ctx context.Context, folder string) (shipping.Place, bool) {
+	remote := a.RemoteOf(folder)
+	if remote == nil {
+		return shipping.Place{}, false
+	}
+	return shipping.Place{Repo: remote.Repo, Branch: shipping.BranchOf(ctx, folder)}, true
+}
+
 // WorkOfTasks returns what the tasks did in each repository.
 func WorkOfTasks(tasks []store.Task) []shipping.Work {
 	var work []shipping.Work
