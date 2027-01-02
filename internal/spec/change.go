@@ -11,13 +11,10 @@ import (
 	"io/fs"
 	"log/slog"
 	"maps"
-	"os"
-	"path/filepath"
 	"slices"
 	"time"
 
 	"latere.ai/x/wallfacer/internal/pkg/keylock"
-	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 	"latere.ai/x/wallfacer/internal/place"
 )
 
@@ -73,7 +70,7 @@ func (c Change) write() error {
 		texts, err = c.in(texts)
 	}
 	if err == nil {
-		err = writeTexts(c.place.Versioned(), texts)
+		err = c.place.replace(texts)
 	}
 	if err != nil {
 		return errors.Join(err, moveFiles(c.place, inverse(c.moved)))
@@ -85,7 +82,7 @@ func (c Change) write() error {
 func (c Change) back() (Change, error) {
 	back := Change{place: c.place}
 	for _, t := range c.turns {
-		text, err := wholefile.Read(t.Abs)
+		text, err := t.content()
 		if err != nil {
 			return Change{}, fmt.Errorf("read %s: %w", t.Path, err)
 		}
@@ -193,14 +190,14 @@ func (c Change) texts() (map[string]string, error) {
 		files = all
 	} else {
 		files = c.Specs()
-		if info, err := os.Lstat(c.place.File(roadmap)); err == nil && info.Mode().IsRegular() {
+		if info, err := c.place.held().Lstat(c.place.InGit(roadmap)); err == nil && info.Mode().IsRegular() {
 			files = append(files, roadmap)
 		}
 	}
 	before := inverse(c.movedInGit())
 	texts := make(map[string]string, len(files))
 	for _, file := range append(c.place.inGit(files), c.beside...) {
-		text, err := wholefile.Read(filepath.Join(c.place.Versioned(), filepath.FromSlash(file)))
+		text, err := c.place.held().ReadFile(file)
 		if err != nil {
 			return nil, fmt.Errorf("read %s: %w", file, err)
 		}
@@ -211,13 +208,13 @@ func (c Change) texts() (map[string]string, error) {
 
 // textsOf lists the Markdown files of a place. A symbolic link is none: written, it would become
 // a file of its own.
-func textsOf(place Place) ([]string, error) {
+func textsOf(p Place) ([]string, error) {
 	var files []string
-	err := filepath.WalkDir(place.Dir, func(abs string, d fs.DirEntry, err error) error {
+	err := place.Walk(p.held(), p.InGit(Usual), func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		if file := place.Address(abs); d.Type().IsRegular() && Is(file) {
+		if file := p.addressInGit(path); d.Type().IsRegular() && Is(file) {
 			files = append(files, file)
 		}
 		return nil
@@ -249,11 +246,11 @@ func (c Change) in(texts map[string]string) (map[string]string, error) {
 			statuses[t.Path] = status
 		}
 	}
-	l := links{dir: c.place.Versioned(), moved: c.movedInGit()}
+	l := links{in: c.place.held(), moved: c.movedInGit()}
 	if len(l.moved) > 0 {
 		for file, text := range next {
 			if isMarkdown(file) {
-				next[file] = l.in(text, file)
+				next[file] = l.rewritten(text, file)
 			}
 		}
 	}
@@ -278,42 +275,19 @@ func statusIn(text string) Status {
 	return s.Status
 }
 
-// writeTexts writes every file, by its path in dir, or none: when one fails, those written before
-// it get their old content back.
-func writeTexts(dir string, texts map[string]string) error {
-	type original struct {
-		path string
-		data []byte
-		mode fs.FileMode
-	}
-	var written []original
-	write := func(path, text string) error {
-		info, err := os.Stat(path)
-		if err != nil {
-			return err
-		}
-		data, err := wholefile.Read(path)
-		if err != nil {
-			return err
-		}
-		if err := wholefile.Write(path, []byte(text), info.Mode()); err != nil {
-			return err
-		}
-		written = append(written, original{path, data, info.Mode()})
-		return nil
-	}
+// replace gives files other texts, by their paths in [Place.Versioned], all of them or none.
+func (p Place) replace(texts map[string]string) error {
+	contents := make(map[string][]byte, len(texts))
 	for file, text := range texts {
-		err := write(filepath.Join(dir, filepath.FromSlash(file)), text)
-		if err == nil {
-			continue
-		}
-		err = fmt.Errorf("write %s: %w", file, err)
-		for _, o := range written {
-			if back := wholefile.Write(o.path, o.data, o.mode); back != nil {
-				err = errors.Join(err, fmt.Errorf("restore %s: %w", o.path, back))
-			}
-		}
-		return err
+		contents[file] = []byte(text)
 	}
-	return nil
+	return notWritten(p.held().Replace(contents))
+}
+
+// notWritten adds which file the error of several is about.
+func notWritten(err error) error {
+	if failed, ok := errors.AsType[*place.NotWritten](err); ok {
+		return fmt.Errorf("write %s: %w", failed.Name, err)
+	}
+	return err
 }

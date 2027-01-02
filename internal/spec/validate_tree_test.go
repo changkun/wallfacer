@@ -124,7 +124,7 @@ func TestValidateTree_OrphanDirectory(t *testing.T) {
 	// Create child spec in orphan directory (no parent .md).
 	writeTestSpec(t, specsDir, "local/orphan/child.md", makeSpec("Child", "local"))
 
-	tree, err := BuildTree(specsDir)
+	tree, err := in(specsDir).build()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +145,7 @@ func TestValidateTree_OrphanSpec(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	tree, err := BuildTree(specsDir)
+	tree, err := in(specsDir).build()
 	if err != nil {
 		t.Fatal(err)
 	}

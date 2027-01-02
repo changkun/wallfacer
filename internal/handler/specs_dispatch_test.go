@@ -20,6 +20,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/spec"
+	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 )
@@ -120,7 +121,7 @@ func TestDispatchSpecs_SingleSpec(t *testing.T) {
 	}
 
 	// Verify dispatched_task_id was written back to spec file.
-	s, err := spec.ParseFile(filepath.Join(ws, "specs/local/test.md"))
+	s, err := spectest.At(ws, spec.Usual).Parse("specs/local/test.md")
 	if err != nil {
 		t.Fatalf("parse spec after dispatch: %v", err)
 	}
@@ -275,7 +276,7 @@ func TestDispatchSpecs_FolderDispatch(t *testing.T) {
 	// Both leaves get a task link and are promoted to validated. The parent is
 	// never dispatched (no task link) but stays validated.
 	for _, child := range []string{"specs/local/parent/child1.md", "specs/local/parent/child2.md"} {
-		s, err := spec.ParseFile(filepath.Join(ws, child))
+		s, err := spectest.At(ws, spec.Usual).Parse(child)
 		if err != nil {
 			t.Fatalf("parse %s: %v", child, err)
 		}
@@ -286,7 +287,7 @@ func TestDispatchSpecs_FolderDispatch(t *testing.T) {
 			t.Errorf("%s: status = %q, want validated", child, s.Status)
 		}
 	}
-	parent, _ := spec.ParseFile(filepath.Join(ws, "specs/local/parent.md"))
+	parent, _ := spectest.At(ws, spec.Usual).Parse("specs/local/parent.md")
 	if parent.DispatchedTaskID != nil {
 		t.Error("non-leaf parent must not be dispatched")
 	}
@@ -305,7 +306,7 @@ func TestDispatchSpecs_FolderDispatch_PromotesDraftedNonLeaf(t *testing.T) {
 		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusCreated, w.Body.String())
 	}
 	// The drafted intermediate non-leaf is promoted to validated.
-	mid, _ := spec.ParseFile(filepath.Join(ws, "specs/local/root/mid.md"))
+	mid, _ := spectest.At(ws, spec.Usual).Parse("specs/local/root/mid.md")
 	if mid.Status != spec.StatusValidated {
 		t.Errorf("intermediate non-leaf status = %q, want validated", mid.Status)
 	}
@@ -396,7 +397,7 @@ func TestUndispatchSpecs_CancelsBacklogTask(t *testing.T) {
 	}
 
 	// Spec should have dispatched_task_id cleared.
-	s, err := spec.ParseFile(filepath.Join(ws, "specs/local/cancel.md"))
+	s, err := spectest.At(ws, spec.Usual).Parse("specs/local/cancel.md")
 	if err != nil {
 		t.Fatalf("parse spec: %v", err)
 	}
@@ -437,7 +438,7 @@ func TestUndispatchSpecs_DoneTask(t *testing.T) {
 	}
 
 	// Spec frontmatter should be cleared.
-	s, err := spec.ParseFile(filepath.Join(ws, "specs/local/done.md"))
+	s, err := spectest.At(ws, spec.Usual).Parse("specs/local/done.md")
 	if err != nil {
 		t.Fatalf("parse spec: %v", err)
 	}

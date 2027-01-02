@@ -4,8 +4,6 @@
 package spec
 
 import (
-	"os"
-
 	"latere.ai/x/wallfacer/internal/pkg/headline"
 )
 
@@ -16,7 +14,7 @@ const ideas = specsPrefix + "ideas.md"
 // condensed so far.
 func (p Place) Ideas() (file string, found bool) {
 	file = p.File(ideas)
-	info, err := os.Stat(file)
+	info, err := p.held().Stat(p.InGit(ideas))
 	return file, err == nil && info.Mode().IsRegular()
 }
 

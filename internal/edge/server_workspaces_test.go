@@ -13,6 +13,7 @@ import (
 
 	joining "latere.ai/x/wallfacer/internal/joining/client"
 	"latere.ai/x/wallfacer/internal/spec"
+	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 	boards "latere.ai/x/wallfacer/internal/teamboard/client"
@@ -141,7 +142,7 @@ func (s *workspaceServer) send(method, target, body string) *httptest.ResponseRe
 func (s *workspaceServer) waitForSpecStatus(folder string, want spec.Status) {
 	s.t.Helper()
 	testwait.For(s.t, func() bool {
-		parsed, err := spec.ParseFile(filepath.Join(folder, workspaceTestSpec)) // it fails while the file is written
+		parsed, err := spectest.At(folder, spec.Usual).Parse(workspaceTestSpec) // it fails while the file is written
 		return err == nil && parsed.Status == want
 	})
 }

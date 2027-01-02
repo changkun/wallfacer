@@ -6,7 +6,6 @@ package core
 import (
 	"context"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -57,7 +56,7 @@ func TestDriftPipeline_MinimalToComplete(t *testing.T) {
 		spectest.WriteSpec(t, ws, "source.md", "validated", "Source", nil, []string{"internal/x/"})
 	})
 
-	s, err := spec.ParseFile(filepath.Join(ws, "specs/source.md"))
+	s, err := spectest.At(ws, spec.Usual).Parse("specs/source.md")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,22 +80,22 @@ func TestDriftPipeline_SignificantToStaleWithFanout(t *testing.T) {
 		spectest.WriteSpec(t, ws, "dep.md", "validated", "Dep", []string{"specs/source.md"}, nil)
 	})
 
-	src, _ := spec.ParseFile(filepath.Join(ws, "specs/source.md"))
+	src, _ := spectest.At(ws, spec.Usual).Parse("specs/source.md")
 	if src.Status != spec.StatusStale {
 		t.Errorf("source status = %q, want stale", src.Status)
 	}
-	dep, _ := spec.ParseFile(filepath.Join(ws, "specs/dep.md"))
+	dep, _ := spectest.At(ws, spec.Usual).Parse("specs/dep.md")
 	if dep.Status != spec.StatusStale {
 		t.Errorf("dependent status = %q, want stale (fanned out)", dep.Status)
 	}
 
 	// The verdict and the cascade are one commit: reverting it restores both.
 	revertHead(t, ws)
-	src2, _ := spec.ParseFile(filepath.Join(ws, "specs/source.md"))
+	src2, _ := spectest.At(ws, spec.Usual).Parse("specs/source.md")
 	if src2.Status != spec.StatusTesting {
 		t.Errorf("after revert, source = %q, want testing", src2.Status)
 	}
-	dep2, _ := spec.ParseFile(filepath.Join(ws, "specs/dep.md"))
+	dep2, _ := spectest.At(ws, spec.Usual).Parse("specs/dep.md")
 	if dep2.Status != spec.StatusValidated {
 		t.Errorf("after revert, dependent = %q, want validated", dep2.Status)
 	}
@@ -114,11 +113,11 @@ func TestDriftPipeline_ModerateCompletesWithFanout(t *testing.T) {
 		spectest.WriteSpec(t, ws, "dep.md", "validated", "Dep", []string{"specs/source.md"}, nil)
 	})
 
-	src, _ := spec.ParseFile(filepath.Join(ws, "specs/source.md"))
+	src, _ := spectest.At(ws, spec.Usual).Parse("specs/source.md")
 	if src.Status != spec.StatusComplete {
 		t.Errorf("source status = %q, want complete (moderate)", src.Status)
 	}
-	dep, _ := spec.ParseFile(filepath.Join(ws, "specs/dep.md"))
+	dep, _ := spectest.At(ws, spec.Usual).Parse("specs/dep.md")
 	if dep.Status != spec.StatusStale {
 		t.Errorf("dependent status = %q, want stale (moderate fans out)", dep.Status)
 	}
@@ -131,7 +130,7 @@ func TestDriftPipeline_TesterFailureHoldsAtTesting(t *testing.T) {
 		spectest.WriteSpec(t, ws, "source.md", "validated", "Source", nil, []string{"internal/x/"})
 	})
 
-	s, _ := spec.ParseFile(filepath.Join(ws, "specs/source.md"))
+	s, _ := spectest.At(ws, spec.Usual).Parse("specs/source.md")
 	if s.Status != spec.StatusTesting {
 		t.Errorf("status = %q, want testing (held on tester failure)", s.Status)
 	}
@@ -148,7 +147,7 @@ func TestDriftPipeline_SkipsNonValidated(t *testing.T) {
 		spectest.WriteSpec(t, ws, "source.md", "stale", "Source", nil, []string{"internal/x/"})
 	})
 
-	s, _ := spec.ParseFile(filepath.Join(ws, "specs/source.md"))
+	s, _ := spectest.At(ws, spec.Usual).Parse("specs/source.md")
 	if s.Status != spec.StatusStale {
 		t.Errorf("status = %q, want stale unchanged (pipeline skipped non-validated)", s.Status)
 	}
@@ -174,7 +173,7 @@ func TestDriftPipeline_ThroughRunnerAdapter(t *testing.T) {
 	)
 	hook(store.Task{SpecSourcePath: "specs/source.md"})
 
-	s, _ := spec.ParseFile(filepath.Join(ws, "specs/source.md"))
+	s, _ := spectest.At(ws, spec.Usual).Parse("specs/source.md")
 	if s.Status != spec.StatusComplete {
 		t.Errorf("status = %q, want complete (verdict via runner adapter)", s.Status)
 	}

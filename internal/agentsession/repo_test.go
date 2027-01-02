@@ -4,7 +4,6 @@
 package agentsession
 
 import (
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -27,7 +26,7 @@ func headSubjects(t *testing.T, ws string) []string {
 
 func readStatus(t *testing.T, ws, path string) spec.Status {
 	t.Helper()
-	s, err := spec.ParseFile(filepath.Join(ws, filepath.FromSlash(path)))
+	s, err := spectest.At(ws, spec.Usual).Parse(path)
 	if err != nil {
 		t.Fatal(err)
 	}

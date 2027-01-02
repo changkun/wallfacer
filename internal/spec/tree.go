@@ -7,14 +7,13 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"os"
 	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 
-	"latere.ai/x/wallfacer/internal/pkg/folderlist"
+	"latere.ai/x/wallfacer/internal/place"
 )
 
 // FileError is a spec file that is left out of the tree because it cannot be
@@ -28,17 +27,16 @@ func (e *FileError) Error() string { return e.Path + ": " + e.Err.Error() }
 
 func (e *FileError) Unwrap() error { return e.Err }
 
-// BuildTree walks the specs directory and assembles the spec tree.
-// The specsDir should be the path to the top-level specs/ directory.
+// build walks the directory of the place and assembles the spec tree.
 // Parse errors are collected in Tree.Errs rather than aborting the build.
 //
 // Specs are freeform: a spec may live as a loose .md file directly under
 // specs/ (no track) or inside a (possibly nested) track folder. Both appear
 // in the tree; the only top-level file excluded is README.md (the index).
-func BuildTree(specsDir string) (*Tree, error) {
+func (p Place) build() (*Tree, error) {
 	tree := newTree()
 
-	entries, err := folderlist.Read(specsDir)
+	entries, err := p.held().Entries(p.InGit(Usual))
 	if err != nil {
 		return nil, fmt.Errorf("read specs dir: %w", err)
 	}
@@ -50,14 +48,13 @@ func BuildTree(specsDir string) (*Tree, error) {
 	// matching child folders, and orphan track folders uniformly. The
 	// .archive/ subtree is skipped here and scanned separately so its specs
 	// surface at their logical (un-archived) paths.
-	tree.Errs = append(tree.Errs, scanDir(tree, specsDir, specsDir, nil)...)
+	tree.Errs = append(tree.Errs, p.scanDir(tree, Usual, nil)...)
 
 	// Second pass: relocated archived specs under specs/.archive/. They are
 	// keyed by their logical path (the .archive/ segment stripped) so every
 	// reference and the UI keep working; their status is forced archived.
-	archiveDir := filepath.Join(specsDir, archiveSegment)
-	if info, err := os.Stat(archiveDir); err == nil && info.IsDir() {
-		tree.Errs = append(tree.Errs, scanArchiveDir(tree, archiveDir, specsDir)...)
+	if info, err := p.held().Stat(p.InGit(archivePrefix)); err == nil && info.IsDir() {
+		tree.Errs = append(tree.Errs, p.scanArchiveDir(tree)...)
 	}
 	tree.nameDependencies()
 
@@ -69,43 +66,37 @@ func BuildTree(specsDir string) (*Tree, error) {
 // status and recording the physical path. Specs are added parent-before-child
 // (sorted by logical path) so an archived child attaches to its parent —
 // which may itself be live (already in the tree) or archived.
-func scanArchiveDir(tree *Tree, archiveDir, specsDir string) []error {
+func (p Place) scanArchiveDir(tree *Tree) []error {
 	var errs []error
-	var mdPaths []string
-	walkErr := filepath.WalkDir(archiveDir, func(p string, d fs.DirEntry, err error) error {
+	type archEntry struct{ at, logical string }
+	var entries []archEntry
+	walkErr := place.Walk(p.held(), p.InGit(archivePrefix), func(file string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		if d.IsDir() || !strings.HasSuffix(p, ".md") || d.Name() == "README.md" {
+		if d.IsDir() || !strings.HasSuffix(file, ".md") || d.Name() == "README.md" {
 			return nil
 		}
-		mdPaths = append(mdPaths, p)
+		at := p.addressInGit(file)
+		entries = append(entries, archEntry{at, LogicalPath(at)})
 		return nil
 	})
 	if walkErr != nil {
-		errs = append(errs, fmt.Errorf("scan archive dir %s: %w", archiveDir, walkErr))
-	}
-
-	type archEntry struct{ mdPath, physRel, logical string }
-	entries := make([]archEntry, 0, len(mdPaths))
-	for _, mdPath := range mdPaths {
-		rel, _ := filepath.Rel(specsDir, mdPath)
-		physRel := "specs/" + filepath.ToSlash(rel)
-		entries = append(entries, archEntry{mdPath, physRel, LogicalPath(physRel)})
+		errs = append(errs, fmt.Errorf("scan archive dir %s: %w", p.File(archivePrefix), walkErr))
 	}
 	slices.SortFunc(entries, func(a, b archEntry) int { return strings.Compare(a.logical, b.logical) })
 
 	for _, e := range entries {
 		if _, exists := tree.All[e.logical]; exists {
-			errs = append(errs, &FileError{Path: e.physRel, Err: fmt.Errorf("a live spec exists at %s", e.logical)})
+			errs = append(errs, &FileError{Path: e.at, Err: fmt.Errorf("a live spec exists at %s", e.logical)})
 			continue
 		}
-		s, parseErr := ParseFile(e.mdPath)
+		s, parseErr := p.Parse(e.at)
 		if parseErr != nil {
 			if errors.Is(parseErr, ErrMissingFrontmatter) {
-				s = docNode(e.mdPath)
+				s = p.docNode(e.at)
 			} else {
-				errs = append(errs, &FileError{Path: e.physRel, Err: parseErr})
+				errs = append(errs, &FileError{Path: e.at, Err: parseErr})
 				continue
 			}
 		}
@@ -140,8 +131,8 @@ func archiveLogicalParent(logical string) string {
 // It has no status and no lifecycle; the title is the file's first `# H1`,
 // falling back to a title-cased filename. Slices are non-nil to match the
 // shape ParseBytes guarantees for real specs.
-func docNode(mdPath string) *Spec {
-	title, _ := readFirstH1(mdPath, TitleFromFilename(mdPath))
+func (p Place) docNode(at string) *Spec {
+	title, _ := p.firstH1At(at, TitleFromFilename(at))
 	return &Spec{
 		Title:     title,
 		Doc:       true,
@@ -150,18 +141,18 @@ func docNode(mdPath string) *Spec {
 	}
 }
 
-// scanDir scans a directory for .md spec files, recursing into matching
-// subdirectories for child specs.
-func scanDir(tree *Tree, dir, specsDir string, parentKey *string) []error {
-	entries, err := os.ReadDir(dir)
+// scanDir scans the directory at an address for .md spec files, recursing into
+// matching subdirectories for child specs.
+func (p Place) scanDir(tree *Tree, dir string, parentKey *string) []error {
+	entries, err := p.held().ReadDir(p.InGit(dir))
 	if err != nil {
-		return []error{fmt.Errorf("read dir %s: %w", dir, err)}
+		return []error{fmt.Errorf("read dir %s: %w", p.File(dir), err)}
 	}
 
 	var errs []error
 
 	// First pass: collect .md files.
-	mdFiles := map[string]string{} // base name (without .md) -> full path
+	mdFiles := map[string]string{} // base name (without .md) -> address
 	for _, e := range entries {
 		if e.IsDir() || !strings.HasSuffix(e.Name(), ".md") {
 			continue
@@ -170,7 +161,7 @@ func scanDir(tree *Tree, dir, specsDir string, parentKey *string) []error {
 			continue // index/readme, not a spec
 		}
 		base := strings.TrimSuffix(e.Name(), ".md")
-		mdFiles[base] = filepath.Join(dir, e.Name())
+		mdFiles[base] = path.Join(dir, e.Name())
 	}
 
 	// Sort bases for deterministic tree order across calls.
@@ -182,17 +173,15 @@ func scanDir(tree *Tree, dir, specsDir string, parentKey *string) []error {
 
 	// Second pass: build nodes from .md files and check for child directories.
 	for _, base := range bases {
-		mdPath := mdFiles[base]
-		relPath, _ := filepath.Rel(specsDir, mdPath)
-		relPath = "specs/" + filepath.ToSlash(relPath)
+		relPath := mdFiles[base]
 
-		s, parseErr := ParseFile(mdPath)
+		s, parseErr := p.Parse(relPath)
 		if parseErr != nil {
 			// A frontmatter-less file is not an error: surface it as a
 			// render-only doc node instead of dropping it silently. Genuine
 			// parse failures (malformed YAML) still go to tree.Errs.
 			if errors.Is(parseErr, ErrMissingFrontmatter) {
-				s = docNode(mdPath)
+				s = p.docNode(relPath)
 			} else {
 				errs = append(errs, &FileError{Path: relPath, Err: parseErr})
 				continue
@@ -204,9 +193,9 @@ func scanDir(tree *Tree, dir, specsDir string, parentKey *string) []error {
 		tree.Add(relPath, s, parentKey)
 
 		// Check for matching subdirectory.
-		childDir := filepath.Join(dir, base)
-		if info, statErr := os.Stat(childDir); statErr == nil && info.IsDir() {
-			childErrs := scanDir(tree, childDir, specsDir, &relPath)
+		childDir := path.Join(dir, base)
+		if info, statErr := p.held().Stat(p.InGit(childDir)); statErr == nil && info.IsDir() {
+			childErrs := p.scanDir(tree, childDir, &relPath)
 			errs = append(errs, childErrs...)
 
 			// Reorder children based on the order they appear as
@@ -227,8 +216,8 @@ func scanDir(tree *Tree, dir, specsDir string, parentKey *string) []error {
 		if _, hasMD := mdFiles[e.Name()]; hasMD {
 			continue
 		}
-		childDir := filepath.Join(dir, e.Name())
-		childErrs := scanDir(tree, childDir, specsDir, parentKey)
+		childDir := path.Join(dir, e.Name())
+		childErrs := p.scanDir(tree, childDir, parentKey)
 		errs = append(errs, childErrs...)
 	}
 

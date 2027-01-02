@@ -116,9 +116,9 @@ func TestReadFirstH1_ScanLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	title, err := readFirstH1(path, "Fallback")
+	title, err := in(filepath.Dir(path)).firstH1At(roadmap, "Fallback")
 	if err != nil {
-		t.Fatalf("readFirstH1: %v", err)
+		t.Fatalf("firstH1At: %v", err)
 	}
 	if title != "Fallback" {
 		t.Errorf("title = %q, want fallback", title)

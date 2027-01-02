@@ -95,7 +95,7 @@ func TestDismissAllStaleCandidates(t *testing.T) {
 		t.Errorf("dismissed = %d, want 1", resp.Dismissed)
 	}
 	// Status unchanged; the candidate no longer flags (updated bumped past the commit).
-	s, _ := spec.ParseFile(filepath.Join(ws, "specs/done.md"))
+	s, _ := spectest.At(ws, spec.Usual).Parse("specs/done.md")
 	if s.Status != spec.StatusComplete {
 		t.Errorf("status = %q, want complete (dismiss must not change status)", s.Status)
 	}

@@ -8,7 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
+	"io/fs"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -79,18 +79,16 @@ func Scaffold(opts ScaffoldOptions) (string, error) {
 		}
 		content = renderFrontmatter(opts.Title, opts.Status, opts.Effort, opts.Author, opts.Now) + "\n" + text + "\n"
 	}
-	path := opts.Place.File(opts.Path)
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return "", errors.Join(ErrNotWritten, err)
-	}
-	err := writeNew(path, content)
-	if opts.Force && errors.Is(err, os.ErrExist) {
-		f := File{Place: opts.Place, Path: filepath.ToSlash(filepath.Clean(opts.Path)), Abs: path}
+	at := filepath.ToSlash(filepath.Clean(opts.Path))
+	path := opts.Place.File(at)
+	_, err := opts.Place.held().Add(map[string][]byte{opts.Place.InGit(at): []byte(content)})
+	if opts.Force && errors.Is(err, fs.ErrExist) {
+		f := File{Place: opts.Place, Path: at, Abs: path}
 		c := Change{place: opts.Place, turns: []turn{f.as(content)}}
 		err = c.make()
 	}
 	if err != nil {
-		if errors.Is(err, os.ErrExist) {
+		if errors.Is(err, fs.ErrExist) {
 			return "", fmt.Errorf("%s %w", opts.Path, ErrExists)
 		}
 		return "", errors.Join(ErrNotWritten, err)
@@ -121,24 +119,10 @@ func (o *ScaffoldOptions) complete() error {
 	return nil
 }
 
-// writeNew creates a file. Of two calls for one path at the same time only one
-// creates it. A file that could not be written whole is removed again.
-func writeNew(path, content string) error {
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0o644)
-	if err != nil {
-		return err
-	}
-	_, err = f.WriteString(content)
-	if err = errors.Join(err, f.Close()); err != nil {
-		err = errors.Join(err, os.Remove(path))
-	}
-	return err
-}
-
 // ValidateSpecPath reports whether path is a legal spec location: must
 // end in .md and sit under a non-empty track directory beneath specs/.
 // Does not stat the parent directory — callers that write the file
-// (e.g. [Scaffold]) are responsible for MkdirAll.
+// (e.g. [Scaffold]) make it.
 func ValidateSpecPath(path string) error {
 	clean := filepath.ToSlash(filepath.Clean(path))
 	if !strings.HasSuffix(clean, ".md") {

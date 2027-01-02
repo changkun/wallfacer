@@ -8,8 +8,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-
-	"latere.ai/x/wallfacer/internal/pkg/folderlist"
 )
 
 // firstTrack is the track of the first spec of a workspace. The instructions of the chat
@@ -51,7 +49,7 @@ func HomeOf(places []Place, track string) Home {
 
 // homesIn returns the tracks of a place by name. One whose specs cannot be read has none.
 func homesIn(place Place) []Home {
-	entries, err := folderlist.Read(place.Dir)
+	entries, err := place.held().Entries(place.InGit(Usual))
 	if err != nil {
 		return nil
 	}

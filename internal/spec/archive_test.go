@@ -66,7 +66,7 @@ func TestBuildTree_ArchivePass(t *testing.T) {
 	writeArchiveTestSpec(t, dir, ".archive/local/bar.md", "archived")
 	writeArchiveTestSpec(t, dir, ".archive/local/foo/arch-child.md", "archived")
 
-	tree, err := BuildTree(dir)
+	tree, err := in(dir).build()
 	if err != nil {
 		t.Fatalf("BuildTree: %v", err)
 	}

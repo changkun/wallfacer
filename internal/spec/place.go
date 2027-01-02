@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"io/fs"
-	"os"
 	"path"
 	"path/filepath"
 	"slices"
@@ -99,14 +98,14 @@ func (p Place) find(address string) (string, bool) {
 	if err != nil {
 		return "", false
 	}
-	info, err := os.Stat(abs)
+	info, err := p.held().Stat(p.InGit(p.Address(abs)))
 	return abs, err == nil && !info.IsDir()
 }
 
 // Tree reads all specs of the place. What a spec depends on is named by its address there, also
 // when its header has the path in the repository.
 func (p Place) Tree() (*Tree, error) {
-	tree, err := BuildTree(p.Dir)
+	tree, err := p.build()
 	if err != nil {
 		return nil, err
 	}
@@ -121,19 +120,28 @@ func (p Place) Tree() (*Tree, error) {
 
 // --- What is in it ---
 
+// held has the files of [Place.Versioned], which are named there by [Place.InGit].
+func (p Place) held() place.Files { return p.Code.Files(p.Versioned()) }
+
+// Has reports whether there is a file with an address, or a link.
+func (p Place) Has(address string) bool {
+	_, err := p.held().Lstat(p.InGit(address))
+	return err == nil
+}
+
 // files lists the addresses of all files of a place. A link is one when it leads to a file, and
 // a hidden file is none: a file manager leaves them behind.
 func (p Place) files() ([]string, error) {
 	var files []string
-	err := filepath.WalkDir(p.Dir, func(abs string, d fs.DirEntry, err error) error {
+	err := place.Walk(p.held(), p.InGit(Usual), func(file string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 		if d.IsDir() || strings.HasPrefix(d.Name(), ".") {
 			return nil
 		}
-		if info, err := os.Stat(abs); err == nil && info.Mode().IsRegular() {
-			files = append(files, p.Address(abs))
+		if info, err := p.held().Stat(file); err == nil && info.Mode().IsRegular() {
+			files = append(files, p.addressInGit(file))
 		}
 		return nil
 	})

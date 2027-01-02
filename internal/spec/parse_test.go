@@ -44,7 +44,7 @@ func TestParseFile_ValidSpec(t *testing.T) {
 	dir := t.TempDir()
 	path := writeSpec(t, dir, "sandbox-backends.md", validSpec)
 
-	s, err := ParseFile(path)
+	s, err := parseFile(path)
 	if err != nil {
 		t.Fatalf("ParseFile: %v", err)
 	}
@@ -92,7 +92,7 @@ func TestParseFile_CRLFLineEndings(t *testing.T) {
 		"dispatched_task_id: null\r\n---\r\n\r\n# Body\r\n"
 	path := writeSpec(t, dir, "crlf.md", crlf)
 
-	s, err := ParseFile(path)
+	s, err := parseFile(path)
 	if err != nil {
 		t.Fatalf("ParseFile with CRLF: %v", err)
 	}
@@ -105,7 +105,7 @@ func TestParseFile_MissingFrontmatter(t *testing.T) {
 	dir := t.TempDir()
 	path := writeSpec(t, dir, "no-fm.md", "# Just a markdown file\n\nNo frontmatter here.\n")
 
-	_, err := ParseFile(path)
+	_, err := parseFile(path)
 	if err == nil {
 		t.Fatal("expected error for missing frontmatter")
 	}
@@ -146,7 +146,7 @@ func TestParseFile_EmptyFile(t *testing.T) {
 	dir := t.TempDir()
 	path := writeSpec(t, dir, "empty.md", "")
 
-	_, err := ParseFile(path)
+	_, err := parseFile(path)
 	if err == nil {
 		t.Fatal("expected error for empty file")
 	}

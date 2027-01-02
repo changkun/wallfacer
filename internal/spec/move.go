@@ -10,14 +10,9 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
-
-	"latere.ai/x/pkg/relpath"
-
-	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
 var (
@@ -73,7 +68,7 @@ func Move(ctx context.Context, from, to Place, settle func() error) error {
 
 // takesFiles returns why no specs can be moved to the place, or nil.
 func (p Place) takesFiles(ctx context.Context) error {
-	if inside, err := relpath.Contains(p.Folder, p.Dir); err != nil || !inside {
+	if _, err := p.Code.Files(p.Folder).Locate(p.Dir); err != nil {
 		return errors.Join(ErrLeadsOut, err)
 	}
 	if p.Code.Repository(p.Folder).Ignores(ctx, p.InGit(roadmap)) {
@@ -88,12 +83,12 @@ func (p Place) texts(files []string, to Place) (map[string][]byte, error) {
 	texts := map[string][]byte{}
 	var taken []string
 	for _, file := range files {
-		text, err := os.ReadFile(p.File(file))
+		text, err := p.held().ReadFile(p.InGit(file))
 		if err != nil {
 			return nil, err
 		}
 		text = p.byAddress(text)
-		there, err := os.ReadFile(to.File(file))
+		there, err := to.held().ReadFile(to.InGit(file))
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
 			texts[file] = text
@@ -132,71 +127,39 @@ func joinedRoadmap(there, other []byte) []byte {
 	return slices.Concat(bytes.TrimRight(there, "\n"), []byte("\n\n"), text, []byte("\n"))
 }
 
-// put writes files, all of them or none. undo takes them away again.
+// put writes files, all of them or none. They are new, apart from the roadmap, which takes the place
+// of the one that is there. undo makes the place what it was.
 func (p Place) put(texts map[string][]byte) (undo func() error, err error) {
-	var backs []func() error
-	undo = func() error {
-		var errs []error
-		for _, back := range slices.Backward(backs) {
-			errs = append(errs, back())
-		}
-		return errors.Join(errs...)
-	}
+	files := make(map[string][]byte, len(texts))
 	for file, text := range texts {
-		back, err := p.putFile(file, text)
-		if err != nil {
-			return nil, errors.Join(fmt.Errorf("write %s: %w", p.InGit(file), err), ErrNotWritten, undo())
-		}
-		backs = append(backs, back)
+		files[p.InGit(file)] = text
 	}
-	return undo, nil
-}
-
-// putFile writes a new file, or the roadmap in place of the one that is there. back makes the
-// place what it was.
-func (p Place) putFile(file string, text []byte) (back func() error, err error) {
-	abs := p.File(file)
-	if was, err := os.ReadFile(abs); err == nil {
-		return func() error { return wholefile.Write(abs, was, 0o644) }, wholefile.WriteSync(abs, text, 0o644)
+	readme := p.InGit(roadmap)
+	was, err := p.held().ReadFile(readme)
+	text, joined := files[readme]
+	if joined = joined && err == nil; joined {
+		delete(files, readme)
 	}
-	dir := filepath.Dir(abs)
-	made := missing(dir)
-	remove := func() error {
-		for _, d := range made {
-			_ = os.Remove(d) // it stays when somebody else has put something into it
-		}
-		return nil
+	made, err := p.held().Add(files)
+	if err != nil {
+		return nil, errors.Join(notWritten(err), ErrNotWritten)
 	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return nil, errors.Join(err, remove())
+	if !joined {
+		return func() error { return p.held().Remove(made...) }, nil
 	}
-	if err := writeNew(abs, string(text)); err != nil {
-		return nil, errors.Join(err, remove())
+	if err := p.held().WriteSync(readme, text); err != nil {
+		return nil, errors.Join(fmt.Errorf("write %s: %w", readme, err), ErrNotWritten, p.held().Remove(made...))
 	}
-	return func() error { return errors.Join(os.Remove(abs), remove()) }, nil
-}
-
-// missing returns which of a directory and those above it are not there, the lowest first.
-func missing(dir string) []string {
-	var dirs []string
-	for {
-		if _, err := os.Lstat(dir); err == nil || filepath.Dir(dir) == dir {
-			return dirs
-		}
-		dirs = append(dirs, dir)
-		dir = filepath.Dir(dir)
-	}
+	return func() error {
+		return errors.Join(p.held().Replace(map[string][]byte{readme: was}), p.held().Remove(made...))
+	}, nil
 }
 
 // clear takes files out of the place, whose versions keep them. A failure is logged: the specs
 // are where they should be, and [Move] tidies up here when it is called again.
 func (p Place) clear(ctx context.Context, files []string) {
-	for _, file := range files {
-		if err := os.Remove(p.File(file)); err != nil {
-			slog.Warn("spec: a file that was moved is still at its old place", "file", p.File(file), "err", err)
-			continue
-		}
-		removeEmpty(p, file)
+	if err := p.held().Remove(slices.Concat(p.inGit(files), p.above(files))...); err != nil {
+		slog.Warn("spec: files that were moved are still at their old place", "folder", p.Dir, "err", err)
 	}
 	if _, err := p.Commit(ctx, p.Person(ctx), "specs: moved to the repository", files, Change{}); err != nil {
 		slog.Warn("spec: that the specs were moved is not among their versions", "folder", p.Folder, "err", err)

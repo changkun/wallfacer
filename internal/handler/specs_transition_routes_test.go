@@ -17,6 +17,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/spec"
+	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/testenv"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
@@ -262,7 +263,7 @@ func TestSpecRoute_ArchiveRefusals(t *testing.T) {
 			writeTestSpec(t, ws, path, specInStatus(spec.StatusDrafted))
 			tc.setup(t, ws)
 			wantResponse(t, transitionSpec(t, h, "archive", path), tc.code, tc.text)
-			s, err := spec.ParseFile(filepath.Join(ws, filepath.FromSlash(path)))
+			s, err := spectest.At(ws, spec.Usual).Parse(path)
 			if err != nil || s.Status != spec.StatusDrafted {
 				t.Errorf("spec after the refusal = %+v, %v; want it drafted in place", s, err)
 			}
@@ -280,6 +281,7 @@ func TestSpecRoute_ArchiveAndRestoreWithoutGit(t *testing.T) {
 	writeTestSpec(t, ws, path, specInStatus(spec.StatusDrafted))
 	lockGitIndex(t, ws)
 
+	place := spectest.At(ws, spec.Usual)
 	live := filepath.Join(ws, "specs", "local", "p.md")
 	archived := filepath.Join(ws, "specs", ".archive", "local", "p.md")
 	for _, step := range []struct {
@@ -292,7 +294,7 @@ func TestSpecRoute_ArchiveAndRestoreWithoutGit(t *testing.T) {
 		{"unarchive", live, archived, spec.StatusDrafted, "restored"},
 	} {
 		wantResponse(t, transitionSpec(t, h, step.action, path), http.StatusOK, string(step.status))
-		s, err := spec.ParseFile(step.at)
+		s, err := place.Parse(place.Address(step.at))
 		if err != nil || s.Status != step.status {
 			t.Errorf("%s spec = %+v, %v; want status %s at %s", step.description, s, err, step.status, step.at)
 		}

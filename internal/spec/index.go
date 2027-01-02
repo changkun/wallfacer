@@ -6,12 +6,10 @@ package spec
 import (
 	"bufio"
 	"errors"
+	"io/fs"
 	"log/slog"
-	"os"
 	"strings"
 	"time"
-
-	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
 // Index describes a workspace's top-level spec roadmap file
@@ -54,9 +52,9 @@ const indexTitleScanMax = 200
 // changed. It is nil when there is none or when it cannot be read.
 func ResolveIndex(place Place) *Index {
 	folder, path := place.Folder, place.File(roadmap)
-	info, err := os.Stat(path)
+	info, err := place.held().Stat(place.InGit(roadmap))
 	if err != nil {
-		if !errors.Is(err, os.ErrNotExist) {
+		if !errors.Is(err, fs.ErrNotExist) {
 			slog.Warn("spec: skipping unreadable roadmap", "workspace", folder, "path", path, "err", err)
 		}
 		return nil
@@ -64,7 +62,7 @@ func ResolveIndex(place Place) *Index {
 	if info.IsDir() {
 		return nil
 	}
-	title, err := readFirstH1(path, indexFallbackTitle)
+	title, err := place.firstH1At(roadmap, indexFallbackTitle)
 	if err != nil {
 		// The list still has the roadmap, with the usual title.
 		slog.Warn("spec: roadmap title scan failed; using fallback", "workspace", folder, "path", path, "err", err)
@@ -73,9 +71,9 @@ func ResolveIndex(place Place) *Index {
 	return &Index{Path: roadmap, Workspace: folder, Title: title, Modified: info.ModTime()}
 }
 
-// readFirstH1 returns the first heading of a file, as [firstH1] does.
-func readFirstH1(path, fallback string) (string, error) {
-	data, err := wholefile.Read(path)
+// firstH1At returns the first heading of the file at an address, as [firstH1] does.
+func (p Place) firstH1At(address, fallback string) (string, error) {
+	data, err := p.held().ReadFile(p.InGit(address))
 	if err != nil {
 		return "", err
 	}

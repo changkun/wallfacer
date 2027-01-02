@@ -6,7 +6,6 @@ package agentsession
 import (
 	"context"
 	"log/slog"
-	"os"
 	"path"
 	"regexp"
 	"slices"
@@ -194,12 +193,7 @@ func spreadStale(ctx context.Context, place spec.Place, files []string) (stale s
 // archived spec. One that was brought back is at its old path again.
 func deletedFromArchive(place spec.Place, file string) bool {
 	live := spec.LogicalPath(file)
-	return live != file && !exists(place, file) && !exists(place, live)
-}
-
-func exists(place spec.Place, file string) bool {
-	_, err := os.Lstat(place.File(file))
-	return err == nil
+	return live != file && !place.Has(file) && !place.Has(live)
 }
 
 // planModifiedSpecs returns the spec documents among files, leaving out
@@ -226,7 +220,7 @@ func staysTheSame(ctx context.Context, place spec.Place, relPath string) bool {
 	if err != nil {
 		return false
 	}
-	postSpec, err := spec.ParseFile(place.File(relPath))
+	postSpec, err := place.Parse(relPath)
 	if err != nil {
 		return false
 	}

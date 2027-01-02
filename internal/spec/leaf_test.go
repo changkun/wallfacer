@@ -10,8 +10,8 @@ import (
 	"testing"
 )
 
-// TestIsLeafPath checks that only a folder with specs in it makes a spec a parent.
-func TestIsLeafPath(t *testing.T) {
+// TestIsLeaf checks that only a folder with specs in it makes a spec a parent.
+func TestIsLeaf(t *testing.T) {
 	for name, tc := range map[string]struct {
 		below string // in the folder of the spec: a file, "" for none, "/" for the empty folder
 		want  bool
@@ -38,7 +38,7 @@ func TestIsLeafPath(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if got := IsLeafPath(spec); got != tc.want {
+			if got := (File{Place: in(filepath.Dir(spec)), Abs: spec}).isLeaf(); got != tc.want {
 				t.Errorf("leaf = %v, want %v", got, tc.want)
 			}
 		})

@@ -12,6 +12,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/spec"
+	"latere.ai/x/wallfacer/internal/spec/spectest"
 )
 
 // stageSpecs makes a temporary directory the working one and writes files,
@@ -169,7 +170,7 @@ func TestCommand_SpecNewThroughTheHub(t *testing.T) {
 	if !strings.HasPrefix(out, "✓ created ") || !strings.Contains(filepath.ToSlash(out), "specs/local/fresh.md") {
 		t.Errorf("output = %q, want the created path", out)
 	}
-	tree, err := spec.BuildTree("specs")
+	tree, err := spectest.At(".", spec.Usual).Tree()
 	if err != nil {
 		t.Fatal(err)
 	}

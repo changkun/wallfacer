@@ -705,7 +705,7 @@ func TestAgentTurn_DirectivesInTheReply(t *testing.T) {
 	})
 	f.sendAccepted(t, map[string]any{"message": "split it"})
 
-	s, err := spec.ParseFile(filepath.Join(ws, "specs", "local", "cache.md"))
+	s, err := spectest.At(ws, spec.Usual).Parse("specs/local/cache.md")
 	if err != nil {
 		t.Fatalf("the requested spec was not created: %v", err)
 	}

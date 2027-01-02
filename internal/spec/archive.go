@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -63,7 +62,7 @@ func LogicalPath(physical string) string {
 func (p Place) HasArchived() bool {
 	found := false
 	// A directory that cannot be read has nothing for anybody.
-	_ = filepath.WalkDir(p.File(archivePrefix), func(path string, d fs.DirEntry, err error) error {
+	_ = place.Walk(p.held(), p.InGit(archivePrefix), func(path string, d fs.DirEntry, err error) error {
 		if err == nil && !d.IsDir() && strings.HasSuffix(path, ".md") {
 			found = true
 			return fs.SkipAll
@@ -161,7 +160,7 @@ func (f File) archivedTogether(ctx context.Context) (turns []turn, files []File)
 	known := false
 	for _, file := range f.addressesInGit(added) {
 		archived := File{Place: f.Place, Path: LogicalPath(file), Abs: f.File(file)}
-		if _, err := os.Lstat(archived.Abs); err != nil {
+		if !f.Has(file) {
 			continue // condensed, or brought back alone
 		}
 		files = append(files, archived)

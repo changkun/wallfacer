@@ -9,24 +9,22 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
-
-	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
-// ErrMissingFrontmatter is returned by [ParseBytes]/[ParseFile] when a file
+// ErrMissingFrontmatter is returned by [ParseBytes] and [Place.Parse] when a file
 // does not begin with a `---` frontmatter block. It is a sentinel so callers
 // can distinguish a frontmatter-less file (tolerable: render as a free-form
 // doc node) from a malformed-YAML parse failure (a genuine error).
 var ErrMissingFrontmatter = errors.New("missing frontmatter: file must start with ---")
 
-// ParseFile reads a spec file from disk and parses its YAML frontmatter
-// and markdown body. The path is stored on the returned Spec as-is.
-func ParseFile(path string) (*Spec, error) {
-	data, err := wholefile.Read(path)
+// Parse reads the spec at an address and parses its YAML frontmatter and
+// markdown body. The Path of the returned Spec is where the file is.
+func (p Place) Parse(address string) (*Spec, error) {
+	data, err := p.held().ReadFile(p.InGit(address))
 	if err != nil {
-		return nil, fmt.Errorf("read spec %s: %w", path, err)
+		return nil, fmt.Errorf("read spec %s: %w", p.File(address), err)
 	}
-	return ParseBytes(data, path)
+	return ParseBytes(data, p.File(address))
 }
 
 // ParseBytes parses a spec document from raw bytes. The path argument is

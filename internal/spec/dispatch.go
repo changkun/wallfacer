@@ -139,7 +139,7 @@ func PlanDispatch(places, workspace []Place, paths []string) DispatchPlan {
 	}
 	for _, path := range paths {
 		f, found := Find(places, path)
-		if !found || IsLeafPath(f.Abs) {
+		if !found || f.isLeaf() {
 			add(path, false)
 			continue
 		}

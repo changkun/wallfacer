@@ -4,7 +4,6 @@
 package core
 
 import (
-	"path/filepath"
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/spec"
@@ -23,7 +22,7 @@ func TestCompletionHook_OnlyTheFirstLanding(t *testing.T) {
 	SpecCompletionHook(func() []spec.Place { return spectest.In(ws) }, nil)(store.Task{
 		SpecSourcePath: "specs/local/hooktest.md", Merges: make([]store.Merge, 2),
 	})
-	s, err := spec.ParseFile(filepath.Join(ws, "specs/local/hooktest.md"))
+	s, err := spectest.At(ws, spec.Usual).Parse("specs/local/hooktest.md")
 	if err != nil {
 		t.Fatalf("parse spec: %v", err)
 	}

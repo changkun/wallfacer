@@ -5,7 +5,6 @@ package handler
 
 import (
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -42,7 +41,7 @@ func writeSpec(t *testing.T, ws, name, content string) {
 
 func readSpecStatus(t *testing.T, ws, relPath string) string {
 	t.Helper()
-	s, err := spec.ParseFile(filepath.Join(ws, relPath))
+	s, err := spectest.At(ws, spec.Usual).Parse(relPath)
 	if err != nil {
 		t.Fatalf("parse %s: %v", relPath, err)
 	}

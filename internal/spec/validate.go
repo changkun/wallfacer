@@ -6,7 +6,6 @@ package spec
 import (
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -43,7 +42,7 @@ func validateSpec(s *Spec, p Place, isLeaf bool, tree *Tree) []Result {
 	results = append(results, checkNoSelfDependency(s)...)
 	results = append(results, checkDispatchConsistency(s, isLeaf)...)
 	results = append(results, checkDependsOnExist(s, p, tree)...)
-	results = append(results, checkAffectsExist(s, p.Folder)...)
+	results = append(results, checkAffectsExist(s, p)...)
 	results = append(results, checkBodyNotEmpty(s)...)
 
 	return results
@@ -130,14 +129,13 @@ func checkDependsOnExist(s *Spec, p Place, tree *Tree) []Result {
 	return results
 }
 
-func checkAffectsExist(s *Spec, folder string) []Result {
+func checkAffectsExist(s *Spec, p Place) []Result {
 	if s.Status == StatusArchived {
 		return nil
 	}
 	var results []Result
 	for _, path := range s.Affects {
-		full := filepath.Join(folder, path)
-		if _, err := os.Stat(full); err != nil {
+		if _, err := p.stat(filepath.Join(p.Folder, path)); err != nil {
 			results = append(results, Result{s.Path, SeverityWarning, "affects-exist",
 				fmt.Sprintf("affected path %q does not exist", path)})
 		}
@@ -269,7 +267,7 @@ func checkOrphanDirectories(tree *Tree, p Place) []Result {
 		parentMD := parentDir + ".md"
 		if _, ok := tree.All[parentMD]; !ok {
 			// Check the filesystem too — maybe the .md failed to parse.
-			if _, err := os.Stat(p.File(parentMD)); err != nil {
+			if _, err := p.held().Stat(p.InGit(parentMD)); err != nil {
 				results = append(results, Result{
 					Path:     path,
 					Severity: SeverityWarning,

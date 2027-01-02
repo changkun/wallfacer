@@ -4,7 +4,6 @@
 package agentsession
 
 import (
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -88,7 +87,7 @@ func TestCreate(t *testing.T) {
 		if !strings.HasPrefix(rest, "This spec is new.") {
 			t.Errorf("/create %q asks the agent %q", asked, rest)
 		}
-		read, err := spec.ParseFile(filepath.Join(folder, made.Path))
+		read, err := spectest.At(folder, spec.Usual).Parse(made.Path)
 		if err != nil || read.Title != want.title {
 			t.Errorf("/create %q has the title %q, %v, want %q", asked, read.Title, err, want.title)
 		}

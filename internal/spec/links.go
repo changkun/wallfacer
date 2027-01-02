@@ -8,7 +8,6 @@ import (
 	"context"
 	"log/slog"
 	"net/url"
-	"os"
 	"path"
 	"path/filepath"
 	"regexp"
@@ -16,13 +15,13 @@ import (
 	"strings"
 
 	"latere.ai/x/wallfacer/internal/pkg/mdlink"
-	"latere.ai/x/wallfacer/internal/pkg/wholefile"
+	"latere.ai/x/wallfacer/internal/place"
 )
 
 // links keeps the links in texts right after files have moved: those that lead to a moved file,
-// and those that stand in one. Paths are relative to a directory that has all of them.
+// and those that stand in one. Paths are those of a directory that has all of them.
 type links struct {
-	dir   string
+	in    place.Files
 	moved map[string]string // from the old path to the new one
 }
 
@@ -31,7 +30,7 @@ type links struct {
 func (p Place) moving(ctx context.Context, turns []turn, moved map[string]string) Change {
 	c := Change{place: p, turns: turns, moved: moved}
 	if len(moved) > 0 && !p.Outside() {
-		c.beside = p.beside(ctx, links{dir: p.Folder, moved: c.movedInGit()})
+		c.beside = p.beside(ctx, links{in: p.held(), moved: c.movedInGit()})
 	}
 	return c
 }
@@ -52,20 +51,19 @@ func (p Place) beside(ctx context.Context, l links) []string {
 // isIn reports whether a file has a link to a moved one. A symbolic link has none: written, it would
 // become a file of its own. Neither has one that git knows and the person has deleted.
 func (l links) isIn(ctx context.Context, file string) bool {
-	abs := filepath.Join(l.dir, filepath.FromSlash(file))
-	if info, err := os.Lstat(abs); err != nil || !info.Mode().IsRegular() {
+	if info, err := l.in.Lstat(file); err != nil || !info.Mode().IsRegular() {
 		return false
 	}
-	text, err := wholefile.Read(abs)
+	text, err := l.in.ReadFile(file)
 	if err != nil {
-		slog.WarnContext(ctx, "spec: links in a file are not looked at", "file", abs, "err", err)
+		slog.WarnContext(ctx, "spec: links in a file are not looked at", "file", file, "err", err)
 		return false
 	}
-	return l.in(string(text), file) != string(text)
+	return l.rewritten(string(text), file) != string(text)
 }
 
-// in returns the text of a file, which was at a path, with its links as they have to be now.
-func (l links) in(text, file string) string {
+// rewritten returns the text of a file, which was at a path, with its links as they have to be now.
+func (l links) rewritten(text, file string) string {
 	was, now := path.Dir(file), path.Dir(cmp.Or(l.moved[file], file))
 	return mdlink.Rewrite(text, func(destination string) string {
 		return l.destination(destination, was, now)
@@ -120,6 +118,6 @@ func (l links) isThere(target string) bool {
 	if target == ".." || strings.HasPrefix(target, "../") {
 		return true
 	}
-	_, err := os.Stat(filepath.Join(l.dir, filepath.FromSlash(target)))
+	_, err := l.in.Stat(target)
 	return err == nil
 }

@@ -94,7 +94,7 @@ func TestScaffold_Defaults(t *testing.T) {
 			t.Errorf("missing %q in:\n%s", want, data)
 		}
 	}
-	if s, err := ParseFile(path); err != nil || strings.TrimSpace(s.Author) == "" {
+	if s, err := parseFile(path); err != nil || strings.TrimSpace(s.Author) == "" {
 		t.Errorf("the spec has no author (%v):\n%s", err, data)
 	}
 }
@@ -112,7 +112,7 @@ func TestScaffold_AuthorOfTheFolder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s, err := ParseFile(path); err != nil || s.Author != "Ada" {
+	if s, err := parseFile(path); err != nil || s.Author != "Ada" {
 		t.Errorf("the author is %q, %v", s.Author, err)
 	}
 	plain := filepath.Join(folder, "specs", "local", "plain.md")
@@ -122,7 +122,7 @@ func TestScaffold_AuthorOfTheFolder(t *testing.T) {
 	if err := (File{Place: In(computer.New(), folder, Usual), Path: "specs/local/plain.md", Abs: plain}).Adopt(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if s, err := ParseFile(plain); err != nil || s.Author != "Ada" {
+	if s, err := parseFile(plain); err != nil || s.Author != "Ada" {
 		t.Errorf("the author of a document that became a spec is %q, %v", s.Author, err)
 	}
 }
@@ -136,7 +136,7 @@ func TestScaffold_WithText(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if s, err := ParseFile(abs); err != nil || strings.TrimSpace(s.Body) != "# Speed\n\n## Problem\n\nIt is slow." {
+		if s, err := parseFile(abs); err != nil || strings.TrimSpace(s.Body) != "# Speed\n\n## Problem\n\nIt is slow." {
 			t.Errorf("%s has the text %q (%v)", path, s.Body, err)
 		}
 	}
@@ -243,7 +243,7 @@ func TestScaffold_ValidatesViaSpecValidate(t *testing.T) {
 		t.Fatalf("Scaffold: %v", err)
 	}
 
-	s, err := ParseFile(path)
+	s, err := parseFile(path)
 	if err != nil {
 		t.Fatalf("ParseFile: %v", err)
 	}

@@ -4,30 +4,27 @@
 package spec
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io/fs"
-	"os"
+	"maps"
 	"path"
-	"path/filepath"
+	"slices"
 	"strings"
 
-	"latere.ai/x/wallfacer/internal/pkg/wholefile"
+	"latere.ai/x/wallfacer/internal/place"
 )
-
-// errPathTaken is returned when a file is already where another one should go.
-var errPathTaken = errors.New("a file is already there")
 
 // files returns the spec and every file below the directory that belongs to it.
 func (f File) files() ([]File, error) {
 	files := []File{f}
-	err := filepath.WalkDir(strings.TrimSuffix(f.Abs, ".md"), func(path string, d fs.DirEntry, err error) error {
+	err := place.Walk(f.held(), strings.TrimSuffix(f.InGit(f.at()), ".md"), func(file string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
 		}
-		below := File{Place: f.Place, Abs: path}
-		below.Path = LogicalPath(below.at())
-		files = append(files, below)
+		at := f.addressInGit(file)
+		files = append(files, File{Place: f.Place, Path: LogicalPath(at), Abs: f.File(at)})
 		return nil
 	})
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -58,42 +55,30 @@ func inverse(moved map[string]string) map[string]string {
 
 // moveFiles moves the files of a place, or none of them when it fails. The directories that
 // are empty afterwards go too.
-func moveFiles(place Place, moved map[string]string) error {
+func moveFiles(p Place, moved map[string]string) error {
+	inGit := make(map[string]string, len(moved))
 	for from, to := range moved {
-		if _, err := os.Lstat(place.File(to)); err == nil {
-			return fmt.Errorf("move %s to %s: %w", from, to, errPathTaken)
-		}
+		inGit[p.InGit(from)] = p.InGit(to)
 	}
-	var done []string
-	for from, to := range moved {
-		if err := moveFile(place, from, to); err != nil {
-			for _, back := range done {
-				err = errors.Join(err, moveFile(place, moved[back], back))
-			}
-			return err
-		}
-		done = append(done, from)
+	err := p.held().Move(inGit)
+	if taken, ok := errors.AsType[*place.Taken](err); ok {
+		return fmt.Errorf("move %s to %s: %w", p.addressInGit(taken.From), p.addressInGit(taken.To), taken)
 	}
-	for _, from := range done {
-		removeEmpty(place, from)
+	if err != nil {
+		return err
 	}
+	_ = p.held().Remove(p.above(slices.Collect(maps.Keys(moved)))...) // an empty directory is no spec
 	return nil
 }
 
-func moveFile(place Place, from, to string) error {
-	abs := place.File(to)
-	if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
-		return err
-	}
-	return wholefile.Rename(place.File(from), abs)
-}
-
-// removeEmpty removes the directories below specs/ that a file has left empty. One that is not
-// empty, or that cannot be removed, is no spec and stays.
-func removeEmpty(place Place, file string) {
-	for dir := path.Dir(file); strings.HasPrefix(dir, specsPrefix); dir = path.Dir(dir) {
-		if os.Remove(place.File(dir)) != nil {
-			return
+// above returns the directories below specs/ that files are in, each before the one that it is in, as
+// paths in [Place.Versioned].
+func (p Place) above(files []string) []string {
+	dirs := map[string]bool{}
+	for _, file := range files {
+		for dir := path.Dir(file); strings.HasPrefix(dir, specsPrefix); dir = path.Dir(dir) {
+			dirs[p.InGit(dir)] = true
 		}
 	}
+	return slices.SortedFunc(maps.Keys(dirs), func(a, b string) int { return cmp.Compare(len(b), len(a)) })
 }

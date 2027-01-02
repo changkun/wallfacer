@@ -39,7 +39,7 @@ func TestBuildTree_TopLevelLooseSpec(t *testing.T) {
 	// A top-level README.md must be ignored, not parsed as a spec.
 	writeTestSpec(t, specsDir, "README.md", "# Specs\n\nnot a spec\n")
 
-	tree, err := BuildTree(specsDir)
+	tree, err := in(specsDir).build()
 	if err != nil {
 		t.Fatalf("BuildTree: %v", err)
 	}
@@ -80,7 +80,7 @@ func TestBuildTree_FreeFormDocNodes(t *testing.T) {
 	// A genuinely malformed file (frontmatter opened, broken YAML) stays an error.
 	writeTestSpec(t, specsDir, "broken.md", "---\ntitle: [unterminated\n---\n\nbody\n")
 
-	tree, err := BuildTree(specsDir)
+	tree, err := in(specsDir).build()
 	if err != nil {
 		t.Fatalf("BuildTree: %v", err)
 	}
@@ -128,7 +128,7 @@ func TestBuildTree_ParentWithChildren(t *testing.T) {
 	writeTestSpec(t, specsDir, "local/foo/bar.md", makeSpec("Bar", "local"))
 	writeTestSpec(t, specsDir, "local/foo/baz.md", makeSpec("Baz", "local"))
 
-	tree, err := BuildTree(specsDir)
+	tree, err := in(specsDir).build()
 	if err != nil {
 		t.Fatalf("BuildTree: %v", err)
 	}
@@ -164,7 +164,7 @@ func TestBuildTree_DeepNesting(t *testing.T) {
 	writeTestSpec(t, specsDir, "foundations/a/d.md", makeSpec("D", "foundations"))
 	writeTestSpec(t, specsDir, "foundations/e.md", makeSpec("E", "foundations"))
 
-	tree, err := BuildTree(specsDir)
+	tree, err := in(specsDir).build()
 	if err != nil {
 		t.Fatalf("BuildTree: %v", err)
 	}
@@ -192,7 +192,7 @@ func TestBuildTree_OrphanDirectory(t *testing.T) {
 	// Create orphan directory (no matching .md file for "orphan/")
 	writeTestSpec(t, specsDir, "local/orphan/child.md", makeSpec("Child", "local"))
 
-	tree, err := BuildTree(specsDir)
+	tree, err := in(specsDir).build()
 	if err != nil {
 		t.Fatalf("BuildTree: %v", err)
 	}
@@ -215,7 +215,7 @@ func TestBuildTree_EmptySubdirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	tree, err := BuildTree(specsDir)
+	tree, err := in(specsDir).build()
 	if err != nil {
 		t.Fatalf("BuildTree: %v", err)
 	}
@@ -254,7 +254,7 @@ func TestBuildTree_ChildOrderFromParentBody(t *testing.T) {
 	writeTestSpec(t, specsDir, "local/parent/bravo.md", makeSpec("Bravo", "local"))
 	writeTestSpec(t, specsDir, "local/parent/charlie.md", makeSpec("Charlie", "local"))
 
-	tree, err := BuildTree(specsDir)
+	tree, err := in(specsDir).build()
 	if err != nil {
 		t.Fatalf("BuildTree: %v", err)
 	}
@@ -294,7 +294,7 @@ func TestBuildTree_ChildOrderPartialLinks(t *testing.T) {
 	writeTestSpec(t, specsDir, "local/parent/bravo.md", makeSpec("Bravo", "local"))
 	writeTestSpec(t, specsDir, "local/parent/charlie.md", makeSpec("Charlie", "local"))
 
-	tree, err := BuildTree(specsDir)
+	tree, err := in(specsDir).build()
 	if err != nil {
 		t.Fatalf("BuildTree: %v", err)
 	}
@@ -318,7 +318,7 @@ func TestBuildTree_EmptySpecsDir(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	tree, err := BuildTree(specsDir)
+	tree, err := in(specsDir).build()
 	if err != nil {
 		t.Fatalf("BuildTree: %v", err)
 	}
@@ -331,7 +331,7 @@ func TestBuildTree_EmptySpecsDir(t *testing.T) {
 }
 
 func TestBuildTree_NonexistentDir(t *testing.T) {
-	tree, err := BuildTree(filepath.Join(t.TempDir(), "nonexistent"))
+	tree, err := in(filepath.Join(t.TempDir(), "nonexistent")).build()
 	if err != nil {
 		t.Fatalf("BuildTree: %v", err)
 	}

@@ -3,18 +3,13 @@
 
 package spec
 
-import (
-	"os"
-	"strings"
-)
+import "strings"
 
-// IsLeafPath reports whether the spec file at absPath is a leaf spec
-// (has no child specs in a corresponding subdirectory). A spec at
-// "specs/local/foo.md" is non-leaf if "specs/local/foo/" exists and
-// contains at least one .md file.
-func IsLeafPath(absPath string) bool {
-	dir := strings.TrimSuffix(absPath, ".md")
-	entries, err := os.ReadDir(dir)
+// isLeaf reports whether the spec has no child specs in a corresponding
+// subdirectory. A spec at "specs/local/foo.md" is non-leaf if
+// "specs/local/foo/" exists and contains at least one .md file.
+func (f File) isLeaf() bool {
+	entries, err := f.held().ReadDir(f.InGit(strings.TrimSuffix(f.at(), ".md")))
 	if err != nil {
 		return true // no subdirectory → leaf
 	}

@@ -55,12 +55,15 @@ func Find(places []Place, path string) (File, bool) {
 
 // Read parses the file.
 func (f File) Read() (*Spec, error) {
-	s, err := ParseFile(f.Abs)
+	s, err := f.Parse(f.at())
 	if err != nil {
 		return nil, &UnreadableError{f.Path, err}
 	}
 	return s, nil
 }
+
+// content returns what is in the file.
+func (f File) content() ([]byte, error) { return f.held().ReadFile(f.InGit(f.at())) }
 
 // SetStatus gives the spec another status. from lists the statuses this is
 // allowed from; without it, the lifecycle decides.

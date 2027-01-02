@@ -79,7 +79,7 @@ func Read(t *testing.T, ws, path string) string {
 // Parse returns the spec in a file below the folder ws.
 func Parse(t *testing.T, ws, path string) *spec.Spec {
 	t.Helper()
-	s, err := spec.ParseFile(filepath.Join(ws, filepath.FromSlash(path)))
+	s, err := At(ws, spec.Usual).Parse(path)
 	must(t, err)
 	return s
 }

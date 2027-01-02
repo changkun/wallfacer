@@ -20,6 +20,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/spec"
+	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
@@ -36,7 +37,7 @@ func TestMigrateSpec_Success(t *testing.T) {
 		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusOK, w.Body.String())
 	}
 	// The file now parses as a lifecycle-managed spec.
-	s, err := spec.ParseFile(filepath.Join(ws, "specs/local/overview.md"))
+	s, err := spectest.At(ws, spec.Usual).Parse("specs/local/overview.md")
 	if err != nil {
 		t.Fatalf("ParseFile after migrate: %v", err)
 	}
@@ -108,7 +109,7 @@ func TestForceComplete_FromTesting(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusOK, w.Body.String())
 	}
-	s, err := spec.ParseFile(filepath.Join(ws, "specs/local/stuck.md"))
+	s, err := spectest.At(ws, spec.Usual).Parse("specs/local/stuck.md")
 	if err != nil {
 		t.Fatal(err)
 	}

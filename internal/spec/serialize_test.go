@@ -49,7 +49,7 @@ dispatched_task_id: null
 # Bar
 `)
 
-	tree, err := BuildTree(specsDir)
+	tree, err := in(specsDir).build()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ dispatched_task_id: null
 # Test
 `)
 
-	tree, err := BuildTree(specsDir)
+	tree, err := in(specsDir).build()
 	if err != nil {
 		t.Fatal(err)
 	}

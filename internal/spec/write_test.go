@@ -77,7 +77,7 @@ func TestUpdateFrontmatter_CRLFLineEndings(t *testing.T) {
 	if err := updateFields(path, map[string]any{"status": "complete"}); err != nil {
 		t.Fatalf("updateFields on CRLF file: %v", err)
 	}
-	s, err := ParseFile(path)
+	s, err := parseFile(path)
 	if err != nil {
 		t.Fatalf("ParseFile after update: %v", err)
 	}
@@ -99,7 +99,7 @@ func TestUpdateFrontmatter_MultipleFields(t *testing.T) {
 		t.Fatalf("updateFields: %v", err)
 	}
 
-	s, err := ParseFile(path)
+	s, err := parseFile(path)
 	if err != nil {
 		t.Fatalf("ParseFile after update: %v", err)
 	}
@@ -118,7 +118,7 @@ func TestUpdateFrontmatter_NullValue(t *testing.T) {
 	path := writeSpec(t, dir, "null.md", content)
 
 	// Verify it's set before clearing.
-	s, err := ParseFile(path)
+	s, err := parseFile(path)
 	if err != nil {
 		t.Fatalf("ParseFile before update: %v", err)
 	}
@@ -134,7 +134,7 @@ func TestUpdateFrontmatter_NullValue(t *testing.T) {
 		t.Fatalf("updateFields: %v", err)
 	}
 
-	s, err = ParseFile(path)
+	s, err = parseFile(path)
 	if err != nil {
 		t.Fatalf("ParseFile after update: %v", err)
 	}
@@ -156,7 +156,7 @@ func TestUpdateFrontmatter_NilStringPointer(t *testing.T) {
 		t.Fatalf("updateFields: %v", err)
 	}
 
-	s, err := ParseFile(path)
+	s, err := parseFile(path)
 	if err != nil {
 		t.Fatalf("ParseFile after update: %v", err)
 	}
@@ -198,7 +198,7 @@ And more content after.
 		t.Fatalf("updateFields: %v", err)
 	}
 
-	s, err := ParseFile(path)
+	s, err := parseFile(path)
 	if err != nil {
 		t.Fatalf("ParseFile after update: %v", err)
 	}
@@ -218,7 +218,7 @@ func TestUpdateFrontmatter_Roundtrip(t *testing.T) {
 	path := writeSpec(t, dir, "roundtrip.md", validSpec)
 
 	// Parse original.
-	orig, err := ParseFile(path)
+	orig, err := parseFile(path)
 	if err != nil {
 		t.Fatalf("ParseFile original: %v", err)
 	}
@@ -232,7 +232,7 @@ func TestUpdateFrontmatter_Roundtrip(t *testing.T) {
 	}
 
 	// Parse updated.
-	updated, err := ParseFile(path)
+	updated, err := parseFile(path)
 	if err != nil {
 		t.Fatalf("ParseFile updated: %v", err)
 	}
@@ -316,7 +316,7 @@ func TestUpdateFrontmatter_DateType(t *testing.T) {
 		t.Fatalf("updateFields: %v", err)
 	}
 
-	s, err := ParseFile(path)
+	s, err := parseFile(path)
 	if err != nil {
 		t.Fatalf("ParseFile after update: %v", err)
 	}
@@ -360,7 +360,7 @@ author: changkun
 		t.Error("new key was not appended to frontmatter")
 	}
 
-	s, err := ParseFile(path)
+	s, err := parseFile(path)
 	if err != nil {
 		t.Fatalf("ParseFile after append: %v", err)
 	}

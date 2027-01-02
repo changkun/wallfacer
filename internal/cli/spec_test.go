@@ -131,7 +131,7 @@ func TestRunSpecNew_InTheApp(t *testing.T) {
 	runSpecValidate(configDir, []string{"specs/default/login.md"})
 
 	place := specplace.New(computer.New(), configDir).InApp(repo)
-	if made, err := spec.ParseFile(place.File("specs/default/login.md")); err != nil || made.Title != "Login" {
+	if made, err := place.Parse("specs/default/login.md"); err != nil || made.Title != "Login" {
 		t.Errorf("the spec in the app is %+v, %v", made, err)
 	}
 	if left := testrepo.Git(t, place.Versioned(), "status", "--porcelain", "--", "specs"); left != "" {

@@ -4,7 +4,7 @@
 package spec
 
 import (
-	"os"
+	"io/fs"
 	"path"
 	"path/filepath"
 	"slices"
@@ -70,11 +70,16 @@ func (f File) outside(others []Place, named string) (File, bool) {
 				return dep, true
 			}
 		}
-		if info, err := os.Stat(abs); err == nil && !info.IsDir() {
+		if info, err := f.stat(abs); err == nil && !info.IsDir() {
 			return File{Path: named, Abs: abs}, true
 		}
 	}
 	return File{}, false
+}
+
+// stat describes what is at a whole path, which can be outside of the folder of the place.
+func (p Place) stat(abs string) (fs.FileInfo, error) {
+	return p.Code.Files(filepath.Dir(abs)).Stat(filepath.Base(abs))
 }
 
 // checkDependencies returns a [MissingDependencyError] when the spec names something in

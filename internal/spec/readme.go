@@ -7,15 +7,13 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
-	"os"
+	"io/fs"
 	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 	"unicode"
-
-	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
 // roadmap is the address of the document with a row for each spec.
@@ -127,14 +125,14 @@ func AddToRoadmap(place Place, newSpec Meta) error {
 		return fmt.Errorf("invalid spec path %q (must start with specs/<track>/)", newSpec.Path)
 	}
 	file := place.File(roadmap)
-	text, err := wholefile.Read(file)
-	if errors.Is(err, os.ErrNotExist) {
+	text, err := place.held().ReadFile(place.InGit(roadmap))
+	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
 	if err != nil {
 		return fmt.Errorf("read %s: %w", file, err)
 	}
-	return wholefile.WriteSync(file, []byte(appendToReadme(string(text), track, newSpec)), 0o644)
+	return place.held().WriteSync(place.InGit(roadmap), []byte(appendToReadme(string(text), track, newSpec)))
 }
 
 // appendToReadme inserts a row referencing `meta` into the existing

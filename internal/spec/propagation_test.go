@@ -154,7 +154,7 @@ func TestSpreadStale(t *testing.T) {
 		t.Errorf("wrote %v, want the complete and the validated spec", written)
 	}
 	for name, status := range want {
-		s, err := ParseFile(filepath.Join(dir, name))
+		s, err := parseFile(filepath.Join(dir, name))
 		if err != nil {
 			t.Fatal(err)
 		}
