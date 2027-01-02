@@ -303,10 +303,9 @@ func runSpecNew(configDir string, args []string) {
 	if err != nil {
 		// The exit-code contract: a refused permission exits 1, and
 		// everything else, such as an invalid path or status, exits 2 as
-		// a usage error. A file that already exists exits 1 too, and is
-		// known by its message.
+		// a usage error. A file that already exists exits 1 too.
 		fmt.Fprintf(os.Stderr, "wallfacer spec new: %v\n", err)
-		if errors.Is(err, os.ErrPermission) || strings.Contains(err.Error(), " already exists") {
+		if errors.Is(err, os.ErrPermission) || errors.Is(err, spec.ErrExists) {
 			os.Exit(1)
 		}
 		os.Exit(2)
