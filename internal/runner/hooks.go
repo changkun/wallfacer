@@ -9,8 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
-	"path/filepath"
+	"path"
 	"regexp"
 	"strings"
 	"time"
@@ -18,7 +17,6 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -123,23 +121,18 @@ func (f taskFolder) howToRepeat(hook hooks.Hook, output string) string {
 
 // whereAllIs says where an agent finds all of the output of a hook.
 func (f taskFolder) whereAllIs(hook hooks.Hook, output string) string {
-	at, err := f.writeHookOutput(hook, output)
-	if err != nil {
+	name := hookFile(hook)
+	if err := f.put(name, []byte(output)); err != nil {
 		logger.Runner.Warn("an agent gets only the end of the output of a hook", "hook", hook.Label(), "error", err)
 		return ""
 	}
-	return fmt.Sprintf(" All of its output is in %s.", at)
+	return fmt.Sprintf(" All of its output is in %s.", f.Path(name))
 }
 
 var notInFileNames = regexp.MustCompile(`[^a-z0-9]+`)
 
-// writeHookOutput writes the output of a hook to where the agent can read it, in place of
-// what the hook put out the time before.
-func (f taskFolder) writeHookOutput(hook hooks.Hook, output string) (path string, err error) {
+// hookFile is the file with what a hook has put out the last time.
+func hookFile(hook hooks.Hook) string {
 	name := strings.Trim(notInFileNames.ReplaceAllString(strings.ToLower(hook.Label()), "-"), "-")
-	path = filepath.Join(f.hooks(), cmp.Or(name[:min(len(name), 60)], "hook")+".log")
-	if err := os.MkdirAll(f.hooks(), 0o755); err != nil {
-		return "", err
-	}
-	return path, wholefile.Write(path, []byte(output), 0o644)
+	return path.Join(hooksFolder, cmp.Or(name[:min(len(name), 60)], "hook")+".log")
 }

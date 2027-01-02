@@ -99,7 +99,7 @@ func (x *taskRun) tellOfBudget(prompt string, isNew bool, turn int) string {
 	}
 	if isNew {
 		about = fmt.Sprintf(`This task has a budget of about %s. It is a guide, and nothing stops you when it is used up. How much is used stands in %s, which is kept up to date while you work. Look there before you begin something large. When little is left, finish what you have begun so that it can be kept, and say what is left to do.`,
-			partsOf(task.Budget, minutes(task.Budget.Minutes), money.Dollars(task.Budget.CostUSD), count(task.Budget.Tokens)), x.r.folderOf(x.id).budget())
+			partsOf(task.Budget, minutes(task.Budget.Minutes), money.Dollars(task.Budget.CostUSD), count(task.Budget.Tokens)), x.r.folderOf(x.id).Path(budgetFile))
 	}
 	return paragraphs(prompt, about, soFar)
 }

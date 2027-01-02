@@ -4,16 +4,12 @@
 package runner
 
 import (
-	"errors"
-	"io/fs"
-	"os"
 	"slices"
 	"sync"
 	"time"
 
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -21,7 +17,7 @@ import (
 // the task, and keeps the file from which they read how much of the budget is used.
 type meter struct {
 	task taskRecord
-	file string // empty when the agents are not told
+	told *taskFolder // nil when the agents are not told
 
 	mu      sync.Mutex // guards what follows
 	shifts  []*shift
@@ -130,7 +126,7 @@ func (m *meter) awaitMinute() {
 // write brings the file up to date when there is something new to say. The agents can do
 // without, so a file that cannot be written is only logged. The caller holds mu.
 func (m *meter) write() {
-	if m.file == "" {
+	if m.told == nil {
 		return
 	}
 	task, err := m.task.read()
@@ -146,9 +142,9 @@ func (m *meter) write() {
 		return
 	}
 	if text != "" {
-		err = wholefile.Write(m.file, []byte(text), 0o644)
-	} else if err = os.Remove(m.file); errors.Is(err, fs.ErrNotExist) {
-		err = nil
+		err = m.told.put(budgetFile, []byte(text))
+	} else {
+		err = m.told.Remove(budgetFile)
 	}
 	if err != nil {
 		logger.Runner.Warn("tell an agent what is used of the budget", "task", m.task.id, "error", err)

@@ -87,3 +87,19 @@ func TestEdge_NoEvidenceGoesThroughALink(t *testing.T) {
 		t.Errorf("the folder behind the evidence has %q, and the task asks %q", got, b.task(task).Question)
 	}
 }
+
+// An agent can make a link of all of the folder too. It hears that nothing can be read there, and
+// nothing that it is given to read gets behind it.
+func TestEdge_NothingIsWrittenThroughALink(t *testing.T) {
+	t.Parallel()
+	b := newBench(t, []string{runner.NewRepo(t)}, among(rule{Match: "", Replies: []reply{says("first"), says("second"), says("again"), says("again")}}))
+	b.withWorktrees(b.addTask(store.TaskStatusWaiting, store.TaskCreateOptions{Prompt: "rename Get"}), store.TaskStatusWaiting)
+	task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{Budget: store.Budget{Minutes: 45}}))
+	theirs := map[string]string{"board.json": "theirs", "budget.md": "theirs"}
+	files := b.leadOut(task, ".", theirs)
+	b.tell(task, "go on")
+	wantIn(t, "what the agent hears", b.told(2), "The file cannot be read: "+b.taskDir(task)+" is no folder")
+	if got := files(); !maps.Equal(got, theirs) {
+		t.Errorf("the folder behind that of the task has %q", got)
+	}
+}

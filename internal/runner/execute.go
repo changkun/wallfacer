@@ -178,7 +178,7 @@ func (r *Runner) newTaskRun(t taskRecord) (*taskRun, error) {
 	if task.Turns == 0 && task.FreshStart {
 		run.session, task.SessionID = "", nil // of an attempt that was given up
 	}
-	run.meter.file = r.folderOf(t.id).budget()
+	run.meter.told = new(r.folderOf(t.id))
 	if run.given, err = t.store.GiveMessages(t.ctx, t.id, task.Turns+1); err != nil {
 		return nil, fmt.Errorf("give the agent its messages: %w", err)
 	}

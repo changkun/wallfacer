@@ -9,7 +9,6 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"maps"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -22,7 +21,7 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
-	"latere.ai/x/wallfacer/internal/pkg/wholefile"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -147,12 +146,12 @@ func sharesWorkspace(worktreePaths map[string]string, selfWorkspaces map[string]
 
 // canMountWorktree reports whether a sibling task's worktrees are eligible
 // for read-only mounting based on its status.
-func canMountWorktree(status store.TaskStatus, worktreePaths map[string]string) bool {
+func (r *Runner) canMountWorktree(ctx context.Context, status store.TaskStatus, worktreePaths map[string]string) bool {
 	switch status {
 	case store.TaskStatusWaiting, store.TaskStatusFailed, store.TaskStatusDone:
 		// Only when files are there: they can be put away, or have landed.
-		for _, wt := range worktreePaths {
-			if info, err := os.Stat(wt); err == nil && info.IsDir() {
+		for folder, wt := range worktreePaths {
+			if is := r.place.Copy(folder, wt).Stands(ctx); is != place.Missing && is != place.Away {
 				return true
 			}
 		}
@@ -236,7 +235,7 @@ func (r *Runner) boardOf(ctx context.Context, h home, v boardView) ([]byte, map[
 		}
 
 		var worktreeMount *string
-		if v.worktrees && !isSelf && canMountWorktree(t.Status, t.WorktreePaths) && len(t.WorktreePaths) > 0 {
+		if v.worktrees && !isSelf && r.canMountWorktree(ctx, t.Status, t.WorktreePaths) && len(t.WorktreePaths) > 0 {
 			first := t.WorktreePaths[slices.Min(slices.Collect(maps.Keys(t.WorktreePaths)))]
 			worktreeMount = &first
 			mounts[shortID] = make(map[string]string, len(t.WorktreePaths))
@@ -353,34 +352,21 @@ func logBoardManifestSizeWarning(sizes []struct {
 // are described, as far as they are.
 func boardEnv(f taskFolder, siblings map[string]map[string]string) map[string]string {
 	env := map[string]string{}
-	if _, err := os.Stat(f.board()); err != nil {
+	if _, err := f.Look(boardFile); err != nil {
 		return env
 	}
-	env["WALLFACER_BOARD_JSON"] = f.board()
-	manifest, err := writeSiblingManifest(f.Path("."), siblings)
+	env["WALLFACER_BOARD_JSON"] = f.Path(boardFile)
+	if len(siblings) == 0 {
+		return env
+	}
+	list, err := json.Marshal(siblings, jsonopt.Write, jsonopt.Indent)
+	if err == nil {
+		err = f.put(siblingsFile, list)
+	}
 	if err != nil {
 		logger.Runner.Warn("write the list of sibling worktrees", "error", err)
+		return env
 	}
-	if manifest != "" {
-		env["WALLFACER_SIBLING_WORKTREES_JSON"] = manifest
-	}
+	env["WALLFACER_SIBLING_WORKTREES_JSON"] = f.Path(siblingsFile)
 	return env
-}
-
-// writeSiblingManifest serializes the siblingMounts map to
-// boardDir/sibling_worktrees.json. Returns the absolute path and nil on
-// success, or "" and nil when the map is empty (nothing to write).
-func writeSiblingManifest(boardDir string, siblingMounts map[string]map[string]string) (string, error) {
-	if len(siblingMounts) == 0 {
-		return "", nil
-	}
-	path := filepath.Join(boardDir, "sibling_worktrees.json")
-	data, err := json.Marshal(siblingMounts, jsonopt.Write, jsonopt.Indent)
-	if err != nil {
-		return "", err
-	}
-	if err := wholefile.Write(path, data, 0o600); err != nil {
-		return "", err
-	}
-	return path, nil
 }

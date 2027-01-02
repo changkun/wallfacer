@@ -36,6 +36,7 @@ type taskFolder struct{ place.TaskFolder }
 // The names in the folder of a task.
 const (
 	boardFile      = "board.json"
+	siblingsFile   = "sibling_worktrees.json"
 	inboxFolder    = "inbox"
 	outboxFolder   = "outbox"
 	budgetFile     = "budget.md"
@@ -48,10 +49,6 @@ const (
 func (r *Runner) folderOf(task uuid.UUID) taskFolder {
 	return taskFolder{r.place.Beside(task.String())}
 }
-
-func (f taskFolder) board() string  { return f.Path(boardFile) }
-func (f taskFolder) budget() string { return f.Path(budgetFile) }
-func (f taskFolder) hooks() string  { return f.Path(hooksFolder) }
 
 // put writes one file.
 func (f taskFolder) put(name string, content []byte) error {

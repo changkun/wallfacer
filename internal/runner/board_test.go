@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -120,6 +121,7 @@ func TestGenerateBoardContext_Empty(t *testing.T) {
 // TestCanMountWorktree is a table-driven test for all task statuses.
 func TestCanMountWorktree(t *testing.T) {
 	t.Parallel()
+	r := &Runner{place: computer.New()}
 	tmpDir := t.TempDir()
 	existingWT := map[string]string{"/repo": tmpDir}
 	noWT := map[string]string(nil)
@@ -141,7 +143,7 @@ func TestCanMountWorktree(t *testing.T) {
 	}
 
 	for _, tc := range cases {
-		got := canMountWorktree(tc.status, tc.wt)
+		got := r.canMountWorktree(t.Context(), tc.status, tc.wt)
 		if got != tc.want {
 			t.Errorf("canMountWorktree(%q, %v) = %v, want %v", tc.status, tc.wt, got, tc.want)
 		}
