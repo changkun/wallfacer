@@ -53,7 +53,7 @@ func (c workingCopy) Stands(ctx context.Context) place.Standing {
 
 func (c workingCopy) Make(ctx context.Context, of place.Origin, commit string) (target string, err error) {
 	folder := c.at.Folder
-	if c.Plain() {
+	if c.Plain() || commit == "" && of.From != "" {
 		if err = copyFolder(cmp.Or(of.From, folder), c.at.Dir); err != nil {
 			err = fmt.Errorf("copy %s: %w", folder, err)
 		}

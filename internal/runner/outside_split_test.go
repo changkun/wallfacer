@@ -18,6 +18,7 @@ import (
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
@@ -489,15 +490,20 @@ func TestParts_ShowWhatTheyWereAskedFor(t *testing.T) {
 	wantIn(t, "what the lead can read", readFile(b.stateOf(lead)["a"].Evidence), "grep -r Get")
 }
 
-// The parts of a task in several folders, one of them without git, have a copy of each with what
-// the lead has changed there.
+// The parts of a task in several folders, one of them without git and one that is a repository only
+// since the task works there, have a copy of each with what the lead has changed.
 func TestParts_InEveryFolder(t *testing.T) {
 	t.Parallel()
-	repo, plain := runner.NewRepo(t), t.TempDir()
+	repo, plain, late := runner.NewRepo(t), t.TempDir(), t.TempDir()
 	writeFile(t, filepath.Join(plain, "notes.txt"), "old")
-	b := newBench(t, []string{repo, plain}, nil, splits(t))
+	writeFile(t, filepath.Join(late, "late.txt"), "old")
+	b := newBench(t, []string{repo, plain, late}, nil, splits(t))
 	lead, _ := b.withWorktrees(b.addTask(store.TaskStatusBacklog, store.TaskCreateOptions{Prompt: "look", FlowID: "split"}), store.TaskStatusInProgress)
+	testrepo.Init(t, late)
+	testrepo.Git(t, late, "add", "-A")
+	testrepo.Git(t, late, "commit", "-qm", "begin")
 	first := plans("I split it.", `{"parts": [{"name": "a", "do": "find", "reads": true}, {"name": "b", "do": "find", "reads": true}]}`)
+	first.Files[filepath.Join(lead.WorktreePaths[late], "late.txt")] = "new"
 	first.Files[filepath.Join(lead.WorktreePaths[repo], "code.txt")], first.Files[filepath.Join(lead.WorktreePaths[plain], "notes.txt")] = "new", "new"
 	stays := writes("I need a word.", "to: lead\nasks: yes\n\nWhich?")
 	b.follow(among(thePart("a", stays), rule{Replies: []reply{first}}))
@@ -507,10 +513,10 @@ func TestParts_InEveryFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	copies := b.run(part).WorktreePaths
-	if got := readFile(filepath.Join(copies[repo], "code.txt")) + readFile(filepath.Join(copies[plain], "notes.txt")); got != "newnew" {
+	if got := readFile(filepath.Join(copies[repo], "code.txt")) + readFile(filepath.Join(copies[plain], "notes.txt")) + readFile(filepath.Join(copies[late], "late.txt")); got != "newnewnew" {
 		t.Errorf("the part finds %q in its copies %v", got, copies)
 	}
-	if now := readFile(filepath.Join(plain, "notes.txt")); now != "old" || exists(filepath.Join(repo, "code.txt")) {
+	if now := readFile(filepath.Join(plain, "notes.txt")) + readFile(filepath.Join(late, "late.txt")); now != "oldold" || exists(filepath.Join(repo, "code.txt")) {
 		t.Error("the folders of the person have changed")
 	}
 }

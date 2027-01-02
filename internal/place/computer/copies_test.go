@@ -64,6 +64,8 @@ func TestCopy_Make(t *testing.T) {
 		"a commit":                 {"t2", repo, first, place.Origin{Branch: "task/x", Target: "release"}, "a.txt", "first", "release"},
 		"a folder":                 {"t3", plain, "", ofTask, "b.txt", "b", ""},
 		"another copy of a folder": {"t4", plain, "", place.Origin{Branch: "task/x", From: other}, "b.txt", "of another copy", ""},
+		// The folder got its history after that copy was made.
+		"another copy, which is plain": {"t5", repo, "", place.Origin{Branch: "task/x", From: other}, "b.txt", "of another copy", ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -79,7 +81,7 @@ func TestCopy_Make(t *testing.T) {
 			if got := read(t, filepath.Join(planned[c.folder], c.file)); got != c.has {
 				t.Errorf("%s has %q, want %q", c.file, got, c.has)
 			}
-			if copied.Plain() != (c.folder == plain) {
+			if copied.Plain() != (c.file == "b.txt") {
 				t.Errorf("the copy is plain: %v", copied.Plain())
 			}
 			must(t, copied.Open(t.Context(), c.of)) // nothing to do

@@ -86,7 +86,9 @@ type Copy interface {
 	// Make makes a copy where there is none. The work begins at a commit that the repository of the
 	// folder has, or without one at what the person has checked out. It returns the branch that
 	// the work goes back onto: the one of the origin, or the one that is checked out when there is no
-	// commit. A plain copy has neither a commit nor such a branch. Nothing stays of one that fails.
+	// commit. A plain copy has neither a commit nor such a branch. One of another copy that has no
+	// commit to begin at is plain too, also when the folder has a history by now. Nothing stays of one
+	// that fails.
 	Make(ctx context.Context, of Origin, commit string) (target string, err error)
 	// Open has the files there, in order and with what was not committed. It writes those that were put
 	// away, mends a copy that is damaged as far as its work can still be found, and changes nothing in
@@ -160,8 +162,8 @@ var ErrLost = errors.New("the working copy is gone")
 type Origin struct {
 	Branch string // that the work is on; only the copy has it
 	Target string // that the work goes back onto; empty for the one that the person has checked out
-	// From is where another copy of the folder is, whose files a plain copy begins with. It is empty for
-	// the files that are in the folder.
+	// From is where another copy of the folder is, whose files this one begins with when there is no
+	// commit. It is empty for the files that are in the folder.
 	From string
 }
 
