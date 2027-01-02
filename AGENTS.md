@@ -38,8 +38,8 @@ commit what was left as it was.
   ([The layers](specs/shared/core-api-and-clients.md#the-layers)).
 - **The core asks a place what git knows**
   (`internal/place`, [the border](docs/internals/architecture.md#the-border-to-the-code)).
-  It runs no git and no program itself. `TestParts` lists the packages that still do
-  so themselves. The list gets shorter and never longer.
+  It runs no git and no program itself, and opens no file in the folder of a person.
+  `TestParts` checks that.
 - **A function has one job.** A function that needs section comments is several
   functions. Give the sections names.
 - **Every error is handled once.** Return it with what was being attempted, or
