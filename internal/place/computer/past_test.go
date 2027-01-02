@@ -71,7 +71,7 @@ func TestRepository_FilesOfACommit(t *testing.T) {
 	folder := testrepo.New(t, "a.txt", "a\n")
 	repo := computer.New().Repository(folder)
 	for name, text := range map[string]string{
-		"jobs/one.yml": "\none: 1\n\n", "jobs/two.yaml": "two", "jobs/empty.yml": "", "jobs/read.me": "no", "jobs/old.yml/in.yml": "below", "übrig.txt": "x",
+		"jobs/one.yml": "\none: 1\n\n", "jobs/two.yaml": "two", "jobs/empty.yml": "", "jobs/vier über.yml": "4", "jobs/read.me": "no", "jobs/old.yml/in.yml": "below", "übrig.txt": "x",
 	} {
 		write(t, folder, name, text)
 	}
@@ -81,12 +81,17 @@ func TestRepository_FilesOfACommit(t *testing.T) {
 	git(t, folder, "rm", "-q", "-r", "jobs")
 
 	files, err := repo.FilesAt(t.Context(), commit)
-	if want := []string{"a.txt", "jobs/empty.yml", "jobs/old.yml/in.yml", "jobs/one.yml", "jobs/read.me", "jobs/two.yaml", "übrig.txt"}; err != nil || !slices.Equal(slices.Sorted(slices.Values(files)), want) {
+	if want := []string{"a.txt", "jobs/empty.yml", "jobs/old.yml/in.yml", "jobs/one.yml", "jobs/read.me", "jobs/two.yaml", "jobs/vier über.yml", "übrig.txt"}; err != nil || !slices.Equal(slices.Sorted(slices.Values(files)), want) {
 		t.Errorf("the commit has %q (%v), want %q", files, err, want)
+	}
+	must(t, os.MkdirAll(filepath.Join(folder, "below"), 0o755))
+	want := map[string]string{"jobs/one.yml": "\none: 1\n\n", "jobs/two.yaml": "two", "jobs/empty.yml": "", "jobs/vier über.yml": "4"}
+	if texts, err := computer.New().Repository(filepath.Join(folder, "below")).TextsIn(t.Context(), commit, "jobs", ".yml", ".yaml"); err != nil || !maps.Equal(texts, want) {
+		t.Errorf("from a folder below the texts are %q (%v), want %q", texts, err, want)
 	}
 	starts := testrepo.Starts(t, func(t *testing.T) {
 		texts, err := repo.TextsIn(t.Context(), commit, "jobs", ".yml", ".yaml")
-		if want := map[string]string{"jobs/one.yml": "\none: 1\n\n", "jobs/two.yaml": "two", "jobs/empty.yml": ""}; err != nil || !maps.Equal(texts, want) {
+		if err != nil || !maps.Equal(texts, want) {
 			t.Errorf("the texts are %q (%v), want %q", texts, err, want)
 		}
 	})

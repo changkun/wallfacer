@@ -66,11 +66,11 @@ func (r repository) FilesAt(ctx context.Context, commit string) ([]string, error
 
 // TextsIn starts git once for the names and once for all files, however many there are.
 func (r repository) TextsIn(ctx context.Context, commit, folder string, endings ...string) (map[string]string, error) {
-	out, err := cmdexec.Git(string(r), "ls-tree", "--name-only", commit, folder+"/").WithContext(ctx).Output()
+	files, err := r.names(ctx, "ls-tree", "--full-tree", "--name-only", "-z", commit, folder+"/")
 	if err != nil {
 		return nil, fmt.Errorf("list the files in %s at %s of %s: %w", folder, commit, r, err)
 	}
-	files := slices.DeleteFunc(strings.Fields(out), func(file string) bool { return !slices.Contains(endings, path.Ext(file)) })
+	files = slices.DeleteFunc(files, func(file string) bool { return !slices.Contains(endings, path.Ext(file)) })
 	if len(files) == 0 {
 		return nil, nil
 	}
@@ -95,7 +95,7 @@ func contents(files []string, said string) (map[string]string, error) {
 		head, rest, _ := strings.Cut(said, "\n")
 		said = rest
 		about := strings.Fields(head)
-		if len(about) != 3 {
+		if strings.HasSuffix(head, " missing") || len(about) != 3 {
 			continue
 		}
 		size, err := strconv.Atoi(about[2])

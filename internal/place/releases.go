@@ -82,11 +82,12 @@ type Past interface {
 	// oldest.
 	Hashes(ctx context.Context) ([]string, error)
 
-	// FilesAt returns all files that a commit has.
+	// FilesAt returns all files that a commit has in this folder, by their paths in it. Where the folder
+	// is not the top of its repository, [Committed.All] has others.
 	FilesAt(ctx context.Context, commit string) ([]string, error)
 	// TextsIn returns the files in a folder that a commit has, without those further below, whose
 	// name has one of these endings, such as ".md". It has their content by their paths, and nothing
-	// when there is no such folder.
+	// when there is no such folder. The paths begin at the top of the repository.
 	TextsIn(ctx context.Context, commit, folder string, endings ...string) (map[string]string, error)
 	// Writers returns the commits that wrote the lines of a file from one to another, as a commit
 	// has it, or without one as it is now. There are none when a line is not committed.
