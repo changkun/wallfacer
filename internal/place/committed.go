@@ -13,10 +13,12 @@ type Committed interface {
 	// folder of it this one is. The top itself is ".". The error is [fs.ErrNotExist] when nothing
 	// is there, or something without a content, such as a repository inside this one.
 	Entry(ctx context.Context, commit, path string) (Entry, error)
-	// All returns all files that a commit has.
+	// All returns all files that a commit has in this folder. Their paths begin here, and not at the
+	// top of the repository.
 	All(ctx context.Context, commit string) ([]string, error)
 	// Find returns the lines in the files of a commit that have some words, for somebody who reads
-	// them, as "path:line:text". The words are no pattern, and files that are no text are left out.
+	// them, as "path:line:text". It looks where All does, with the same paths. The words are no
+	// pattern, and files that are no text are left out.
 	Find(ctx context.Context, commit, words string) ([]string, error)
 	// Fork returns the last commit that two histories have in common. It is an error when they have
 	// none.

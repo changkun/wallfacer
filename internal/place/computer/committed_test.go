@@ -81,8 +81,15 @@ func TestCommitted(t *testing.T) {
 			t.Errorf("%s has %v", path, err)
 		}
 	}
-	// A folder below the top names a path as the top does.
-	if c, err := computer.New().Repository(filepath.Join(folder, "sub")).Entry(ctx, first, "sub/more/c.txt"); err != nil || string(c.Text) != "c\n" {
+	// From a folder below the top an entry is found as from the top, and the others are of that folder.
+	sub := computer.New().Repository(filepath.Join(folder, "sub"))
+	if all, err := sub.All(ctx, first); err != nil || !slices.Equal(all, []string{"größe.txt", "more/c.txt"}) {
+		t.Errorf("below the files are %q (%v)", all, err)
+	}
+	if found, err := sub.Find(ctx, first, "c"); err != nil || !slices.Equal(found, []string{"more/c.txt:1:c"}) {
+		t.Errorf("below the lines are %q (%v)", found, err)
+	}
+	if c, err := sub.Entry(ctx, first, "sub/more/c.txt"); err != nil || string(c.Text) != "c\n" {
 		t.Errorf("from below the file is %+v (%v)", c, err)
 	}
 	if all, err := repo.All(ctx, first); err != nil || !slices.Equal(all, []string{"a.txt", "bin", "inside", "sub/größe.txt", "sub/more/c.txt"}) {
