@@ -17,6 +17,17 @@ func messages(t *testing.T, dir string, revs ...string) string {
 	return git(t, dir, append([]string{"log", "--topo-order", "--format=%B%x7c"}, revs...)...)
 }
 
+// reword has the messages of the commits that none of others has changed in place.
+func reword(t *testing.T, worktree string, others []string, change func(messages []string)) error {
+	t.Helper()
+	messages, err := gitbranch.Messages(t.Context(), worktree, others)
+	if err != nil {
+		t.Fatal(err)
+	}
+	change(messages)
+	return gitbranch.Reword(t.Context(), worktree, others, messages)
+}
+
 // Reword changes what the commits say, and nothing else of them or of the working copy.
 func TestReword(t *testing.T) {
 	repo, worktree := withWork(t)
@@ -33,7 +44,7 @@ func TestReword(t *testing.T) {
 			messages[i] = strings.TrimSuffix(messages[i], end) + end
 		}
 	}
-	if err := gitbranch.Reword(t.Context(), worktree, []string{base}, mark); err != nil {
+	if err := reword(t, worktree, []string{base}, mark); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := messages(t, worktree, base+"..HEAD"), "by somebody else\n\nlast\n|\nchange b.txt\n\nearlier\n|"; got != want {
@@ -51,8 +62,11 @@ func TestReword(t *testing.T) {
 
 	// What says it already stays the commit that it is.
 	tip := git(t, worktree, "rev-parse", "HEAD")
-	if err := gitbranch.Reword(t.Context(), worktree, []string{base}, mark); err != nil {
+	if err := reword(t, worktree, []string{base}, mark); err != nil {
 		t.Fatal(err)
+	}
+	if err := gitbranch.Reword(t.Context(), worktree, []string{base}, []string{"only one"}); err == nil || !strings.Contains(err.Error(), "1 messages for the 2 commits") {
+		t.Errorf("a message is missing, and the error is %v", err)
 	}
 	if now := git(t, worktree, "rev-parse", "HEAD"); now != tip {
 		t.Errorf("the commits were made again without a reason: %s, was %s", now, tip)
@@ -67,7 +81,7 @@ func TestReword_LeavesWhatOthersHave(t *testing.T) {
 	commit(t, worktree, "c.txt", "c")
 	theirs := commit(t, repo, "d.txt", "d")
 	git(t, worktree, "merge", "-q", "-m", "Merge main", "main")
-	if err := gitbranch.Reword(t.Context(), worktree, []string{theirs, published}, func(messages []string) {
+	if err := reword(t, worktree, []string{theirs, published}, func(messages []string) {
 		messages[0] += "?"
 		messages[1] += "!"
 	}); err != nil {
@@ -93,7 +107,7 @@ func TestReword_SignsAsThePersonDoes(t *testing.T) {
 	git(t, worktree, "config", "commit.gpgsign", "true")
 	git(t, worktree, "config", "gpg.program", filepath.Join(t.TempDir(), "no-such-program"))
 	tip := git(t, worktree, "rev-parse", "HEAD")
-	err := gitbranch.Reword(t.Context(), worktree, []string{git(t, repo, "rev-parse", "main")}, func(messages []string) { messages[0] += "!" })
+	err := reword(t, worktree, []string{git(t, repo, "rev-parse", "main")}, func(messages []string) { messages[0] += "!" })
 	if err == nil || git(t, worktree, "rev-parse", "HEAD") != tip {
 		t.Errorf("the commit was made without a signature: %v", err)
 	}

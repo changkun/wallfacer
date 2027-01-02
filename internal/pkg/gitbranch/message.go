@@ -19,20 +19,28 @@ import (
 	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
-// Reword gives the commits of the branch in worktree that none of others has other messages:
-// reword gets all of them, the oldest first, and changes them in place. Each commit from
-// the first with another message on is replaced by one with the same files, author and
-// time, so nobody else may have it yet. The files and the index stay as they are.
-func Reword(ctx context.Context, worktree string, others []string, reword func(messages []string)) error {
+// Messages returns the messages of the commits of the branch in worktree that none of others has,
+// the oldest first.
+func Messages(ctx context.Context, worktree string, others []string) ([]string, error) {
 	list, err := unpublished(ctx, worktree, others)
-	if err != nil {
-		return err
-	}
 	messages := make([]string, len(list))
 	for i, c := range list {
 		messages[i] = c.message
 	}
-	reword(messages)
+	return messages, err
+}
+
+// Reword gives the commits that [Messages] is about these messages, one for each. Each commit from
+// the first with another message on is replaced by one with the same files, author and
+// time, so nobody else may have it yet. The files and the index stay as they are.
+func Reword(ctx context.Context, worktree string, others, messages []string) error {
+	list, err := unpublished(ctx, worktree, others)
+	if err != nil {
+		return err
+	}
+	if len(messages) != len(list) {
+		return fmt.Errorf("there are %d messages for the %d commits in %s", len(messages), len(list), worktree)
+	}
 	replaced, sign := map[string]string{}, false
 	for i, c := range list {
 		moved := slices.ContainsFunc(c.parents, func(p string) bool { return replaced[p] != "" })

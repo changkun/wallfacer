@@ -33,26 +33,35 @@ func (l *landing) finishMessages(ctx context.Context, task *store.Task, p *share
 		}
 	}
 	closes, kept := l.closes(ctx, task, p), l.keeps(ctx, task, p)
-	return gitbranch.Reword(ctx, p.worktree, others, func(messages []string) {
-		said := closes == ""
-		for i, m := range messages {
-			messages[i] = record.Without(m)
-			said = said || slices.Contains(strings.Split(m, "\n"), closes) // by an agent that knows the way of the host
+	messages, err := gitbranch.Messages(ctx, p.worktree, others)
+	if err != nil {
+		return err
+	}
+	finish(messages, closes, kept)
+	return gitbranch.Reword(ctx, p.worktree, others, messages)
+}
+
+// finish writes the line closes and a record, which can both be missing, into the messages of commits.
+// The last commit has all of the record.
+func finish(messages []string, closes string, kept *record.Entry) {
+	said := closes == ""
+	for i, m := range messages {
+		messages[i] = record.Without(m)
+		said = said || slices.Contains(strings.Split(m, "\n"), closes) // by an agent that knows the way of the host
+	}
+	if last := len(messages) - 1; last >= 0 && !said {
+		messages[last] += "\n\n" + closes
+	}
+	if kept == nil {
+		return
+	}
+	for i := range messages {
+		of := kept.OfTask()
+		if i == len(messages)-1 {
+			of = *kept
 		}
-		if last := len(messages) - 1; last >= 0 && !said {
-			messages[last] += "\n\n" + closes
-		}
-		if kept == nil {
-			return
-		}
-		for i := range messages {
-			of := kept.OfTask()
-			if i == len(messages)-1 {
-				of = *kept
-			}
-			messages[i] += "\n\n" + of.String()
-		}
-	})
+		messages[i] += "\n\n" + of.String()
+	}
 }
 
 // closes returns the line that names the issue which the work resolves, so that the host
