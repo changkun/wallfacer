@@ -151,7 +151,7 @@ The list is in memory alone, because the agents end with their server.
 
 An agent that works on a task has an `action` on the list: the tool that it uses, what it uses it on, and since when. An action without a tool says that it thinks. No action means that nothing is known, before the first event of the agent and after its last. Agents beside the task, such as the one that writes the title, and those of a chat have none.
 
-`runOn` gets the action from the events of the agent as `RunAgent` writes them down, so it is the same for every program (`follow` in `internal/runner/doing.go`). When several tools are in use, it is the one that began last. The tool of a helper counts, and the tool that has started the helper does not.
+`runOn` gets the action from the events of the agent as it writes them down, so it is the same for every program (`follow` in `internal/runner/doing.go`). When several tools are in use, it is the one that began last. The tool of a helper counts, and the tool that has started the helper does not.
 
 Others see the list, so an action has less than the output of the agent has:
 

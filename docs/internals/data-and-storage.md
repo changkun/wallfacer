@@ -99,7 +99,7 @@ A person works with the task and not with its parts, so a list that nobody thoug
 
 | Asks for | Gets |
 |---|---|
-| `ListTasks`, `ListTasksByStatus`, `TasksForPrincipal`, the archive, the trash, the search | tasks without parts |
+| `ListTasks`, `ListTasksByStatus`, the archive, the trash, the search | tasks without parts |
 | `PartsOf(lead)` | the parts of one task, in the order in which they were added |
 | `ListWork`, `ListDeletedWork` | tasks and parts: for whatever looks after agents, copies and files |
 | `GetTask` | either, by its ID |
