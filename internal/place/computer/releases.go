@@ -160,7 +160,10 @@ func (r repository) TagsWith(ctx context.Context, tags []string, commits ...stri
 
 func (r repository) IsTagged(ctx context.Context, tag string) (bool, error) {
 	ref := tagRefs + "/" + tag
-	if r.git(ctx, "check-ref-format", ref) != nil {
+	if err := r.git(ctx, "check-ref-format", ref); err != nil {
+		if ctx.Err() != nil {
+			return false, err // git was stopped, which says nothing of the name
+		}
 		return false, place.ErrTagName
 	}
 	return r.git(ctx, "rev-parse", "--verify", "--quiet", ref) == nil, nil
@@ -171,9 +174,8 @@ func (r repository) git(ctx context.Context, args ...string) error {
 }
 
 func (r repository) IsAt(ctx context.Context, branch, commit string) (bool, error) {
-	on, err := cmdexec.Git(string(r), "symbolic-ref", "--short", "--quiet", "HEAD").WithContext(ctx).Output()
-	if err != nil || on != branch {
-		return false, nil //nolint:nilerr // where no branch is checked out, it is not this one
+	if on, err := gitref.Branch(ctx, string(r)); err != nil || on != branch {
+		return false, err
 	}
 	head, err := cmdexec.Git(string(r), "rev-parse", "HEAD").WithContext(ctx).Output()
 	if err != nil {

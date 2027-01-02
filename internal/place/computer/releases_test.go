@@ -4,6 +4,7 @@
 package computer_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"maps"
@@ -182,6 +183,11 @@ func TestRepository_IsTagged(t *testing.T) {
 			t.Errorf("there is a tag %q: %t (%v)", tag, got, err)
 		}
 	}
+	ended, end := context.WithCancel(t.Context())
+	end()
+	if _, err := repo.IsTagged(ended, "v2"); err == nil || errors.Is(err, place.ErrTagName) {
+		t.Errorf("without time to answer the name is wrong: %v", err)
+	}
 }
 
 func TestRepository_IsAt(t *testing.T) {
@@ -200,6 +206,8 @@ func TestRepository_IsAt(t *testing.T) {
 	is("at a commit before", "main", before, false)
 	write(t, folder, "new.txt", "new\n")
 	is("with a file that git does not have", "main", now, true)
+	git(t, folder, "tag", "main")
+	is("with a tag that is called like the branch", "main", now, true)
 	write(t, folder, "a.txt", "changed\n")
 	is("with a change", "main", now, false)
 	git(t, folder, "checkout", "-q", "--detach", "--force")
