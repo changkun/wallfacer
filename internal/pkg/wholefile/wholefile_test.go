@@ -16,13 +16,15 @@ import (
 
 // Windows does not replace a file that is open. Everywhere else this passes by itself.
 func TestWrite_WhileSomebodyReads(t *testing.T) {
-	for name, write := range map[string]func(string) error{
-		"Write":     func(file string) error { return Write(file, []byte(`"new"`), 0o600) },
-		"WriteJSON": func(file string) error { return WriteJSON(file, "new", 0o600) },
-		"WriteSync": func(file string) error { return WriteSync(file, []byte(`"new"`), 0o600) },
+	for name, write := range map[string]func(*testing.T, string) error{
+		"Write":     func(_ *testing.T, file string) error { return Write(file, []byte(`"new"`), 0o600) },
+		"WriteJSON": func(_ *testing.T, file string) error { return WriteJSON(file, "new", 0o600) },
+		"WriteSync": func(_ *testing.T, file string) error { return WriteSync(file, []byte(`"new"`), 0o600) },
 
-		"WriteJSONSync": func(file string) error { return WriteJSONSync(file, "new", 0o600) },
-		"WriteIn": func(file string) error {
+		"WriteJSONSync": func(_ *testing.T, file string) error { return WriteJSONSync(file, "new", 0o600) },
+		// Windows removes no folder that is open as a root, so the root goes before the folder of its test.
+		"WriteIn": func(t *testing.T, file string) error {
+			t.Helper()
 			return WriteIn(rootAt(t, filepath.Dir(file)), filepath.Base(file), []byte(`"new"`), 0o600)
 		},
 	} {
@@ -32,7 +34,7 @@ func TestWrite_WhileSomebodyReads(t *testing.T) {
 				t.Fatal(err)
 			}
 			readFor(t, 50*time.Millisecond, file)
-			if err := write(file); err != nil {
+			if err := write(t, file); err != nil {
 				t.Fatal(err)
 			}
 			if text, err := os.ReadFile(file); err != nil || string(text) != `"new"` {
