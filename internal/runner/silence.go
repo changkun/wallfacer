@@ -22,21 +22,19 @@ func (e *silentError) Error() string {
 	return fmt.Sprintf("The agent did not respond for %s and was stopped.", limit)
 }
 
-// silence ends an agent that hangs. It hears what the agent prints and does not measure how
-// long the agent works: one that goes on printing is never ended by it.
+// silence ends an agent that hangs, with a [silentError]. It hears what the agent prints and does
+// not measure how long the agent works: one that goes on printing is never ended by it.
 type silence struct {
-	limit time.Duration
-	timer *time.Timer
+	limit time.Duration // for which nothing may be written to it; 0 is no limit
+	end   context.CancelCauseFunc
+	timer *time.Timer // nil until begin, and without a limit
 }
 
-// hear ends an agent with a [silentError] when nothing is written to the silence for as long
-// as limit; 0 is no limit. The caller stops it when the agent has ended.
-func hear(limit time.Duration, end context.CancelCauseFunc) *silence {
-	s := &silence{limit: limit}
-	if limit > 0 {
-		s.timer = time.AfterFunc(limit, func() { end(&silentError{limit}) })
+// begin starts to measure. The caller stops it when the agent has ended.
+func (s *silence) begin() {
+	if s.limit > 0 {
+		s.timer = time.AfterFunc(s.limit, func() { s.end(&silentError{s.limit}) })
 	}
-	return s
 }
 
 func (s *silence) Write(p []byte) (int, error) {

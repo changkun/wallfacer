@@ -1,11 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-// Package agentsession manages the agent session lifecycle. The runtime runs
-// the chat agent as a host process scoped to the workspace, letting it
-// read the full workspace and write to specs/. It delegates launches to
-// an [executor.Backend] so the same code serves the host backend today
-// and cloud backends later.
+// Package agentsession manages the agent session lifecycle. The runtime has the
+// agent of a chat work in the folders of the workspace, where it can read
+// everything and write to specs/. It asks the [place.Place] that has these
+// folders, so a chat is the same wherever its agent works.
 package agentsession
 
 import (
@@ -14,14 +13,12 @@ import (
 	"path/filepath"
 	"sync"
 
-	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
+	"latere.ai/x/wallfacer/internal/place"
 )
 
-// agentSessionTaskID is a fixed synthetic task ID stamped onto every
-// agent-session launch via the "wallfacer.task.id" label, so the process
-// monitor and usage attribution can tell agent-session runs apart from task
-// runs.
+// agentSessionTaskID stands for the task of an agent that answers a chat, so
+// that the list of those that work tells it from the agents of tasks.
 const agentSessionTaskID = "agent-session"
 
 // sessionsDirName is the per-config-dir directory holding agent-session state
@@ -31,18 +28,16 @@ const sessionsDirName = "agent-sessions"
 
 // Config holds the configuration for a Runtime.
 type Config struct {
-	Backend     executor.Backend // execution backend (host; cloud later)
-	Folders     func() []string  // the folders of the workspace as they are now; nil when there is no workspace
-	EnvFile     string           // path to .env file for the agent process
-	Fingerprint string           // workspace fingerprint for keying the agent-session workspace
-	ConfigDir   string           // base config directory (~/.latere/) for conversation persistence
+	Code        place.Place     // where the folders are and the agent works
+	Folders     func() []string // the folders of the workspace as they are now; nil when there is no workspace
+	Fingerprint string          // workspace fingerprint for keying the agent-session workspace
+	ConfigDir   string          // base config directory (~/.latere/) for conversation persistence
 }
 
-// Runtime manages the singleton agent process for a workspace.
+// Runtime manages the one agent that answers the chats of a workspace.
 type Runtime struct {
-	backend     executor.Backend
+	code        place.Place
 	folders     func() []string
-	envFile     string
 	fingerprint string
 	threads     *Manager // the chats of the workspace, nil without any
 	threadsErr  error    // why the chats of the workspace could not be opened
@@ -56,9 +51,8 @@ type Runtime struct {
 // it has a [Manager] with the chats of the workspace.
 func New(cfg Config) *Runtime {
 	p := &Runtime{
-		backend:     cfg.Backend,
+		code:        cfg.Code,
 		folders:     cfg.Folders,
-		envFile:     cfg.EnvFile,
 		fingerprint: cfg.Fingerprint,
 	}
 	if cfg.ConfigDir == "" || cfg.Fingerprint == "" {
@@ -82,23 +76,22 @@ func (p *Runtime) Sessions() *Manager { return p.threads }
 // nil when they were, and without a workspace.
 func (p *Runtime) SessionsError() error { return p.threadsErr }
 
-// Start marks the runtime as active. The agent process is spawned lazily
-// by [Turn.Run].
+// Start marks the runtime as active. The agent is started by [Turn.Run].
 func (p *Runtime) Start() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.active = true
 }
 
-// Stop kills the agent process and marks the runtime as inactive.
+// Stop ends the agent and marks the runtime as inactive.
 func (p *Runtime) Stop() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 
 	if p.turn != nil {
 		p.turn.stopped, p.turn.withdrawn = true, p.turn.isNews
-		if p.turn.handle != nil {
-			_ = p.turn.handle.Kill() // it fails when the process has already exited
+		if p.turn.stop != nil {
+			p.turn.stop()
 		}
 	}
 	p.active = false

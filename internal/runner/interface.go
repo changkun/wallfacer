@@ -13,7 +13,6 @@ import (
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/atwork"
 	"latere.ai/x/wallfacer/internal/envconfig"
-	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/harness"
@@ -79,14 +78,10 @@ type Interface interface {
 	CleanupWorktrees(taskID uuid.UUID, worktreePaths map[string]string, branchName string)
 
 	// The agents that run.
-	ListProcesses() ([]executor.Process, error)
 	TaskLogReader(taskID uuid.UUID) *livelog.Reader
 	TaskEventsReader(taskID uuid.UUID) *livelog.Reader
 	StopAgents(taskID uuid.UUID)
 	MaxAgents() int
-
-	// SandboxBackend starts the agents of the chats, which are about no task.
-	SandboxBackend() executor.Backend
 
 	// AtWork are the agents that work.
 	AtWork() *atwork.Agents

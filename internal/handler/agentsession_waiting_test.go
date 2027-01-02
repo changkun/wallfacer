@@ -103,7 +103,7 @@ func newWaitingChatsOf(t *testing.T, joins func(*Handler) *core.Team) *waitingCh
 // start starts the server on what is on disk.
 func (c *waitingChats) start() {
 	c.agent = &slowAgent{}
-	h := NewHandler(core.New(workspacetest.One(c.t, c.configDir, c.store, c.folder), &runnertest.MockRunner{Backend: c.agent}, c.configDir, nil))
+	h := NewHandler(core.New(answeredBy(workspacetest.One(c.t, c.configDir, c.store, c.folder), c.agent), &runnertest.MockRunner{}, c.configDir, nil))
 	if c.joins != nil {
 		c.team = c.joins(h)
 	}

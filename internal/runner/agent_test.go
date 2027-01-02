@@ -12,6 +12,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 )
@@ -26,9 +27,8 @@ func newAgentTestRunner(t *testing.T) (*Runner, *MockSandboxBackend, *store.Stor
 	t.Cleanup(func() { s.Close() })
 
 	backend := &MockSandboxBackend{}
-	r := NewRunner(s, RunnerConfig{AgentsDir: t.TempDir(), FlowsDir: t.TempDir()})
+	r := NewRunner(s, RunnerConfig{Code: computer.With(backend), AgentsDir: t.TempDir(), FlowsDir: t.TempDir()})
 	t.Cleanup(r.Shutdown)
-	r.backend = backend
 	return r, backend, s
 }
 

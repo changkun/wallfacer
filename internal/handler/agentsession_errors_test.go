@@ -15,6 +15,7 @@ import (
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
@@ -73,7 +74,7 @@ func TestAgentSessionFailuresAreStreamedAndPersisted(t *testing.T) {
 			case "provider-error":
 				b.output = "{\"type\":\"result\",\"is_error\":true,\"result\":\"API credentials rejected\"}\n"
 			}
-			h.Chats = agentsession.New(agentsession.Config{Backend: b, Folders: h.Folders, ConfigDir: t.TempDir(), Fingerprint: "errors"})
+			h.Chats = agentsession.New(agentsession.Config{Code: computer.With(b), Folders: h.Folders, ConfigDir: t.TempDir(), Fingerprint: "errors"})
 			w := httptest.NewRecorder()
 			h.SendAgentMessage(w, httptest.NewRequest(http.MethodPost, "/api/agent/messages", strings.NewReader(`{"message":"hello","model":"claude"}`)))
 			if w.Code != 202 {

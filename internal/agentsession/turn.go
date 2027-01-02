@@ -10,12 +10,12 @@ import (
 	"fmt"
 	"io"
 
-	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
+	"latere.ai/x/wallfacer/internal/place"
 )
 
-// ErrNotStarted is returned by [Turn.Run] when there is no agent process.
+// ErrNotStarted is returned by [Turn.Run] when no agent has worked.
 var ErrNotStarted = errors.New("agentsession: the agent did not start")
 
 // Turn is the agent's answer to one message. A runtime has one turn at a time:
@@ -27,9 +27,9 @@ type Turn struct {
 	threadID string
 
 	// The runtime's mutex guards these.
-	log    *livelog.Log    // output of the current run
-	ran    bool            // log belongs to a run
-	handle executor.Handle // process of the current run, nil before it started
+	log  *livelog.Log // output of the current run
+	ran  bool         // log belongs to a run
+	stop func()       // asks the agent of the current run to end, nil before it works
 	// stopped is set by whoever ended the turn before the agent did.
 	stopped bool
 	// isNews is set on a turn that nobody has asked for, and withdrawn when it has ended before
@@ -72,10 +72,10 @@ func (p *Runtime) BeginNews(threadID string) (*Turn, bool) {
 // cut ends the agent and the live output of a turn that has the runtime no more.
 func (t *Turn) cut() {
 	t.runtime.mu.Lock()
-	h, log := t.handle, t.log
+	stop, log := t.stop, t.log
 	t.runtime.mu.Unlock()
-	if h != nil {
-		_ = h.Kill() // it fails when the process has already exited
+	if stop != nil {
+		stop()
 	}
 	log.Close()
 }
@@ -134,65 +134,55 @@ func (r *Reply) Fail(code, sentence, detail string) {
 }
 
 // Run asks an agent on the harness sb in the folder of the workspace, passes what it does on to
-// the live output, and returns when it has exited. A second run in the same
+// the live output, and returns when it has ended. A second run in the same
 // turn starts a new live output. The error is ErrNotStarted when nothing ran, and
 // otherwise says that the output or the exit could not be read; the reply then has
 // what was read.
 func (t *Turn) Run(ctx context.Context, sb harness.ID, asked harness.Request) (*Reply, error) {
 	reply := &Reply{}
 	reply.Listener = harness.Follow(sb, io.MultiWriter(&reply.events, t))
-	handle, err := t.launch(ctx, sb, asked)
+	run, err := t.start(sb, asked)
 	if err != nil {
 		return reply, err
 	}
-	// Both pipes are drained at once: a process blocks when one of them is full.
-	stderr := make(chan []byte, 1)
-	go func() {
-		out, _ := io.ReadAll(handle.Stderr()) // what could be read is only for the log
-		stderr <- out
-	}()
-	_, readErr := io.Copy(reply.Listener, handle.Stdout())
-	reply.End()
-	reply.Stderr = <-stderr
-	code, waitErr := handle.Wait()
-	reply.ExitCode = code
-	return reply, errors.Join(readErr, waitErr)
+	var stderr bytes.Buffer
+	code, err := t.runtime.code.Ask(ctx, run, place.Told{Agent: reply.Listener, Began: t.began, Stderr: &stderr})
+	if refused, ok := errors.AsType[*place.NotStarted](err); ok {
+		return reply, fmt.Errorf("%w: %w", ErrNotStarted, refused)
+	}
+	reply.Stderr, reply.ExitCode = stderr.Bytes(), code
+	return reply, err
 }
 
-func (t *Turn) launch(ctx context.Context, sb harness.ID, asked harness.Request) (executor.Handle, error) {
+// start gives a run its live output, unless the turn has no agent any more.
+func (t *Turn) start(sb harness.ID, asked harness.Request) (place.Run, error) {
 	p := t.runtime
 	p.mu.Lock()
-	var refused string
+	defer p.mu.Unlock()
 	switch {
 	case p.turn != t:
-		refused = "the turn was interrupted"
+		return place.Run{}, fmt.Errorf("%w: the turn was interrupted", ErrNotStarted)
 	case !p.active:
-		refused = "the session is stopped"
-	case p.backend == nil:
-		refused = "no backend is configured"
-	}
-	if refused != "" {
-		p.mu.Unlock()
-		return nil, fmt.Errorf("%w: %s", ErrNotStarted, refused)
+		return place.Run{}, fmt.Errorf("%w: the session is stopped", ErrNotStarted)
+	case p.code == nil:
+		return place.Run{}, fmt.Errorf("%w: there is no place for it", ErrNotStarted)
 	}
 	if t.ran {
 		t.log.Close()
 		t.log = livelog.New()
 	}
 	t.ran = true
-	spec := p.buildSpec("wallfacer-agent-"+truncFingerprint(p.fingerprint), sb.OrDefault(), asked)
-	p.mu.Unlock()
+	return p.runOf(sb.OrDefault(), asked), nil
+}
 
-	handle, err := p.backend.Launch(ctx, spec)
-	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrNotStarted, err)
-	}
+// began keeps how the agent is stopped, and stops it when the turn was ended while it started.
+func (t *Turn) began(stop func()) {
+	p := t.runtime
 	p.mu.Lock()
-	stopped := p.turn != t || !p.active
-	t.handle = handle
+	ended := p.turn != t || !p.active
+	t.stop = stop
 	p.mu.Unlock()
-	if stopped { // while it was starting
-		_ = handle.Kill() // it fails when the process has already exited
+	if ended {
+		stop()
 	}
-	return handle, nil
 }

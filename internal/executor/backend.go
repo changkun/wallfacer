@@ -32,6 +32,6 @@ type Handle interface {
 
 // Process describes a running agent.
 type Process struct {
-	Name   string `json:"name"`    // full name (e.g. wallfacer-<slug>-<uuid8>)
-	TaskID string `json:"task_id"` // task UUID from label, empty if it works on no task
+	Name string // of its [Spec]
+	Task string // of its [Spec]
 }

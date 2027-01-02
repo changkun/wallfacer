@@ -11,7 +11,6 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/constants"
-	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
@@ -50,8 +49,8 @@ func TestEnvConfig_ResourceGovernanceRoundTrip(t *testing.T) {
 	}
 
 	d := get()
-	if d.AgentNice != executor.DefaultAgentNice {
-		t.Errorf("agent_nice default = %d, want %d", d.AgentNice, executor.DefaultAgentNice)
+	if d.AgentNice != constants.DefaultAgentNice {
+		t.Errorf("agent_nice default = %d, want %d", d.AgentNice, constants.DefaultAgentNice)
 	}
 	if d.MaxAgents != constants.DefaultMaxAgents {
 		t.Errorf("max_agents default = %d, want %d", d.MaxAgents, constants.DefaultMaxAgents)

@@ -150,6 +150,10 @@ const DefaultMaxConcurrentTasks = 3
 // so the limits of the single workspaces do not bound their sum.
 const DefaultMaxAgents = 8
 
+// DefaultAgentNice is by how much the programs of agents yield the processor to others when the
+// settings do not say: enough for the apps in front, and not so much that agents starve.
+const DefaultAgentNice = 10
+
 // DefaultMaxChecks is how many commands of hooks run at the same time in a workspace.
 const DefaultMaxChecks = 2
 

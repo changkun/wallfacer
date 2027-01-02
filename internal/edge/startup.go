@@ -101,11 +101,12 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 			temporary.Remove()
 		}
 	}()
-	wsMgr := workspace.NewManager(workspace.Config{Code: computer.New(), ConfigDir: configDir, DataDir: cfg.DataDir, OpenStore: store.NewFileStore})
 	settings, err := readSettings(configDir, cfg.EnvFile)
 	if err != nil {
 		return nil, err
 	}
+	code := computer.With(programsOfAgents(configDir, temporary.Path(), cfg.EnvFile, settings.Config))
+	wsMgr := workspace.NewManager(workspace.Config{Code: code, ConfigDir: configDir, DataDir: cfg.DataDir, OpenStore: store.NewFileStore})
 	reg := metrics.NewRegistry()
 	connection := newGitHub(cfg.EnvFile)
 	signIn := newAccount(context.Background(), settings, cfg.Addr, configDir)
@@ -372,22 +373,33 @@ func newConnection(configDir, envFile string) *connection.Keeper {
 	})
 }
 
+// programsOfAgents returns what starts the agents, for tasks and chats alike.
+func programsOfAgents(configDir, tmpDir, envFile string, env envconfig.Config) executor.Backend {
+	return executor.NewHostBackend(executor.HostBackendConfig{
+		Binaries:       env.Binaries,
+		EnvFile:        envFile,
+		DefaultEnvFile: filepath.Join(configDir, ".env"),
+		AgentNice:      env.AgentNice,
+		MaxAgents:      env.MaxAgents,
+		Running:        agentsIn(configDir),
+		Sessions:       filepath.Join(configDir, backup.SessionsName),
+		Temporary:      tmpDir,
+	})
+}
+
 func newRunner(configDir, tmpDir, envFile string, env envconfig.Config, wsMgr *workspace.Manager, connection *github.Connection, atLatere *connection.Keeper, book *rules.Book, hookFiles *hookfile.Book, reg *metrics.Registry) (*runner.Runner, error) {
 	worktreesDir := worktreesIn(configDir)
 	if err := os.MkdirAll(worktreesDir, 0o755); err != nil {
 		return nil, fmt.Errorf("create the folder of the working copies: %w", err)
 	}
 	r := runner.NewRunner(nil, runner.RunnerConfig{
+		Code:             wsMgr.Code,
 		EnvFile:          envFile,
-		DefaultEnvFile:   filepath.Join(configDir, ".env"),
 		WorktreesDir:     worktreesDir,
 		TmpDir:           tmpDir,
-		RunningDir:       agentsIn(configDir),
-		SessionsDir:      filepath.Join(configDir, backup.SessionsName),
 		AgentsDir:        agents.Dir(configDir),
 		FlowsDir:         flow.Dir(configDir),
 		Binaries:         env.Binaries,
-		AgentNice:        env.AgentNice,
 		MaxAgents:        env.MaxAgents,
 		Silence:          constants.AgentSilence,
 		Prompts:          prompts.NewManager(filepath.Join(configDir, "prompts")),

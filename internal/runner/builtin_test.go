@@ -26,6 +26,7 @@ import (
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
@@ -50,10 +51,10 @@ func withBuiltIn(t *testing.T, settings string, workspaces ...string) (*store.St
 		t.Fatal(err)
 	}
 	r.envFile = writeEnvFile(t, "WALLFACER_HOST_CLAUDE_BINARY=/no/such/agent\n"+settings)
-	r.backend = executor.NewHostBackend(executor.HostBackendConfig{
-		AgentNice: -1, Sessions: t.TempDir(),
+	r.place = computer.With(executor.NewHostBackend(executor.HostBackendConfig{
+		AgentNice: -1, Sessions: t.TempDir(), EnvFile: r.envFile,
 		Binaries: harness.Binaries{harness.BuiltIn(): self, harness.Claude: "/no/such/agent"},
-	})
+	}))
 	return s, r
 }
 

@@ -159,16 +159,15 @@ func theCoreSignsNobodyIn(t *testing.T, all map[string][]string) {
 // start an agent, without asking a place. Each says how. What moves behind internal/place leaves the
 // list, and nothing is added to it, see specs/shared/places.md.
 var besidePlaces = map[string][]string{
-	"agentsession": {"executor"},
-	"boardkey":     {"pkg/gitremote"},
-	"codebase":     {"pkg/gitrun"},
-	"coordinator":  {"pkg/gitorigin"},
-	"handler":      {"executor", "pkg/gitbranch", "pkg/gitremote"},
-	"hookfile":     {"pkg/gitref"},
-	"look":         {"pkg/gitchanges", "pkg/gitrun"},
-	"release":      {"pkg/gitorigin", "pkg/gitpast", "pkg/gitref", "pkg/gitremote"},
+	"boardkey":    {"pkg/gitremote"},
+	"codebase":    {"pkg/gitrun"},
+	"coordinator": {"pkg/gitorigin"},
+	"handler":     {"pkg/gitbranch", "pkg/gitremote"},
+	"hookfile":    {"pkg/gitref"},
+	"look":        {"pkg/gitchanges", "pkg/gitrun"},
+	"release":     {"pkg/gitorigin", "pkg/gitpast", "pkg/gitref", "pkg/gitremote"},
 	"runner": {
-		"executor", "pkg/gitbranch", "pkg/gitchanges", "pkg/gitcommit", "pkg/gitfolder", "pkg/gitorigin", "pkg/gitpast",
+		"pkg/gitbranch", "pkg/gitchanges", "pkg/gitcommit", "pkg/gitfolder", "pkg/gitorigin", "pkg/gitpast",
 		"pkg/gitref", "pkg/gitremote", "pkg/gittree", "place/computer", "workcopy",
 	},
 	"shipping": {"pkg/gitblame", "pkg/gitbranch", "pkg/gitorigin", "pkg/gitref", "pkg/gitremote"},

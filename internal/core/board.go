@@ -141,9 +141,8 @@ func (a *App) newBoard(id string, slot *boardSlot) (*Board, error) {
 	}
 	b.Work = b.workOfBoard()
 	b.Chats = agentsession.New(agentsession.Config{
-		Backend:     a.Runner.SandboxBackend(),
+		Code:        a.place,
 		Folders:     b.Folders,
-		EnvFile:     a.envFile,
 		Fingerprint: b.key,
 		ConfigDir:   a.configDir,
 	})

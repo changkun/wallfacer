@@ -138,9 +138,9 @@ func newTurnFixture(t *testing.T, workspaces []string, turns ...scriptedTurn) *t
 func newTurnFixtureWithStore(t *testing.T, s *store.Store, workspaces []string, turns ...scriptedTurn) *turnFixture {
 	t.Helper()
 	agent := &scriptedAgent{turns: turns}
-	runner := &runnertest.MockRunner{Backend: agent, On: runnertest.Ready()}
+	runner := &runnertest.MockRunner{On: runnertest.Ready()}
 	configDir := t.TempDir()
-	f := turnFixtureOf(newHandler(t, s, runner, configDir, workspaces, nil), agent, runner, configDir)
+	f := turnFixtureOf(newHandlerAsking(t, s, runner, configDir, workspaces, agent), agent, runner, configDir)
 	firstChat(t, f.session)
 	return f
 }
@@ -937,7 +937,7 @@ func TestAgentTurn_AMessageOfAnEarlierVersion(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The next start of the server reads it.
-	next := turnFixtureOf(newHandler(t, f.store, f.runner, f.configDir, f.h.Folders(), nil), f.agent, f.runner, f.configDir)
+	next := turnFixtureOf(newHandlerAsking(t, f.store, f.runner, f.configDir, f.h.Folders(), f.agent), f.agent, f.runner, f.configDir)
 	testwait.For(t, func() bool { return len(next.messages(t)) == 2 })
 	if asked := f.agent.launches(); len(asked) != 1 || asked[0].Harness != harness.Codex {
 		t.Errorf("asked %+v, want codex once", asked)
@@ -1358,8 +1358,8 @@ func TestAgentTurn_StaysInItsWorkspace(t *testing.T) {
 				t.Fatal(err)
 			}
 			agent := &scriptedAgent{}
-			runner := &runnertest.MockRunner{Backend: agent, On: runnertest.Ready()}
-			h := NewHandler(core.New(wsMgr, runner, configDir, nil))
+			runner := &runnertest.MockRunner{On: runnertest.Ready()}
+			h := NewHandler(core.New(answeredBy(wsMgr, agent), runner, configDir, nil))
 			agent.turns = []scriptedTurn{{
 				stdout:   agentSays("/spec-new specs/local/flow.md title=\"Flow\"\nBody.") + agentReply("s1", reply),
 				onLaunch: func() { openTestBoard(t, h, other.ID) },
@@ -1475,13 +1475,13 @@ func TestAgentTurn_NotAtLatereForAnOrganization(t *testing.T) {
 func TestAgentTurn_FirstChat(t *testing.T) {
 	t.Parallel()
 	agent := &scriptedAgent{turns: []scriptedTurn{{stdout: agentReply("s1", "Hello.")}}}
-	runner := &runnertest.MockRunner{Backend: agent, On: runnertest.Ready()}
+	runner := &runnertest.MockRunner{On: runnertest.Ready()}
 	s, err := storetest.NewFileStore(t, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
 	configDir := t.TempDir()
-	f := turnFixtureOf(newHandler(t, s, runner, configDir, []string{t.TempDir()}, nil), agent, runner, configDir)
+	f := turnFixtureOf(newHandlerAsking(t, s, runner, configDir, []string{t.TempDir()}, agent), agent, runner, configDir)
 	chats := f.session.Sessions()
 
 	wantResponse(t, callRoute(t, f.h.SendAgentMessage, http.MethodPost, "/x", `{"message":" "}`), http.StatusBadRequest, "chat_message_empty")

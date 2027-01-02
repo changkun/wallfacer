@@ -12,6 +12,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/flow"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 )
@@ -46,8 +47,7 @@ func setupRunnerWithCmd(t testing.TB, workspaces []string, cmd agentCmd) (*store
 	if err := os.MkdirAll(worktreesDir, 0755); err != nil {
 		t.Fatal(err)
 	}
-	r := NewRunner(s, RunnerConfig{Workspaces: workspaces, WorktreesDir: worktreesDir})
-	r.backend = cmd.backend(t)
+	r := NewRunner(s, RunnerConfig{Code: computer.With(cmd.backend(t)), Workspaces: workspaces, WorktreesDir: worktreesDir})
 	t.Cleanup(func() { r.Shutdown() })
 	return s, r
 }
@@ -432,7 +432,7 @@ func TestSyncWorktreesConflictKeepsUncommittedChanges(t *testing.T) {
 func setupRunnerWithMockBackend(t testing.TB, workspaces []string, mock *MockSandboxBackend) (*store.Store, *Runner) {
 	t.Helper()
 	s, r := setupRunnerWithCmd(t, workspaces, program("true")) // "true" for rm/kill calls, not used
-	r.backend = mock
+	r.place = computer.With(mock)
 	return s, r
 }
 

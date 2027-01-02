@@ -19,7 +19,6 @@ import (
 	"latere.ai/x/wallfacer/internal/atwork"
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/envconfig"
-	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/hookfile"
@@ -31,6 +30,8 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/keylock"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
 	"latere.ai/x/wallfacer/internal/pkg/yamlwatch"
+	"latere.ai/x/wallfacer/internal/place"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/preview"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/rules"
@@ -45,11 +46,6 @@ func oneOrMore(text string) (int, error) {
 		err = fmt.Errorf("%d is less than 1", n)
 	}
 	return n, err
-}
-
-// ListProcesses describes the agents that run.
-func (r *Runner) ListProcesses() ([]executor.Process, error) {
-	return r.backend.List(context.Background())
 }
 
 // TaskLogReader reads what the agents that work on the task print, from the
@@ -73,23 +69,15 @@ func (r *Runner) TaskEventsReader(taskID uuid.UUID) *livelog.Reader {
 //
 //nolint:revive // name stutters but renaming would be too invasive
 type RunnerConfig struct {
-	EnvFile string
-	// DefaultEnvFile is the canonical config env file (typically
-	// <configDir>/.env). It is used as a fallback when EnvFile is set to an
-	// override path that has gone missing when an agent starts — e.g. a
-	// mktemp path under /var/folders that macOS's tmp-reaper purges after a few
-	// idle days, which otherwise makes long-idle scheduled tasks fail. Empty disables
-	// the fallback.
-	DefaultEnvFile   string
+	// Code is where the code is and the agents work; nil when none has to.
+	Code             place.Place
+	EnvFile          string   // the settings, by which an agent gets its model
 	Workspaces       []string // workspace directory paths
 	WorktreesDir     string
 	Binaries         harness.Binaries // places of the programs of harnesses that are not looked for in PATH
-	AgentNice        int              // niceness for agent processes (0 ⇒ default, negative disables)
-	MaxAgents        int              // global concurrent agent-process budget (0 ⇒ unlimited)
+	MaxAgents        int              // how many agents work at once in Code (0 ⇒ any number)
 	Silence          time.Duration    // how long an agent may print nothing before it is ended (0 ⇒ for good)
-	TmpDir           string           // for what is needed only while an agent works, see executor.HostBackendConfig.Temporary
-	RunningDir       string           // see executor.HostBackendConfig.Running
-	SessionsDir      string           // see executor.HostBackendConfig.Sessions
+	TmpDir           string           // for what is needed only while an agent works; empty for that of the system
 	Prompts          *prompts.Manager // prompt template manager; nil = use prompts.Default
 	WorkspaceManager *workspace.Manager
 	Host             Host        // where work gets pull requests; nil when nowhere
@@ -103,13 +91,13 @@ type RunnerConfig struct {
 	AgentsDir, FlowsDir string
 }
 
-// Runner has agents work on tasks. It manages their worktrees, their processes
-// and the commit pipeline.
+// Runner has agents work on tasks. It manages their worktrees and the commit
+// pipeline.
 type Runner struct {
-	fixed            home // the only workspace of a runner without a workspace manager
+	fixed            home        // the only workspace of a runner without a workspace manager
+	place            place.Place // see RunnerConfig.Code
 	envFile          string
 	entered          *envconfig.Settings // that are tried in the place of those of envFile, see CheckAccount
-	defaultEnvFile   string              // fallback env file when envFile goes missing (see RunnerConfig.DefaultEnvFile)
 	worktreesDir     string
 	tmpDir           string
 	workspaceManager *workspace.Manager
@@ -130,8 +118,7 @@ type Runner struct {
 	after            afterwards               // the turns of those that come after a landing or a release
 	summaries        keylock.Locks[uuid.UUID] // for the summary of each task
 	launchCB         *circuitbreaker.Breaker  // circuit breaker for launches of task agents
-	backend          executor.Backend         // starts the agents
-	maxAgents        int                      // how many of them run at once; the backend makes the others wait
+	maxAgents        int                      // see RunnerConfig.MaxAgents
 	silence          time.Duration            // see RunnerConfig.Silence
 	previews         *preview.Previews
 	atWork           *atwork.Agents
@@ -302,17 +289,19 @@ func (r *Runner) GenerateTitleBackground(taskID uuid.UUID, prompt string) {
 }
 
 // NewRunner constructs a Runner from the given store and config. The returned
-// Runner is ready for use: it has an initialized circuit breaker and
-// a backend. Call Shutdown to wait for background work.
+// Runner is ready for use. Call Shutdown to wait for background work.
 func NewRunner(s *store.Store, cfg RunnerConfig) *Runner {
 	mgr := cfg.Prompts
 	if mgr == nil {
 		mgr = prompts.Default
 	}
+	if cfg.Code == nil {
+		cfg.Code = computer.New()
+	}
 	r := &Runner{
 		fixed:            home{store: s, folders: cfg.Workspaces},
+		place:            cfg.Code,
 		envFile:          cfg.EnvFile,
-		defaultEnvFile:   cfg.DefaultEnvFile,
 		worktreesDir:     cfg.WorktreesDir,
 		hosted:           cfg.Hosted,
 		tmpDir:           cfg.TmpDir,
@@ -366,9 +355,6 @@ func NewRunner(s *store.Store, cfg RunnerConfig) *Runner {
 	cbThreshold := envvar.Or("WALLFACER_CONTAINER_CB_THRESHOLD", constants.DefaultCBThreshold, oneOrMore)
 	cbOpenSec := envvar.Or("WALLFACER_CONTAINER_CB_OPEN_SECONDS", 30, oneOrMore)
 	r.launchCB = circuitbreaker.New(cbThreshold, time.Duration(cbOpenSec)*time.Second)
-	r.backend = executor.NewHostBackend(executor.HostBackendConfig{
-		Binaries: cfg.Binaries, AgentNice: cfg.AgentNice, MaxAgents: cfg.MaxAgents, Running: cfg.RunningDir, Sessions: cfg.SessionsDir, Temporary: cfg.TmpDir,
-	})
 	r.maxAgents = cfg.MaxAgents
 	r.reg = cfg.Reg
 
@@ -441,11 +427,6 @@ func (r *Runner) Prompts() *prompts.Manager {
 // MaxAgents returns how many agents run at once in the whole server, 0 for any
 // number.
 func (r *Runner) MaxAgents() int { return r.maxAgents }
-
-// SandboxBackend returns the backend that starts the agents.
-func (r *Runner) SandboxBackend() executor.Backend {
-	return r.backend
-}
 
 // StopAgents asks the agents that work on the task to end. It does nothing
 // when none runs. A task that is still in progress then goes on with the

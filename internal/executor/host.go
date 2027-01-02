@@ -16,6 +16,7 @@ import (
 	"syscall"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
@@ -28,8 +29,12 @@ import (
 type HostBackendConfig struct {
 	// Binaries are the places of programs that are not looked for in PATH.
 	Binaries harness.Binaries
+	// EnvFile is the file with the settings, which an agent gets as variables. When it is gone at the
+	// start of an agent, DefaultEnvFile is read in its place: ENV_FILE can name one among the
+	// temporary files, which the system removes after some idle days.
+	EnvFile, DefaultEnvFile string
 	// AgentNice is the niceness applied to launched agent processes so they and
-	// their tool subprocesses yield CPU to the foreground. 0 ⇒ DefaultAgentNice;
+	// their tool subprocesses yield CPU to the foreground. 0 ⇒ constants.DefaultAgentNice;
 	// a negative value disables throttling. See applyAgentPriority.
 	AgentNice int
 	// MaxAgents caps the number of agent processes that may run concurrently
@@ -49,14 +54,11 @@ type HostBackendConfig struct {
 	Temporary string
 }
 
-// DefaultAgentNice is the niceness used when HostBackendConfig.AgentNice is unset
-// (zero). Lowered enough that agent work yields to interactive foreground apps
-// without being fully starved.
-const DefaultAgentNice = 10
-
 // HostBackend runs agents as processes of this computer.
 type HostBackend struct {
 	binaries  harness.Binaries
+	envFile   string        // see HostBackendConfig.EnvFile
+	usualFile string        // see HostBackendConfig.DefaultEnvFile
 	agentNice int           // resolved niceness passed to applyAgentPriority (0 ⇒ disabled)
 	agentSem  chan struct{} // global concurrency budget; nil ⇒ unlimited
 	running   string        // see HostBackendConfig.Running
@@ -75,7 +77,7 @@ func NewHostBackend(cfg HostBackendConfig) *HostBackend {
 	nice := cfg.AgentNice
 	switch {
 	case nice == 0:
-		nice = DefaultAgentNice
+		nice = constants.DefaultAgentNice
 	case nice < 0:
 		nice = 0
 	}
@@ -85,6 +87,8 @@ func NewHostBackend(cfg HostBackendConfig) *HostBackend {
 	}
 	return &HostBackend{
 		binaries:  cfg.Binaries,
+		envFile:   cfg.EnvFile,
+		usualFile: cfg.DefaultEnvFile,
 		agentNice: nice,
 		agentSem:  sem,
 		running:   cfg.Running,
@@ -132,6 +136,16 @@ func (b *HostBackend) Launch(ctx context.Context, spec Spec) (Handle, error) {
 	if err != nil {
 		return nil, err
 	}
+	if spec.Permission == harness.PermissionNone {
+		empty, remove, err := b.emptyFolder()
+		if err != nil {
+			release()
+			return nil, err
+		}
+		spec.Cwd, spec.Room = empty, ""
+		free := release
+		release = func() { remove(); free() }
+	}
 	if login, ok := harness.LoginOf(spec.Harness); ok {
 		spec.Address = login.AddressIn(env)
 	}
@@ -159,6 +173,20 @@ func (b *HostBackend) Launch(ctx context.Context, spec Spec) (Handle, error) {
 		return nil, err
 	}
 	return handle, nil
+}
+
+// emptyFolder makes a folder for an agent that has all it needs in its prompt. In any other
+// one it would read the instructions for agents that lie there.
+func (b *HostBackend) emptyFolder() (folder string, remove func(), err error) {
+	folder, err = os.MkdirTemp(b.temporary, "wallfacer-answer-*")
+	if err != nil {
+		return "", nil, fmt.Errorf("make an empty folder for the agent: %w", err)
+	}
+	return folder, func() {
+		if err := os.RemoveAll(folder); err != nil {
+			logger.Runner.Warn("the empty folder of an agent stays", "folder", folder, "error", err)
+		}
+	}, nil
 }
 
 // writePrompt writes the file of a command that has one into dir, which only this person can read,
@@ -196,7 +224,7 @@ const outputGrace = 2 * time.Second
 // start runs bin and follows it to its end. over is called then, and not when it cannot run.
 func (b *HostBackend) start(ctx context.Context, spec Spec, bin string, command harness.Command, env []string, over func()) (*hostHandle, error) {
 	h := &hostHandle{
-		name: spec.Name, taskID: spec.Labels["wallfacer.task.id"],
+		name: spec.Name, task: spec.Task,
 		cmd: exec.CommandContext(ctx, bin, command.Args...), stdout: newStream(), stderr: newStream(), done: make(chan struct{}),
 	}
 	h.cmd.Env, h.cmd.Dir, h.cmd.Stdin = env, spec.Cwd, command.Input
@@ -252,17 +280,39 @@ func exitOf(cmd *exec.Cmd, err error) (int, error) {
 	return 0, nil
 }
 
-// buildChildEnv returns os.Environ() with the values of spec.EnvFile or spec.Settings merged
+// settings returns the values of the settings file as they are now.
+func (b *HostBackend) settings() (map[string]string, error) {
+	file := b.envFile
+	if file == "" {
+		return nil, nil
+	}
+	if !isFile(file) && isFile(b.usualFile) {
+		logger.Runner.Warn("the settings file is gone; the agent gets the settings of the usual one", "file", file, "usual", b.usualFile)
+		file = b.usualFile
+	}
+	settings, err := envconfig.ReadRaw(file)
+	if err != nil {
+		return nil, fmt.Errorf("host backend: read credentials: %w", err)
+	}
+	return settings, nil
+}
+
+func isFile(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && !info.IsDir()
+}
+
+// buildChildEnv returns os.Environ() with the settings of the computer or spec.Settings merged
 // in and spec.Env overlaid on top. spec.Env wins on collision. Of what its program could get in
 // to an account with, it has only what [harness.Login.By] decides on. The secrets of the
 // server itself are in neither, see [envconfig.IsOwnSecret].
 func (b *HostBackend) buildChildEnv(ctx context.Context, spec Spec, bin string) ([]string, error) {
 	env := os.Environ()
 	settings := spec.Settings
-	if spec.EnvFile != "" {
+	if settings == nil {
 		var err error
-		if settings, err = envconfig.ReadRaw(spec.EnvFile); err != nil {
-			return nil, fmt.Errorf("host backend: read credentials: %w", err)
+		if settings, err = b.settings(); err != nil {
+			return nil, err
 		}
 	}
 	login, signsIn := harness.LoginOf(spec.Harness)
@@ -293,7 +343,7 @@ func (b *HostBackend) List(_ context.Context) ([]Process, error) {
 
 	out := make([]Process, 0, len(b.procs))
 	for name, h := range b.procs {
-		out = append(out, Process{Name: name, TaskID: h.taskID})
+		out = append(out, Process{Name: name, Task: h.task})
 	}
 	return out, nil
 }
@@ -318,7 +368,7 @@ type hostHandle struct {
 	record *Record // nil where processes have no marks
 	stdout *stream
 	stderr *stream
-	taskID string
+	task   string
 
 	killOnce sync.Once     // ensures SIGTERM→SIGKILL escalation runs at most once
 	done     chan struct{} // closed when the process has ended and code and err are set

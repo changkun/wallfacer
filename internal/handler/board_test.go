@@ -9,9 +9,12 @@ import (
 	"latere.ai/x/pkg/metrics"
 
 	"latere.ai/x/wallfacer/internal/core"
+	"latere.ai/x/wallfacer/internal/executor"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
+	"latere.ai/x/wallfacer/internal/workspace"
 	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
 
@@ -23,6 +26,18 @@ import (
 func newHandler(t testing.TB, s *store.Store, r runner.Interface, configDir string, workspaces []string, reg *metrics.Registry) *Board {
 	t.Helper()
 	return openTestBoard(t, NewHandler(core.New(workspacetest.One(t, configDir, s, workspaces...), r, configDir, reg)), workspacetest.ID)
+}
+
+// newHandlerAsking is newHandler with agents for the chats.
+func newHandlerAsking(t testing.TB, s *store.Store, r runner.Interface, configDir string, workspaces []string, agents executor.Backend) *Board {
+	t.Helper()
+	return openTestBoard(t, NewHandler(core.New(answeredBy(workspacetest.One(t, configDir, s, workspaces...), agents), r, configDir, nil)), workspacetest.ID)
+}
+
+// answeredBy has the agents of the workspaces be those of a test.
+func answeredBy(m *workspace.Manager, agents executor.Backend) *workspace.Manager {
+	m.Code = computer.With(agents)
+	return m
 }
 
 // openTestBoard returns the board of a workspace, which stays open until the test

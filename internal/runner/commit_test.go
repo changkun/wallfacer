@@ -276,8 +276,8 @@ func TestGenerateCommitMessageRespectsCallerContext(t *testing.T) {
 	}()
 
 	WaitUntil(t, "the agent runs", func() bool {
-		infos, err := runner.ListProcesses()
-		return err == nil && len(infos) == 1
+		running, err := runner.place.Running(t.Context())
+		return err == nil && len(running) == 1
 	})
 	cancel()
 

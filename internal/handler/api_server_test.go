@@ -38,6 +38,7 @@ import (
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/look"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
@@ -148,6 +149,18 @@ func (b *brittleBackend) isSet(flag *bool) bool {
 	return *flag
 }
 
+// testAgents answer the chats of an api once a test has given them a backend.
+type testAgents struct{ executor.Backend }
+
+func (a *testAgents) Launch(ctx context.Context, s executor.Spec) (executor.Handle, error) {
+	if a.Backend == nil {
+		return nil, errors.New("the test has no agents")
+	}
+	return a.Backend.Launch(ctx, s)
+}
+
+func (*testAgents) List(context.Context) ([]executor.Process, error) { return nil, nil }
+
 // agentRun is what a stubRunner was asked to start for a task.
 type agentRun struct{ prompt, session string }
 
@@ -157,7 +170,6 @@ type stubRunner struct {
 
 	takeOutErr  error
 	settleErr   error
-	containers  []executor.Process
 	circuitOpen atomic.Bool
 	circuitTry  bool // open, with one launch allowed
 
@@ -316,8 +328,6 @@ func (r *stubRunner) FlowsRegistry() *flow.Registry {
 	return found
 }
 
-func (r *stubRunner) ListProcesses() ([]executor.Process, error) { return r.containers, nil }
-
 func (r *stubRunner) LaunchBreakerAllow() bool { return !r.circuitOpen.Load() }
 func (r *stubRunner) LaunchBreakerOpen() bool  { return r.circuitOpen.Load() || r.circuitTry }
 
@@ -327,15 +337,16 @@ func (r *stubRunner) started() int { return len(r.RunCalls()) + len(r.Landing())
 // api is a server without a network: a handler behind the real router, a store
 // that can be made to fail and a runner that starts nothing.
 type api struct {
-	stop func() // ends the automation, nil while there is none
-	app  *core.App
-	mux  http.Handler
-	s    *store.Store
-	b    *brittleBackend
-	r    *stubRunner
-	user *auth.Identity // signed-in caller, if any
-	m    *workspace.Manager
-	ws   string // id of the workspace that the requests are about
+	stop   func() // ends the automation, nil while there is none
+	app    *core.App
+	mux    http.Handler
+	s      *store.Store
+	b      *brittleBackend
+	r      *stubRunner
+	user   *auth.Identity // signed-in caller, if any
+	agents testAgents
+	m      *workspace.Manager
+	ws     string // id of the workspace that the requests are about
 
 	env    string // path of the settings file
 	config string // folder of the workspace registry
@@ -437,6 +448,7 @@ func buildAPI(t *testing.T, s *store.Store, folders []string) *api {
 
 func (a *api) start(t *testing.T, workspaces *workspace.Manager) {
 	t.Helper()
+	workspaces.Code = computer.With(&a.agents)
 	a.m, a.r.workspaces = workspaces, workspaces
 	a.env = filepath.Join(t.TempDir(), ".env")
 	must(t, os.WriteFile(a.env, nil, 0o600))

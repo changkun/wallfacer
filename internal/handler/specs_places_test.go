@@ -75,7 +75,7 @@ type planner struct {
 func newPlanner(t *testing.T, folders ...string) planner {
 	t.Helper()
 	p := planner{newManagedAPI(t, folders...), &specWriter{}}
-	p.r.Backend = p.agent
+	p.agents.Backend = p.agent
 	return p
 }
 

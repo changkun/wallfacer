@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/store"
@@ -27,7 +28,7 @@ import (
 // Supported modes:
 //   - "simple": write WALLFACER_FAKE_DIR/output.txt to stdout, exit with WALLFACER_FAKE_EXIT
 //   - "stateful": counter-based; output out<N>.txt (or last.txt), increment counter. An
-//     agent whose activity is not in of.txt outputs last.txt
+//     agent that is none of those in of.txt, by its name, outputs last.txt
 func runFakeCmd(mode string) {
 	dir := os.Getenv("WALLFACER_FAKE_DIR")
 	exitCode, _ := strconv.Atoi(os.Getenv("WALLFACER_FAKE_EXIT"))
@@ -42,8 +43,9 @@ func runFakeCmd(mode string) {
 		// Launches can overlap, and one that takes an output takes it from the
 		// others.
 		outFile := filepath.Join(dir, "last.txt")
-		of := readFakeFile(filepath.Join(dir, "of.txt"))
-		takes := slices.Contains(strings.Fields(string(of)), os.Getenv("WALLFACER_FAKE_ACTIVITY"))
+		takes := slices.ContainsFunc(strings.Fields(string(readFakeFile(filepath.Join(dir, "of.txt")))), func(of string) bool {
+			return strings.HasPrefix(os.Getenv("WALLFACER_FAKE_NAME"), "wallfacer-"+of+"-")
+		})
 		for i := 0; takes; i++ {
 			next, taken := filepath.Join(dir, fmt.Sprintf("out%d.txt", i)), filepath.Join(dir, fmt.Sprintf("taken%d.txt", i))
 			if _, err := os.Stat(taken); err == nil {
@@ -124,7 +126,7 @@ func (b cmdBackend) Launch(ctx context.Context, spec executor.Spec) (executor.Ha
 	env := map[string]string{}
 	maps.Copy(env, spec.Env)
 	maps.Copy(env, b.env)
-	env["WALLFACER_FAKE_ACTIVITY"] = spec.Labels["wallfacer.task.activity"]
+	env["WALLFACER_FAKE_NAME"] = spec.Name
 	spec.Env = env
 	return b.Backend.Launch(ctx, spec)
 }
@@ -148,15 +150,15 @@ func fakeCmdScript(t *testing.T, output string, exitCode int) agentCmd {
 
 // fakeStatefulCmd is an agent that writes the next of the outputs at each
 // launch, and the last one from then on. They are for the agents that do a task
-// and test it, unless other activities are named. An agent for anything else, as
+// and test it, unless others are named. An agent for anything else, as
 // the summary that is written at the same time, writes the last one and takes none.
-func fakeStatefulCmd(t *testing.T, outputs []string, of ...store.SandboxActivity) agentCmd {
+func fakeStatefulCmd(t *testing.T, outputs []string, of ...string) agentCmd {
 	t.Helper()
 	dir := t.TempDir()
 	if len(of) == 0 {
-		of = []store.SandboxActivity{store.SandboxActivityImplementation, store.SandboxActivityTesting}
+		of = []string{agents.Implementation.Slug, string(store.SandboxActivityTesting)}
 	}
-	writeFakeFile(t, dir, "of.txt", strings.Trim(fmt.Sprint(of), "[]"))
+	writeFakeFile(t, dir, "of.txt", strings.Join(of, " "))
 	for i, o := range outputs {
 		writeFakeFile(t, dir, fmt.Sprintf("out%d.txt", i), o)
 	}

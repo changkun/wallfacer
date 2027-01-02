@@ -15,6 +15,7 @@ import (
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/hookfile"
 	"latere.ai/x/wallfacer/internal/linear"
+	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/notice"
 	"latere.ai/x/wallfacer/internal/pkg/bell"
 	"latere.ai/x/wallfacer/internal/pkg/inflight"
@@ -106,6 +107,16 @@ func (a *App) CommandRegistry() *agentsession.CommandRegistry { return a.command
 
 // SignIns returns the sign-ins to the programs that run models.
 func (a *App) SignIns() *programlogin.Desk { return a.signIns }
+
+// RunningAgents returns the agents that work now, for all workspaces. When the place cannot tell,
+// there are none.
+func (a *App) RunningAgents(ctx context.Context) []place.Running {
+	running, err := a.place.Running(ctx)
+	if err != nil {
+		logger.Core.Warn("which agents work is not known", "error", err)
+	}
+	return running
+}
 
 // New returns the app with the workspaces that the manager has, whose code is in this place. It
 // opens none of them.

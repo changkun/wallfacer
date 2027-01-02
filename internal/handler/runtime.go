@@ -58,7 +58,7 @@ func (h *Handler) GetRuntimeStatus(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	agents, _ := h.Runner.ListProcesses() // an error counts as none
+	agents := h.RunningAgents(r.Context())
 	reply.JSON(w, http.StatusOK, runtimeStatusResponse{
 		Goroutines:       goroutines,
 		GoGoroutineCount: runtime.NumGoroutine(),

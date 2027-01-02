@@ -8,6 +8,7 @@ package executor
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -22,8 +23,8 @@ import (
 func TestHostKeyringCredentialsRefreshBetweenLaunches(t *testing.T) {
 	keyring.MockInit()
 	bin := buildFakeAgent(t, "fakeagent")
-	b := NewHostBackend(HostBackendConfig{AgentNice: -1, Binaries: harness.Binaries{harness.Claude: bin, harness.Codex: bin, harness.OpenCode: bin}})
 	path := filepath.Join(t.TempDir(), ".env")
+	b := NewHostBackend(HostBackendConfig{AgentNice: -1, EnvFile: path, Binaries: harness.Binaries{harness.Claude: bin, harness.Codex: bin, harness.OpenCode: bin}})
 	if err := os.WriteFile(path, []byte("ANTHROPIC_API_KEY=first-secret\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -31,7 +32,7 @@ func TestHostKeyringCredentialsRefreshBetweenLaunches(t *testing.T) {
 	if err := envconfig.Update(path, envconfig.Updates{SecretStore: &mode}); err != nil {
 		t.Fatal(err)
 	}
-	spec := Spec{Name: "secret-refresh", EnvFile: path, Harness: harness.Claude, Prompt: "hi", Cwd: t.TempDir()}
+	spec := Spec{Name: "secret-refresh", Harness: harness.Claude, Prompt: "hi", Cwd: t.TempDir()}
 	for _, token := range []string{"first-secret", "second-secret"} {
 		if err := envconfig.Update(path, envconfig.Updates{APIKey: &token}); err != nil {
 			t.Fatal(err)
@@ -72,8 +73,8 @@ func TestAnAgentGetsNoSecretOfTheServer(t *testing.T) {
 	}
 	for _, id := range harness.All() {
 		t.Run(string(id), func(t *testing.T) {
-			b := NewHostBackend(HostBackendConfig{AgentNice: -1, Sessions: t.TempDir(), Binaries: harness.Binaries{id: bin}})
-			h, err := b.Launch(t.Context(), Spec{Name: "environment", EnvFile: settings, Harness: id, Prompt: "hi", Cwd: t.TempDir()})
+			b := NewHostBackend(HostBackendConfig{AgentNice: -1, EnvFile: settings, Sessions: t.TempDir(), Binaries: harness.Binaries{id: bin}})
+			h, err := b.Launch(t.Context(), Spec{Name: "environment", Harness: id, Prompt: "hi", Cwd: t.TempDir()})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -94,5 +95,43 @@ func TestAnAgentGetsNoSecretOfTheServer(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// ENV_FILE can name a file among the temporary ones, which the system removes after some idle days. An
+// agent that starts then, as that of a schedule, gets the usual settings.
+func TestSettingsFileThatIsGone(t *testing.T) {
+	bin := buildFakeAgent(t, "fakeagent")
+	usual, gone := filepath.Join(t.TempDir(), ".env"), filepath.Join(t.TempDir(), "gone")
+	if err := os.WriteFile(usual, []byte("FAKEAGENT_A=usual\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	named := filepath.Join(t.TempDir(), "named")
+	if err := os.WriteFile(named, []byte("FAKEAGENT_A=named\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name, file, usual string
+		entered           map[string]string
+		want              any // nil for nothing
+	}{
+		{"the file is there", named, usual, nil, "named"},
+		{"the file is gone", gone, usual, nil, "usual"},
+		{"without a file", "", usual, nil, nil},
+		{"settings that are tried", named, usual, map[string]string{"FAKEAGENT_A": "entered"}, "entered"},
+		{"none of them are tried", named, usual, map[string]string{}, nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			b := NewHostBackend(HostBackendConfig{AgentNice: -1, EnvFile: c.file, DefaultEnvFile: c.usual, Binaries: harness.Binaries{harness.Claude: bin}})
+			said := launchAndDrain(t, b, Spec{Name: "settings", Harness: harness.Claude, Settings: c.entered, Prompt: "hi", Cwd: t.TempDir()})
+			echo, _ := said["env_echo"].(map[string]any)
+			if got := echo["FAKEAGENT_A"]; got != c.want {
+				t.Errorf("the agent has %v, want %v", got, c.want)
+			}
+		})
+	}
+	both := NewHostBackend(HostBackendConfig{EnvFile: gone, DefaultEnvFile: gone + "-too", Binaries: harness.Binaries{harness.Claude: bin}})
+	if _, err := both.Launch(t.Context(), Spec{Name: "settings", Harness: harness.Claude, Prompt: "hi", Cwd: t.TempDir()}); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("without any settings file the agent starts: %v", err)
 	}
 }

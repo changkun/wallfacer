@@ -13,6 +13,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
@@ -326,7 +327,7 @@ func TestGenerateOversightReportsAFailedOutputListing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := NewRunner(s, RunnerConfig{AgentNice: -1, WorktreesDir: t.TempDir()})
+	r := NewRunner(s, RunnerConfig{WorktreesDir: t.TempDir()})
 	t.Cleanup(r.Shutdown)
 
 	task, err := s.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "Add feature X"})
@@ -414,7 +415,7 @@ func TestGenerateOversightAgentError(t *testing.T) {
 func TestGenerateOversightFallsBackToCodexOnTokenLimit(t *testing.T) {
 	t.Parallel()
 	tokenLimit := `{"result":"rate limit exceeded: token limit reached","session_id":"s1","stop_reason":"end_turn","is_error":true,"total_cost_usd":0.001}`
-	cmd := fakeStatefulCmd(t, []string{tokenLimit, oversightOutputWithUsage}, store.SandboxActivityOversight)
+	cmd := fakeStatefulCmd(t, []string{tokenLimit, oversightOutputWithUsage}, agents.Oversight.Slug)
 	s, r := setupRunnerWithCmd(t, nil, cmd)
 	withOpenAI(t, r)
 	ctx := context.Background()

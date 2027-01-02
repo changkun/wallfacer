@@ -257,7 +257,7 @@ func TestEdge_StopARunningTask(t *testing.T) {
 	b.StopAgents(task.ID) // Nothing runs yet, so nothing happens.
 	b.RunBackground(task.ID)
 	runner.WaitUntil(t, "the agent runs", func() bool { return len(b.running()) == 1 && b.TaskLogReader(task.ID) != nil })
-	if got := b.running()[0].TaskID; got != task.ID.String() {
+	if got := b.running()[0].Task; got != task.ID.String() {
 		t.Errorf("listed for task %q, want %s", got, task.ID)
 	}
 	if got := strings.Join(b.PendingGoroutines(), " "); !strings.Contains(got, task.ID.String()[:8]) {

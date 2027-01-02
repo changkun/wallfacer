@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/executor"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
@@ -28,7 +30,10 @@ func Real(t testing.TB) (*store.Store, *runner.Runner) {
 		t.Fatal(err)
 	}
 	t.Cleanup(s.WaitCompaction)
-	r := runner.NewRunner(s, runner.RunnerConfig{WorktreesDir: worktrees, AgentNice: -1, EnvFile: settings, Binaries: Programs()})
+	r := runner.NewRunner(s, runner.RunnerConfig{
+		Code:         computer.With(executor.NewHostBackend(executor.HostBackendConfig{EnvFile: settings, Binaries: Programs()})),
+		WorktreesDir: worktrees, EnvFile: settings, Binaries: Programs(),
+	})
 	t.Cleanup(r.Shutdown)
 	return s, r
 }

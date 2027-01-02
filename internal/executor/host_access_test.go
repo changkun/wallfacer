@@ -18,7 +18,6 @@ import (
 // programs. It must not decide against what the person has chosen in the settings.
 func TestWhatAnAgentGetsInWith(t *testing.T) {
 	bin := buildFakeAgent(t, "fakeagent")
-	b := NewHostBackend(HostBackendConfig{AgentNice: -1, Binaries: harness.Binaries{harness.Claude: bin, harness.Codex: bin}})
 	const elsewhere = "ANTHROPIC_BASE_URL=https://ai.example.com\n"
 	for name, c := range map[string]struct {
 		on       harness.ID
@@ -78,7 +77,8 @@ func TestWhatAnAgentGetsInWith(t *testing.T) {
 			if err := os.WriteFile(path, []byte(c.settings), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			spec := Spec{Name: "access", EnvFile: path, Harness: c.on, Prompt: "hi", Cwd: t.TempDir()}
+			b := NewHostBackend(HostBackendConfig{AgentNice: -1, EnvFile: path, Binaries: harness.Binaries{harness.Claude: bin, harness.Codex: bin}})
+			spec := Spec{Name: "access", Harness: c.on, Prompt: "hi", Cwd: t.TempDir()}
 			var said map[string]any
 			if c.on == harness.Codex {
 				lines, _ := launchCodexAndDrain(t, b, spec)
@@ -103,8 +103,8 @@ func TestWhatAnAgentGetsInWith(t *testing.T) {
 // Codex reads the address of the API from no variable.
 func TestCodexGetsTheAddressOfTheSettings(t *testing.T) {
 	bin := buildFakeAgent(t, "codex")
-	b := NewHostBackend(HostBackendConfig{AgentNice: -1, Binaries: harness.Binaries{harness.Codex: bin}})
 	path := filepath.Join(t.TempDir(), ".env")
+	b := NewHostBackend(HostBackendConfig{AgentNice: -1, EnvFile: path, Binaries: harness.Binaries{harness.Codex: bin}})
 	for settings, want := range map[string]string{
 		"OPENAI_BASE_URL=https://ai.example.com/v1\n": `openai_base_url="https://ai.example.com/v1"`,
 		"": "",
@@ -112,7 +112,7 @@ func TestCodexGetsTheAddressOfTheSettings(t *testing.T) {
 		if err := os.WriteFile(path, []byte(settings), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		lines, _ := launchCodexAndDrain(t, b, Spec{Name: "address", EnvFile: path, Harness: harness.Codex, Prompt: "hi", Cwd: t.TempDir()})
+		lines, _ := launchCodexAndDrain(t, b, Spec{Name: "address", Harness: harness.Codex, Prompt: "hi", Cwd: t.TempDir()})
 		if got := lines[0]["config"]; got != want {
 			t.Errorf("with %q codex gets the setting %q, want %q", settings, got, want)
 		}

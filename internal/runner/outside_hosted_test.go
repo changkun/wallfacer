@@ -25,7 +25,6 @@ import (
 func atLatere(is harness.Hosted) func(*runner.RunnerConfig) {
 	return func(c *runner.RunnerConfig) {
 		c.Hosted = func() harness.Hosted { return is }
-		c.SessionsDir = filepath.Join(filepath.Dir(c.EnvFile), "sessions")
 		c.Binaries[harness.Topos] = c.Binaries[harness.Claude]
 	}
 }

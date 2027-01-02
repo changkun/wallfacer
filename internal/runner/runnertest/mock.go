@@ -18,7 +18,6 @@ import (
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/atwork"
 	"latere.ai/x/wallfacer/internal/envconfig"
-	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/harness"
@@ -44,9 +43,8 @@ type MockRunner struct {
 
 	// Configuration fields — set these before calling NewHandler.
 	EnvFilePath string
-	AgentLimit  int              // what MaxAgents returns
-	Backend     executor.Backend // starts the agents of the chats
-	HookLive    *livelog.Log     // what the hook prints that runs
+	AgentLimit  int          // what MaxAgents returns
+	HookLive    *livelog.Log // what the hook prints that runs
 
 	// Recorded call arguments (mutex-protected for race-safety).
 	RunBackgroundCalls    []uuid.UUID
@@ -444,9 +442,6 @@ func (m *MockRunner) CleanupWorktrees(taskID uuid.UUID, _ map[string]string, _ s
 	m.mu.Unlock()
 }
 
-// ListProcesses returns an empty list.
-func (m *MockRunner) ListProcesses() ([]executor.Process, error) { return nil, nil }
-
 // BoardForChat names the project in place of the tasks.
 func (m *MockRunner) BoardForChat(_ context.Context, _, project string) ([]byte, error) {
 	return []byte(`{"project":"` + project + `"}`), nil
@@ -487,9 +482,6 @@ func (m *MockRunner) AtWork() *atwork.Agents {
 
 // MaxAgents returns AgentLimit.
 func (m *MockRunner) MaxAgents() int { return m.AgentLimit }
-
-// SandboxBackend returns Backend.
-func (m *MockRunner) SandboxBackend() executor.Backend { return m.Backend }
 
 // LaunchBreakerAllow always returns true in the mock.
 func (m *MockRunner) LaunchBreakerAllow() bool { return true }

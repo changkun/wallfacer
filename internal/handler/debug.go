@@ -55,10 +55,10 @@ func (h *Handler) Health(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	running, _ := h.Runner.ListProcesses() // an error counts as none
+	running := h.RunningAgents(r.Context())
 	runningItems := make([]runningAgent, 0)
 	for _, c := range running {
-		runningItems = append(runningItems, runningAgent{TaskID: c.TaskID, Name: c.Name})
+		runningItems = append(runningItems, runningAgent{TaskID: c.Task, Name: c.Name})
 	}
 
 	resp := healthResponse{

@@ -55,7 +55,6 @@ func setupTestRunner(t *testing.T, workspaces []string) (*store.Store, *Runner) 
 	}
 
 	runner := NewRunner(s, RunnerConfig{
-		AgentNice:    -1, // fake agents must not depend on OS background scheduling
 		EnvFile:      "",
 		Workspaces:   workspaces,
 		WorktreesDir: worktreesDir,

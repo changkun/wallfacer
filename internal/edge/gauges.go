@@ -36,11 +36,11 @@ func registerMetrics(reg *metrics.Registry, wsMgr *workspace.Manager, r *runner.
 	reg.Gauge("wallfacer_running_containers",
 		"Number of agent processes that run now.",
 		single(func() float64 {
-			processes, err := r.ListProcesses()
+			running, err := wsMgr.Code.Running(context.Background())
 			if err != nil {
 				return 0
 			}
-			return float64(len(processes))
+			return float64(len(running))
 		}))
 	reg.Gauge("wallfacer_background_goroutines",
 		"Number of outstanding background goroutines tracked by the runner.",

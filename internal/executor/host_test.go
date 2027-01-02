@@ -10,6 +10,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -116,9 +117,8 @@ func TestHostBackend_Launch_Argv(t *testing.T) {
 
 func TestHostBackend_Launch_EnvMerge(t *testing.T) {
 	bin := buildFakeAgent(t, "fakeagent")
-	b := NewHostBackend(HostBackendConfig{AgentNice: -1, Binaries: harness.Binaries{harness.Claude: bin, harness.Codex: bin}})
-
 	envFile := filepath.Join(t.TempDir(), ".env")
+	b := NewHostBackend(HostBackendConfig{AgentNice: -1, EnvFile: envFile, Binaries: harness.Binaries{harness.Claude: bin, harness.Codex: bin}})
 	// A=1 from file; B=2 from file but overridden by spec.Env to 3; C=4 only in spec.Env.
 	if err := os.WriteFile(envFile, []byte("FAKEAGENT_A=1\nFAKEAGENT_B=2\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -127,7 +127,6 @@ func TestHostBackend_Launch_EnvMerge(t *testing.T) {
 	spec := Spec{
 		Name:    "wallfacer-test-envmerge",
 		Harness: harness.Claude,
-		EnvFile: envFile,
 		Env:     map[string]string{"FAKEAGENT_B": "3", "FAKEAGENT_C": "4"},
 		Prompt:  "hi",
 		Cwd:     t.TempDir(),
@@ -189,5 +188,36 @@ func TestWhatIsNotLaunched(t *testing.T) {
 		if _, err := b.Launch(t.Context(), c.spec); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v, want %q", name, err, c.want)
 		}
+	}
+}
+
+// An agent that only answers finds nothing in its folder, also no instructions for agents, and
+// leaves none behind.
+func TestAnAgentWithoutToolsWorksInAnEmptyFolder(t *testing.T) {
+	temporary, elsewhere := t.TempDir(), t.TempDir()
+	b := NewHostBackend(HostBackendConfig{AgentNice: -1, MaxAgents: 1, Temporary: temporary, Binaries: harness.Binaries{harness.Claude: buildFakeAgent(t, "fakeagent")}})
+	spec := Spec{Name: "answer", Harness: harness.Claude, Prompt: "hi", Cwd: elsewhere, Permission: harness.PermissionNone}
+	cwd, _ := launchAndDrain(t, b, spec)["cwd"].(string)
+	in, err := filepath.EvalSymlinks(temporary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := filepath.EvalSymlinks(filepath.Dir(cwd)); err != nil || got != in {
+		t.Errorf("it works in %q, want a folder in %q", cwd, temporary)
+	}
+	if left, err := os.ReadDir(temporary); err != nil || len(left) > 0 {
+		t.Errorf("it leaves %v (%v)", left, err)
+	}
+
+	// Where no folder can be made it does not start, and the next one does not wait for it.
+	if err := os.RemoveAll(temporary); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.Launch(t.Context(), spec); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("without a folder it starts: %v", err)
+	}
+	spec.Permission = harness.PermissionReadOnly
+	if got := launchAndDrain(t, b, spec)["cwd"]; got == nil {
+		t.Error("the next agent did not start")
 	}
 }

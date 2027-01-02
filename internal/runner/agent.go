@@ -5,17 +5,14 @@ package runner
 
 import (
 	"bytes"
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"io"
 	"maps"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -25,12 +22,11 @@ import (
 
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/atwork"
-	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/material"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // AgentRole is the descriptor of a role in the agents catalog.
@@ -67,8 +63,8 @@ type runAgentOpts struct {
 	NoHelpers bool
 	// Live gets the output while the agent prints it, and Events what it does.
 	Live, Events io.Writer
-	// Launched is called with every process that is started.
-	Launched func(executor.Handle)
+	// Launched is called for every agent that works, with what asks it to end.
+	Launched func(stop func())
 	// Meter gets for how long the agent works and what it uses.
 	Meter *meter
 	// Breaker keeps the agent from starting while launches keep failing.
@@ -112,7 +108,6 @@ func (r *Runner) runAgent(ctx context.Context, role AgentRole, task *store.Task,
 		prompt:   preamble + prompt,
 		session:  opts.Session,
 		env:      opts.Env,
-		labels:   map[string]string{},
 		live:     opts.Live,
 		events:   opts.Events,
 		launched: opts.Launched,
@@ -134,7 +129,6 @@ func (r *Runner) runAgent(ctx context.Context, role AgentRole, task *store.Task,
 	if task != nil {
 		owner = task.ID
 		run.at = r.pieceOf(task.ID)
-		run.labels["wallfacer.task.prompt"] = sanitize.Truncate(prompt, 80)
 	}
 	if binding.Workspace {
 		run.dir = r.homeOf(owner).workDir(opts.Worktrees)
@@ -267,10 +261,9 @@ type agentRun struct {
 	writable []string // see harness.Request
 	single   bool     // starts no agents of its program's own
 	env      map[string]string
-	labels   map[string]string
 	live     io.Writer
 	events   io.Writer
-	launched func(executor.Handle)
+	launched func(stop func())
 	shift    *shift
 	breaker  *circuitbreaker.Breaker
 }
@@ -293,7 +286,7 @@ func (r *Runner) material() (*material.Folder, func()) {
 }
 
 // runOn runs the agent on a pick and returns when it has ended. The error
-// is one of those in failures.go, the context's, or that of a launch.
+// is one of those in failures.go, the context's, or why it did not start.
 func (r *Runner) runOn(ctx context.Context, on harness.Pick, run agentRun) (*agentResult, error) {
 	if err := run.computer.Allows(on); err != nil {
 		return nil, fmt.Errorf("%s: %w", run.role, err)
@@ -301,21 +294,45 @@ func (r *Runner) runOn(ctx context.Context, on harness.Pick, run agentRun) (*age
 	if h, ok := harness.Lookup(on.Harness); ok && !h.Can().Resume && run.fresh != "" {
 		run.prompt, run.session = run.fresh, ""
 	}
-	if run.need.Toolless {
-		empty, remove, err := r.emptyFolder()
-		if err != nil {
-			return nil, err
-		}
-		defer remove()
-		run.dir = empty
-	}
 	if run.breaker != nil && !run.breaker.Allow() {
 		return nil, fmt.Errorf("%s: circuit breaker open: agents could not be started several times in a row", run.role)
 	}
 	ctx, end := context.WithCancelCause(ctx)
 	defer end(nil)
-	handle, err := r.backend.Launch(ctx, r.processSpec(on, run))
-	if err != nil {
+
+	var stdout, stderr, events bytes.Buffer
+	agent := harness.Follow(on.Harness, tee(&events, run.events))
+	if run.live == nil {
+		run.live = io.Discard
+	}
+	said, warned := &lineWriter{to: run.live}, &lineWriter{to: run.live}
+	heard := &silence{limit: r.silence, end: end}
+	defer heard.stop()
+	var work *atwork.Work
+	defer func() {
+		if work != nil {
+			work.End()
+		}
+	}()
+	code, err := r.place.Ask(ctx, r.placeRun(on, run), place.Told{
+		Agent: agent,
+		// From here on, because an agent can wait for others to end before it works.
+		Began: func(stop func()) {
+			if run.breaker != nil {
+				run.breaker.RecordSuccess()
+			}
+			if run.launched != nil {
+				run.launched(stop)
+			}
+			run.shift.begin()
+			work = r.atWork.Begin(run.at, run.activity)
+			heard.begin()
+			agent.Heard = hearing(agent, run.shift, work, run.copies)
+		},
+		Stdout: io.MultiWriter(&stdout, heard, said),
+		Stderr: io.MultiWriter(&stderr, heard, warned),
+	})
+	if _, ok := errors.AsType[*place.NotStarted](err); ok {
 		switch {
 		case run.breaker == nil:
 		case ctx.Err() != nil: // a run that was stopped says nothing about launches
@@ -325,133 +342,80 @@ func (r *Runner) runOn(ctx context.Context, on harness.Pick, run agentRun) (*age
 		}
 		return nil, fmt.Errorf("launch the %s agent: %w", run.role, err)
 	}
-	if run.breaker != nil {
-		run.breaker.RecordSuccess()
-	}
-	if run.launched != nil {
-		run.launched(handle)
-	}
-	run.shift.begin()
-	work := r.atWork.Begin(run.at, run.activity)
-	defer work.End()
+	said.flush()
+	warned.flush()
 
-	heard := hear(r.silence, end) // from here on, because the launch waits for a free place
-	defer heard.stop()
-
-	res := &agentResult{}
-	var events bytes.Buffer
-	agent := harness.Follow(on.Harness, tee(&events, run.events))
-	if len(run.copies) > 0 {
-		agent.Heard = follow(work, run.copies).hear
-	}
-	var wg sync.WaitGroup
-	for _, stream := range []struct {
-		from io.Reader
-		to   *[]byte
-		read io.Writer // nil for what is no output of the agent
-	}{{handle.Stdout(), &res.RawStdout, listen(agent, run.shift)}, {handle.Stderr(), &res.RawStderr, nil}} {
-		wg.Go(func() {
-			var all bytes.Buffer
-			to := tee(&all, stream.read, heard)
-			if run.live != nil {
-				lines := &lineWriter{to: run.live}
-				defer lines.flush()
-				to = tee(to, lines)
-			}
-			_, _ = io.Copy(to, stream.from) // what was read until then is the output
-			*stream.to = all.Bytes()
-		})
-	}
-	wg.Wait()
-	agent.End()
-	code, waitErr := handle.Wait()
-
-	stdout := strings.TrimSpace(string(res.RawStdout))
+	res := &agentResult{RawStdout: stdout.Bytes(), RawStderr: stderr.Bytes(), Events: events.Bytes()}
+	printed := strings.TrimSpace(stdout.String())
 	out := &agentOutput{Output: agent.Output, On: on.Harness}
-	res.Events = events.Bytes()
 	if out.Read || out.SessionID != "" {
 		res.Output = out
 	}
 	switch {
 	case ctx.Err() != nil:
-		// The process may outlive the context by a moment.
-		_ = handle.Kill()
 		return res, fmt.Errorf("%s: the agent was stopped: %w", run.role, context.Cause(ctx))
-	case waitErr != nil:
-		return res, fmt.Errorf("%s: wait for the agent: %w", run.role, waitErr)
+	case err != nil:
+		return res, fmt.Errorf("%s: wait for the agent: %w", run.role, err)
 	case out.Failed:
-		return res, &agentError{role: run.role, text: strings.TrimSpace(out.Answer), reason: reasonOf(out, string(res.RawStderr))}
+		return res, &agentError{role: run.role, text: strings.TrimSpace(out.Answer), reason: reasonOf(out, stderr.String())}
 	case code != 0 && !out.Ended:
-		return res, &exitError{role: run.role, code: code, stderr: string(res.RawStderr), stdout: stdout, reason: reasonOf(out, string(res.RawStderr)+"\n"+stdout)}
-	case stdout == "":
+		return res, &exitError{role: run.role, code: code, stderr: stderr.String(), stdout: printed, reason: reasonOf(out, stderr.String()+"\n"+printed)}
+	case printed == "":
 		return res, fmt.Errorf("%s: %w", run.role, errEmptyOutput)
 	case !out.Read:
 		// Pi asks what to do about a session of another folder, and ends without an error.
-		err := fmt.Errorf("%s: parse output: no event of the agent in it (raw: %s)", run.role, sanitize.Truncate(stdout, 200))
-		return res, errors.Join(err, reasonOf(out, stdout))
+		err := fmt.Errorf("%s: parse output: no event of the agent in it (raw: %s)", run.role, sanitize.Truncate(printed, 200))
+		return res, errors.Join(err, reasonOf(out, printed))
 	case code != 0:
 		logger.Runner.Warn("the agent gave its result and exited with an error", "role", run.role, "code", code, "harness", on.Harness)
 	}
 	return res, nil
 }
 
-// emptyFolder makes a folder for an agent that has all it needs in its prompt. In any other
-// one it would read the instructions for agents that lie there.
-func (r *Runner) emptyFolder() (string, func(), error) {
-	empty, err := os.MkdirTemp(r.tmpDir, "wallfacer-answer-*")
-	if err != nil {
-		return "", nil, fmt.Errorf("make an empty folder for the agent: %w", err)
+// hearing returns what is done with each event of an agent: its shift gets what it has used, and
+// those who look at the work in copies see what it does there.
+func hearing(agent *harness.Listener, s *shift, work *atwork.Work, copies []string) func(harness.Event) {
+	does := func(harness.Event) {}
+	if len(copies) > 0 {
+		does = follow(work, copies).hear
 	}
-	return empty, func() {
-		if err := os.RemoveAll(empty); err != nil {
-			logger.Runner.Warn("the empty folder of an agent stays", "folder", empty, "error", err)
-		}
-	}, nil
-}
-
-// listen returns a writer to the listener that tells the shift what the agent has used.
-func listen(agent *harness.Listener, s *shift) io.Writer {
-	return writerFunc(func(p []byte) (int, error) {
-		n, err := agent.Write(p)
+	return func(e harness.Event) {
 		s.tell(agent.SoFar)
-		return n, err
-	})
+		does(e)
+	}
 }
-
-type writerFunc func(p []byte) (int, error)
-
-func (f writerFunc) Write(p []byte) (int, error) { return f(p) }
 
 // tee returns a writer to those of the writers that there are.
 func tee(writers ...io.Writer) io.Writer {
 	return io.MultiWriter(slices.DeleteFunc(writers, func(w io.Writer) bool { return w == nil })...)
 }
 
-// processSpec describes the process of a run on a pick.
-func (r *Runner) processSpec(on harness.Pick, run agentRun) executor.Spec {
-	labels := map[string]string{"wallfacer.task.activity": cmp.Or(string(run.activity), run.role)}
-	if run.at.Kind == atwork.Task {
-		labels["wallfacer.task.id"] = run.at.ID
+// placeRun returns a run on a pick as the place gets it.
+func (r *Runner) placeRun(on harness.Pick, run agentRun) place.Run {
+	if run.need.Toolless {
+		run.dir = "" // it gets an empty one
 	}
-	maps.Copy(labels, run.labels)
-	spec := executor.Spec{
-		Harness: on.Harness, Name: run.name, Labels: labels, EnvFile: r.resolveEnvFile(), Env: maps.Clone(run.env),
+	what := place.Run{
+		Harness: on.Harness, Name: run.name, Env: maps.Clone(run.env),
 		Prompt: run.prompt, Cwd: run.dir, Writable: run.writable, Room: r.roomOf(run.dir), Model: on.Model, SessionID: run.session, Fork: run.fork,
 		// Without the full permission a program waits for an approval that nobody can give.
 		Permission: harness.PermissionFull, NoHelpers: run.single,
 	}
+	if run.at.Kind == atwork.Task {
+		what.Task = run.at.ID
+	}
 	if r.entered != nil {
-		spec.Settings = r.entered.Values()
+		what.Settings = r.entered.Values()
 	}
 	switch {
 	case run.need.Toolless:
-		spec.Permission = harness.PermissionNone
+		what.Permission = harness.PermissionNone
 	case run.looks:
-		spec.Permission = harness.PermissionLook
+		what.Permission = harness.PermissionLook
 	case run.reads:
-		spec.Permission = harness.PermissionReadOnly
+		what.Permission = harness.PermissionReadOnly
 	}
-	return spec
+	return what
 }
 
 // roomOf returns the folder below that of all worktrees in which a folder is, and nothing for a
@@ -502,35 +466,6 @@ func (o *agentOutput) record(activity store.SandboxActivity) store.TurnUsageReco
 	}
 }
 
-// resolveEnvFile returns the path of the env file for an agent,
-// guarding against a configured path that has vanished by launch time.
-//
-// The configured envFile may be overridden (via ENV_FILE / --env-file) to a
-// transient location — most notably a mktemp path under /var/folders that
-// macOS's periodic tmp-reaper purges after ~3 idle days. A long-idle scheduled
-// task that fires after that window would otherwise not start. When the configured path is
-// missing but the canonical default (<configDir>/.env) exists, fall back to it.
-//
-// The fallback only *redirects* to a known-good default; it never silently
-// suppresses a configured path, so an unrelated missing env file still reaches
-// the backend unchanged (preserving prior pass-through behavior and letting
-// the backend surface its own diagnostic). Returns "" only when envFile itself
-// is empty.
-func (r *Runner) resolveEnvFile() string {
-	if r.envFile == "" {
-		return ""
-	}
-	if workspace.FileExists(r.envFile) {
-		return r.envFile
-	}
-	if r.defaultEnvFile != "" && r.defaultEnvFile != r.envFile && workspace.FileExists(r.defaultEnvFile) {
-		logger.Runner.Warn("configured env file missing; falling back to default",
-			"configured", r.envFile, "fallback", r.defaultEnvFile)
-		return r.defaultEnvFile
-	}
-	return r.envFile
-}
-
 // runTaskAgent runs an agent that works on the task itself. While it runs, its
 // output is in the task's live log, and StopAgents stops it.
 func (r *Runner) runTaskAgent(ctx context.Context, role AgentRole, task *store.Task, prompt string, opts runAgentOpts) (*agentResult, error) {
@@ -547,9 +482,7 @@ func (r *Runner) runTaskAgent(ctx context.Context, role AgentRole, task *store.T
 
 	opts.Live, opts.Events = live.printed, live.events.of(opts.Turn)
 	opts.Breaker = r.launchCB
-	opts.Launched = func(h executor.Handle) {
-		agent.setStop(func() { _ = h.Kill() }) // never an error
-	}
+	opts.Launched = agent.setStop
 	res, err := r.runAgent(ctx, role, task, prompt, opts)
 	if err != nil && agent.wasStopped() {
 		err = fmt.Errorf("%w: %w", errStopped, err)

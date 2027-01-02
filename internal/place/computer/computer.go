@@ -9,14 +9,20 @@
 package computer
 
 import (
+	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-type computer struct{}
+// computer can be compared, as a place is part of what names a spec.
+type computer struct{ agents *agents }
 
-// New returns this computer.
+// New returns this computer for whoever only asks for code: no agent works there.
 func New() place.Place { return computer{} }
+
+// With returns this computer with agents whose programs this backend starts. A server has one,
+// because the backend counts the agents that work at the same time.
+func With(programs executor.Backend) place.Place { return computer{&agents{programs}} }
 
 // Repository implements [place.Place].
 func (computer) Repository(folder string) place.Repository { return repository(folder) }

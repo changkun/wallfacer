@@ -11,10 +11,10 @@ type Spec struct {
 	Harness harness.ID
 	harness.Request
 
-	Name    string            // of the process
-	Labels  map[string]string // say what it is for, as the task in wallfacer.task.id
-	EnvFile string            // a settings file whose values it gets as variables
-	Env     map[string]string // more variables, which win over those of the settings
-	// Settings are what it gets in the place of those of a file.
+	Name string            // of the process
+	Task string            // that it works on, if any
+	Env  map[string]string // variables that win over those of the settings
+	// Settings are what it gets as variables in the place of those of the computer. nil stands for
+	// these.
 	Settings map[string]string
 }

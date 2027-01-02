@@ -17,7 +17,6 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/envconfig"
-	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/pkg/optional"
 	"latere.ai/x/wallfacer/internal/reply"
@@ -155,10 +154,10 @@ func (h *Handler) GetEnvConfig(w http.ResponseWriter, r *http.Request) {
 	if maxChecks == constants.DefaultMaxChecks {
 		maxChecks = 0
 	}
-	// 0 stands for the default of the backend. Less turns throttling off.
+	// 0 stands for the default. Less turns throttling off.
 	agentNice := cfg.AgentNice
 	if agentNice == 0 {
-		agentNice = executor.DefaultAgentNice
+		agentNice = constants.DefaultAgentNice
 	}
 	reply.JSON(w, http.StatusOK, envConfigResponse{
 		SecretStore: cfg.SecretStore, OAuthToken: envconfig.MaskToken(cfg.OAuthToken),

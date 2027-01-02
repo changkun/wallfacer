@@ -137,7 +137,7 @@ func TestTaskChange_BusyChatHoldsTheTask(t *testing.T) {
 	a := newAPI(t)
 	id := a.seed(t, store.TaskStatusBacklog, "")
 	agent := busyAgent{started: make(chan struct{}), done: make(chan struct{})}
-	a.r.Backend = agent
+	a.agents.Backend = agent
 	defer close(agent.done)
 	chat, _ := chatAbout(t, a, id)
 	wantReply(t, a.do(http.MethodPost, "/agent/messages", toJSON(t, map[string]any{"message": "shorter", "thread": chat, "focused_task": id})), http.StatusAccepted, "")

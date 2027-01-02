@@ -89,7 +89,6 @@ func newStaticWorkspaceHandler(t *testing.T, workspaces []string) *Board {
 	}
 	r := runner.NewRunner(s, runner.RunnerConfig{
 		WorktreesDir: t.TempDir(),
-		AgentNice:    -1,
 		EnvFile:      envPath,
 		Workspaces:   workspaces,
 	})

@@ -30,44 +30,18 @@ func TestRuntimeStartStop(t *testing.T) {
 	}
 }
 
-func TestBuildSpec(t *testing.T) {
-	// Create a temp workspace with a specs/ subdirectory.
-	tmpDir := t.TempDir()
-	specsDir := filepath.Join(tmpDir, "specs")
-	if err := os.Mkdir(specsDir, 0o755); err != nil {
-		t.Fatal(err)
+// The agent of a chat works in the first folder of the workspace, as it is when it is asked.
+func TestWhereAChatIsAnswered(t *testing.T) {
+	first := t.TempDir()
+	p := New(Config{Folders: folders(" ", first, t.TempDir()), Fingerprint: "abcdef123456789"})
+	run := p.runOf(harness.Claude, harness.Request{Prompt: "hello"})
+	if run.Harness != harness.Claude || run.Prompt != "hello" || run.Cwd != first || run.Name != "wallfacer-agent-abcdef123456" || run.Task != agentSessionTaskID {
+		t.Errorf("the agent is asked for %+v", run)
 	}
-
-	p := New(Config{
-		Folders:     folders(tmpDir),
-		EnvFile:     "/tmp/test.env",
-		Fingerprint: "abc123",
-	})
-
-	spec := p.buildSpec("wallfacer-agent-test", harness.Claude, harness.Request{})
-
-	// Basic fields.
-	if spec.Name != "wallfacer-agent-test" {
-		t.Errorf("Name = %q, want %q", spec.Name, "wallfacer-agent-test")
-	}
-	if spec.Harness != harness.Claude {
-		t.Errorf("Harness = %q, want %q", spec.Harness, harness.Claude)
-	}
-	if spec.EnvFile != "/tmp/test.env" {
-		t.Errorf("EnvFile = %q, want %q", spec.EnvFile, "/tmp/test.env")
-	}
-
-	// Check labels for backend worker routing.
-	if spec.Labels["wallfacer.task.id"] != agentSessionTaskID {
-		t.Errorf("task.id label = %q, want %q", spec.Labels["wallfacer.task.id"], agentSessionTaskID)
-	}
-	if spec.Labels["wallfacer.task.activity"] != "agent-session" {
-		t.Errorf("task.activity label = %q, want %q", spec.Labels["wallfacer.task.activity"], "agent-session")
-	}
-
-	// Working directory is the host workspace path, not a container path.
-	if spec.Cwd != tmpDir {
-		t.Errorf("Cwd = %q, want host path %q", spec.Cwd, tmpDir)
+	for _, c := range []Config{{}, {Folders: folders("", "  ")}} {
+		if run := New(c).runOf(harness.Claude, harness.Request{}); run.Cwd != "" {
+			t.Errorf("without a folder the agent works in %q", run.Cwd)
+		}
 	}
 }
 
@@ -80,29 +54,14 @@ func TestTruncFingerprint(t *testing.T) {
 	}
 }
 
-// --- buildSpec workspace selection ---
-
 // An agent that is started after the folders of the workspace have changed runs in
 // the first of the new ones.
-func TestBuildSpec_FollowsTheFoldersOfTheWorkspace(t *testing.T) {
+func TestAChatFollowsTheFoldersOfTheWorkspace(t *testing.T) {
 	now := []string{"/before"}
 	p := New(Config{Folders: func() []string { return now }, Fingerprint: "fp"})
 	now = []string{"/after", "/before"}
-	if got := p.buildSpec("test", harness.Claude, harness.Request{}).Cwd; got != "/after" {
+	if got := p.runOf(harness.Claude, harness.Request{}).Cwd; got != "/after" {
 		t.Errorf("Cwd = %q, want /after", got)
-	}
-}
-
-func TestBuildSpec_EmptyWorkspace(t *testing.T) {
-	p := New(Config{
-		Folders:     folders("", "  "),
-		Fingerprint: "fp",
-	})
-
-	spec := p.buildSpec("test", harness.Claude, harness.Request{})
-	// Empty workspaces should be skipped, so Cwd should be empty.
-	if spec.Cwd != "" {
-		t.Errorf("Cwd = %q, want empty for all-blank workspaces", spec.Cwd)
 	}
 }
 

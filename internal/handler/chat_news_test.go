@@ -211,7 +211,7 @@ func TestChatNews_Restart(t *testing.T) {
 		a.answers("Hello.")
 		a.hers("Export the week", store.TaskStatusWaiting)
 		a.willSay("It waits.")
-		b := newHandler(t, a.store, a.runner, a.configDir, a.h.Folders(), nil)
+		b := newHandlerAsking(t, a.store, a.runner, a.configDir, a.h.Folders(), a.agent)
 		b.StartAutomation(t.Context())
 		a.wantTurns("after the start", 2)
 	})

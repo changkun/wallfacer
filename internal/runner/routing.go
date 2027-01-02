@@ -21,7 +21,7 @@ const (
 )
 
 // settings returns those of the env file, or the ones that are tried. A file that cannot be read
-// has none. The programs are those that the backend starts, so a new place for one counts after a
+// has none. Where the programs are was read at the start, so a new place for one counts after a
 // restart.
 func (r *Runner) settings() envconfig.Config {
 	var cfg envconfig.Config

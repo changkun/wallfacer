@@ -127,7 +127,7 @@ func agentSpec(t *testing.T, id harness.ID, stdout string, env ...string) execut
 	spec := executor.Spec{
 		Name:    "wallfacer-outside-" + string(id),
 		Harness: id,
-		Labels:  map[string]string{"wallfacer.task.id": "task-1"},
+		Task:    "task-1",
 		Env:     map[string]string{stdoutVar: stdout},
 		Prompt:  "hello",
 		Cwd:     t.TempDir(),
@@ -266,7 +266,7 @@ func TestEdge_BudgetOfOne(t *testing.T) {
 		t.Fatal(err)
 	}
 	infos, err := b.List(ctx)
-	if err != nil || len(infos) != 1 || infos[0].TaskID != "task-1" || infos[0].Name != first.Name() {
+	if err != nil || len(infos) != 1 || infos[0].Task != "task-1" || infos[0].Name != first.Name() {
 		t.Errorf("List = %+v, %v, want the running agent with its task", infos, err)
 	}
 	short, cancel := context.WithTimeout(ctx, 50*time.Millisecond)

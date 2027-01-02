@@ -23,6 +23,8 @@ import (
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/place"
+	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
@@ -257,7 +259,7 @@ func newBench(t *testing.T, workspaces []string, rules []rule, configure ...func
 	b.cfg = runner.RunnerConfig{
 		Workspaces: workspaces, WorktreesDir: filepath.Join(root, "worktrees"), TmpDir: filepath.Join(root, "tmp"),
 		AgentsDir: filepath.Join(root, "agents"), FlowsDir: filepath.Join(root, "flows"),
-		Binaries: harness.Binaries{harness.Claude: self, harness.Codex: self}, AgentNice: -1,
+		Binaries: harness.Binaries{harness.Claude: self, harness.Codex: self},
 	}
 	b.cfg.EnvFile = filepath.Join(root, ".env")
 	// The agents get the lines of the env file as variables.
@@ -265,6 +267,10 @@ func newBench(t *testing.T, workspaces []string, rules []rule, configure ...func
 	for _, c := range configure {
 		c(&b.cfg)
 	}
+	b.cfg.Code = computer.With(executor.NewHostBackend(executor.HostBackendConfig{
+		Binaries: b.cfg.Binaries, EnvFile: b.cfg.EnvFile, AgentNice: -1, MaxAgents: b.cfg.MaxAgents,
+		Sessions: filepath.Join(root, "sessions"), Temporary: b.cfg.TmpDir,
+	}))
 	for _, dir := range []string{b.cfg.WorktreesDir, b.cfg.TmpDir} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
@@ -491,14 +497,14 @@ func (b *bench) events(task *store.Task, typ store.EventType) string {
 	return sb.String()
 }
 
-// running lists the agents the runner reports as running.
-func (b *bench) running() []executor.Process {
+// running lists the agents that work.
+func (b *bench) running() []place.Running {
 	b.t.Helper()
-	infos, err := b.ListProcesses()
+	running, err := b.cfg.Code.Running(b.t.Context())
 	if err != nil {
 		b.t.Fatal(err)
 	}
-	return infos
+	return running
 }
 
 // text returns what p points to, or a note that it is unset.

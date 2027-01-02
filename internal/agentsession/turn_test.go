@@ -11,10 +11,13 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
+	"latere.ai/x/wallfacer/internal/place/computer"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // process is an agent that prints what the test writes to stdout and runs until
@@ -63,7 +66,11 @@ func (b *backend) Launch(context.Context, executor.Spec) (executor.Handle, error
 
 func newStarted(t *testing.T, b executor.Backend) *Runtime {
 	t.Helper()
-	p := New(Config{Backend: b, Fingerprint: "abc123def456789"})
+	return started(Config{Code: computer.With(b), Fingerprint: "abc123def456789"})
+}
+
+func started(c Config) *Runtime {
+	p := New(c)
 	p.Start()
 	return p
 }
@@ -193,9 +200,10 @@ func TestRunThatDoesNotStart(t *testing.T) {
 	stopped := newStarted(t, &backend{})
 	stopped.Stop()
 	for name, p := range map[string]*Runtime{
-		"not started":     New(Config{Backend: &backend{}}),
+		"not started":     New(Config{Code: computer.With(&backend{})}),
 		"stopped":         stopped,
-		"no backend":      newStarted(t, nil),
+		"no place":        started(Config{}),
+		"no agents there": started(Config{Code: computer.New()}),
 		"backend refuses": newStarted(t, &backend{err: errors.New("no such binary")}),
 	} {
 		turn := begin(t, p, "")
@@ -263,6 +271,11 @@ func TestStopWhileTheAgentStarts(t *testing.T) {
 			b.onLaunch = func() { stop(p) }
 			turn := begin(t, p, "t1")
 			defer turn.End()
+			late := time.AfterFunc(testwait.Limit, func() {
+				t.Error("the agent works on")
+				_ = agent.stdout.Close()
+			})
+			defer late.Stop()
 			if _, err := turn.Run(t.Context(), harness.Claude, harness.Request{}); err != nil { // returns because the agent was killed
 				t.Error(err)
 			}
