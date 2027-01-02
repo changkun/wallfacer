@@ -92,3 +92,10 @@ func TestWhoMayNotPushMakesNoKey(t *testing.T) {
 		t.Error("a folder without a repository has a key")
 	}
 }
+
+// The databases of servers have the hashes of keys, so a key has the same one in every version.
+func TestHash(t *testing.T) {
+	if got, want := boardkey.Hash("abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"; got != want {
+		t.Errorf("the hash is %s, want %s", got, want)
+	}
+}
