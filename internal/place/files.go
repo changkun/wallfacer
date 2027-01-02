@@ -7,6 +7,8 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"slices"
+	"strings"
 )
 
 // Files are the files of a folder as they are now, whether or not git knows them. A file is named
@@ -41,7 +43,9 @@ type ReadsFiles interface {
 	// For: the list of the explorer, its stream of changed folders, and the tree of specs.
 	ReadDir(name string) ([]fs.DirEntry, error)
 	// Entries is ReadDir for a folder that is made when its first file is: without one there are
-	// none. A file in its place, or in the place of a folder above it, is an error on every system.
+	// none. A file in its place, or in the place of a folder above it, is an error. The error of ReadDir
+	// does not tell the two apart: Windows calls a folder missing when a file is in its place, and that
+	// file can be above this folder, where nobody else can look.
 	//
 	// For: the folder of the specs, in their tree and in the choice of where a new one goes.
 	Entries(name string) ([]fs.DirEntry, error)
@@ -52,8 +56,8 @@ type ReadsFiles interface {
 
 	// Locate finds the file or folder that a path means, which somebody has written as a whole path
 	// of the place. The path can lead to the folder by another way than the one that the folder was
-	// named by, and its end need not exist: a new file is judged by the folder that it gets into. The
-	// error is [ErrOutside] when it leads out of the folder, with all links followed.
+	// named by, and its end need not exist: a new file is judged by the folder that it gets into. It is
+	// an error when it leads out of the folder, with all links followed.
 	//
 	// For: every path that the explorer gets from a browser, the files with comments, the commit of a
 	// saved file, and whether one folder of a workspace is in another one.
@@ -143,8 +147,6 @@ type WritesFiles interface {
 }
 
 var (
-	// ErrOutside is returned for a path that leads out of the folder.
-	ErrOutside = errors.New("path is outside workspace")
 	// ErrNotEmpty is returned for a folder that has something in it.
 	ErrNotEmpty = errors.New("the folder is not empty")
 	// ErrHasRepository is returned for a folder that has a repository in it, with all that is only
@@ -198,4 +200,11 @@ func Walk(in ReadsFiles, root string, do fs.WalkDirFunc) error {
 		return nil
 	}
 	return err
+}
+
+// IsGitPath reports whether p is git's own data or in it. A disk that does not tell capitals
+// apart finds that as ".GIT" as well.
+func IsGitPath(p string) bool {
+	return slices.ContainsFunc(strings.FieldsFunc(p, func(r rune) bool { return r == '/' || r == '\\' }),
+		func(part string) bool { return strings.EqualFold(part, ".git") })
 }

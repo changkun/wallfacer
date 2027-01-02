@@ -22,6 +22,7 @@ import (
 	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/page"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -194,7 +195,7 @@ func (b *Board) ExplorerWriteFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// A link can lead into the folder of git under another name.
-	if core.IsGitPath(path.Named) || core.IsGitPath(path.Real) {
+	if place.IsGitPath(path.Named) || place.IsGitPath(path.Real) {
 		fail(w, r, core.FailFileProtected, nil)
 		return
 	}

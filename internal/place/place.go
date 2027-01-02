@@ -3,10 +3,10 @@
 
 // Package place is the border between what Wallfacer decides and where the code is.
 //
-// The core asks a [Place] what git knows of a folder and what a task has changed, and has agents
-// work, and hooks and other commands run there. It never opens a repository or starts a program
-// itself. So it is the same whether the code is beside it or on another machine.
-// [latere.ai/x/wallfacer/internal/place/computer] is this computer, and so far the only place.
+// The core asks a [Place] what git knows of a folder, what is in its files and what a task has changed,
+// and has agents work, and hooks and other commands run there. It never opens a repository or a file of
+// one, and starts no program itself. So it is the same whether the code is beside it or on another
+// machine. [latere.ai/x/wallfacer/internal/place/computer] is this computer, and so far the only place.
 package place
 
 import (
@@ -25,6 +25,8 @@ type Place interface {
 	// Repository returns a folder as git knows it. It is one of a workspace, or one of Wallfacer
 	// itself with versions, and can be in no repository.
 	Repository(folder string) Repository
+	// Files returns the files of a folder, which need not exist.
+	Files(folder string) Files
 	// Work returns what was done for a task, in all folders of its workspace.
 	Work(task *store.Task) Work
 }

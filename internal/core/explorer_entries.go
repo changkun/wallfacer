@@ -17,6 +17,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
+	"latere.ai/x/wallfacer/internal/place"
 )
 
 // What can be wrong with a new name, or in the way of a change.
@@ -58,7 +59,7 @@ func (b *Board) FindEntry(folder, name, workspace string) (Entry, *Refusal) {
 		return Entry{}, UnreadableFile(err)
 	}
 	whole := filepath.Join(folder, name)
-	if IsGitPath(whole) {
+	if place.IsGitPath(whole) {
 		return Entry{}, &Refusal{Failure: FailFileProtected}
 	}
 	// One folder of the workspace can be in another one.
@@ -120,7 +121,7 @@ func (e Entry) HasRepository(ctx context.Context) (has bool, err error) {
 			switch {
 			case err != nil:
 				return fmt.Errorf("look into %s: %w", path, err)
-			case IsGitPath(path):
+			case place.IsGitPath(path):
 				has = true
 				return fs.SkipAll
 			}

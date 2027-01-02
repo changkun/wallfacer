@@ -11,6 +11,7 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/reply"
 )
 
@@ -59,7 +60,7 @@ func (b *Board) ExplorerBlame(w http.ResponseWriter, r *http.Request) {
 	history := lineHistory{Version: fileVersion(data), Commits: []lineCommit{}, Lines: []lineRange{}}
 	// A page that Wallfacer keeps has no history, also when the folder of its data lies in a
 	// repository of the person.
-	if path.Repository != "" && !core.IsGitPath(path.Real) && bytes.IndexByte(data, 0) < 0 {
+	if path.Repository != "" && !place.IsGitPath(path.Real) && bytes.IndexByte(data, 0) < 0 {
 		known := b.HistoryOf(r.Context(), path.Real)
 		for _, c := range known.Commits {
 			history.Commits = append(history.Commits, lineCommit(c))

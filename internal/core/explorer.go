@@ -8,8 +8,6 @@ import (
 	"io/fs"
 	"net/url"
 	"path/filepath"
-	"slices"
-	"strings"
 
 	"latere.ai/x/pkg/relpath"
 
@@ -133,11 +131,4 @@ func UnreadableFile(err error) *Refusal {
 		return &Refusal{Failure: FailFileNotFound}
 	}
 	return &Refusal{Failure: failFileUnreadable, Cause: err}
-}
-
-// IsGitPath reports whether p is git's own data or in it. A disk that does not tell capitals
-// apart finds that as ".GIT" as well.
-func IsGitPath(p string) bool {
-	return slices.ContainsFunc(strings.FieldsFunc(p, func(r rune) bool { return r == '/' || r == '\\' }),
-		func(part string) bool { return strings.EqualFold(part, ".git") })
 }
