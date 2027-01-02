@@ -6,7 +6,6 @@ affects:
   - internal/harness/
   - internal/executor/
   - internal/adversarial/
-  - internal/agentgraph/
   - internal/cli/doctor.go
   - internal/envconfig/
   - internal/runner/

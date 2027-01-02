@@ -8,7 +8,6 @@ affects:
   - internal/agents/
   - internal/flow/
   - internal/runner/
-  - internal/inprocess/
   - internal/store/
   - internal/handler/agents.go
   - internal/handler/flows.go

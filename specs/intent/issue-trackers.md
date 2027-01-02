@@ -15,7 +15,6 @@ affects:
   - internal/workspace/
   - frontend/src/task/IssuePicker.vue
   - frontend/src/settings/
-  - frontend/src/shell/WorkspaceTeams.vue
 effort: large
 created: 2026-12-27
 updated: 2026-12-27

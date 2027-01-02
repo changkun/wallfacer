@@ -8,7 +8,6 @@ affects:
   - internal/runner/
   - internal/pkg/gitbranch/
   - internal/pkg/foldercopy/
-  - internal/adversarial/worktree.go
   - internal/handler/git.go
   - internal/core/task_diff.go
   - internal/migrate/
