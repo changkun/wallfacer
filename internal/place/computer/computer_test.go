@@ -384,7 +384,7 @@ func TestWork_WhoseBeginningIsNotKnown(t *testing.T) {
 	commit(t, worktree, "committed.txt", "committed\n")
 	must(t, os.WriteFile(filepath.Join(worktree, "new.txt"), []byte("new\n"), 0o600))
 	task := &store.Task{WorktreePaths: map[string]string{folder: worktree}, Targets: map[string]string{folder: "gone"}}
-	_, err := computer.WorkBegins(t.Context(), task, folder)
+	_, err := computer.New().Work(task).Begins(t.Context(), folder)
 	if gone, ok := errors.AsType[*place.NoBranch](err); !ok || gone.Branch != "gone" {
 		t.Errorf("the error is %v, want that the branch is gone", err)
 	}
@@ -631,7 +631,7 @@ func TestWorkBegins(t *testing.T) {
 	commit(t, c.Dir, "work.txt", "work\n")
 	starts := func(what, want string) {
 		t.Helper()
-		if at, err := computer.WorkBegins(ctx, task, folder); at != want || err != nil {
+		if at, err := computer.New().Work(task).Begins(ctx, folder); at != want || err != nil {
 			t.Errorf("%s: %q (%v), want %q", what, at, err, want)
 		}
 	}
@@ -648,7 +648,7 @@ func TestWorkBegins(t *testing.T) {
 	task.Targets[folder] = "gone"
 	starts("when the branch is gone", began)
 	must(t, workcopy.Remove(c.Dir))
-	if at, err := computer.WorkBegins(ctx, task, folder); err == nil {
+	if at, err := computer.New().Work(task).Begins(ctx, folder); err == nil {
 		t.Errorf("without a copy and a branch it begins at %q", at)
 	}
 }

@@ -156,21 +156,18 @@ func (w work) Behind(ctx context.Context, folder string, land shipchoice.Land) (
 	return gitbranch.Missing(ctx, workcopy.At(w.task.WorktreePaths[folder]), at.On(land)...)
 }
 
-// WorkBegins returns the commit after which the changes of a task in a folder begin. When the
-// work shares no history with its target, that is the last one of the target, or the one that the
-// work was begun from when the target is gone.
-func WorkBegins(ctx context.Context, task *store.Task, folder string) (string, error) {
-	if copied := task.WorktreePaths[folder]; foldercopy.Is(copied) {
-		return foldercopy.FirstCommit(ctx, copied)
+// Begins is the last commit of the target when the work shares no history with it, or the one that
+// the work was begun from when the target is gone.
+func (w work) Begins(ctx context.Context, folder string) (string, error) {
+	base, err := w.builtOn(ctx, folder)
+	if err == nil || foldercopy.Is(w.task.WorktreePaths[folder]) {
+		return base, err
 	}
-	if base, err := ForkPoint(ctx, task, folder); err == nil {
-		return base, nil
-	}
-	at, err := work{task: task}.Target(ctx, folder)
+	at, err := w.Target(ctx, folder)
 	if err != nil {
 		return "", err
 	}
-	start, err := workcopy.Start(ctx, task.WorktreePaths[folder])
+	start, err := workcopy.Start(ctx, w.task.WorktreePaths[folder])
 	if err != nil {
 		return "", err
 	}
@@ -178,4 +175,12 @@ func WorkBegins(ctx context.Context, task *store.Task, folder string) (string, e
 		return base, nil
 	}
 	return "", &place.NoBranch{Folder: folder, Branch: at.Branch}
+}
+
+// builtOn returns the commit that the work in a folder is built on.
+func (w work) builtOn(ctx context.Context, folder string) (string, error) {
+	if copied := w.task.WorktreePaths[folder]; foldercopy.Is(copied) {
+		return foldercopy.FirstCommit(ctx, copied)
+	}
+	return ForkPoint(ctx, w.task, folder)
 }

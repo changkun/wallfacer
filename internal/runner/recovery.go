@@ -59,7 +59,7 @@ func (r *Runner) recoverRun(ctx context.Context, t taskRecord, task store.Task) 
 	goesOn := task.IsPart() || task.Parts.Open() > 0
 	if !goesOn {
 		t.failsFor(store.FailureCategoryInterrupted)
-		t.filesUnchanged(hasNoChange(ctx, &task))
+		t.filesUnchanged(r.hasNoChange(ctx, &task))
 	}
 	if t.force(store.TaskStatusWaiting, store.TriggerRecovery) != nil {
 		return

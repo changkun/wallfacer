@@ -145,7 +145,7 @@ func (i *instruction) prompt(ctx context.Context) string {
 	d := prompts.HookData{
 		Ask: i.hook.Ask, Changes: i.hook.Changes, Judge: howToJudge,
 		Task: i.store.FilesOf(i.id).Tell(i.task.Prompt, i.task.Files), Criteria: strings.TrimSpace(i.task.Criteria),
-		Diff: sayChanges(ctx, i.task),
+		Diff: sayChanges(ctx, i.r.place, i.task),
 	}
 	if i.task.Result != nil {
 		d.Report = strings.TrimSpace(*i.task.Result)

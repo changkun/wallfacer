@@ -14,7 +14,6 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/place"
-	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -40,7 +39,7 @@ func (r *Runner) hookFileFor(ctx context.Context, h home, task *store.Task, fold
 		return r.hookFileToJudge(ctx, h, task, folder)
 	case r.place.Copy(folder, task.WorktreePaths[folder]).Plain():
 	case at == hooks.Made:
-		commit, err = computer.WorkBegins(ctx, task, folder)
+		commit, err = r.place.Work(task).Begins(ctx, folder)
 	case at == hooks.Landed:
 		for _, on := range r.landedLast(task) {
 			if on.folder == folder {

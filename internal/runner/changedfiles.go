@@ -5,11 +5,9 @@ package runner
 
 import (
 	"context"
-	"fmt"
 	"maps"
 	"path/filepath"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 
@@ -17,11 +15,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
-	"latere.ai/x/wallfacer/internal/pkg/gitchanges"
-	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 // changedFiles remembers which files each task has changed, because git reads a
@@ -61,7 +55,7 @@ func (r *Runner) filesOf(ctx context.Context, h home, task *store.Task, fresh bo
 	}
 	now := changedAt{updated: task.UpdatedAt, asked: time.Now()}
 	for _, folder := range slices.Sorted(maps.Keys(task.WorktreePaths)) {
-		files, err := changedIn(ctx, task, folder)
+		files, err := r.place.Work(task).Changed(ctx, folder)
 		if err != nil {
 			// The worktree can go or be moved by a rebase while git reads it. The
 			// next look finds it in order.
@@ -82,42 +76,6 @@ func (r *Runner) filesOf(ctx context.Context, h home, task *store.Task, fresh bo
 	}
 	c.of[task.ID] = now
 	return now.files
-}
-
-// changedIn lists the files of a worktree that differ from what the work is built
-// on, committed or not.
-func changedIn(ctx context.Context, task *store.Task, folder string) ([]string, error) {
-	worktree := task.WorktreePaths[folder]
-	base, err := builtOn(ctx, task, folder)
-	if err != nil {
-		return nil, fmt.Errorf("find what the work is built on: %w", err)
-	}
-	var changed gitchanges.Files
-	if c := (workcopy.Copy{Folder: folder, Dir: worktree}); c.State() == workcopy.Away {
-		content, err := c.Content(ctx)
-		if err != nil {
-			return nil, err
-		}
-		changed.Tracked, err = gitchanges.Between(ctx, workcopy.At(worktree), base, content)
-		if err != nil {
-			return nil, err
-		}
-	} else if changed, err = gitchanges.Since(ctx, worktree, base); err != nil {
-		return nil, err
-	}
-	files := slices.DeleteFunc(slices.Concat(changed.Tracked, changed.Untracked), func(name string) bool {
-		return strings.HasSuffix(name, "/") // a repository inside the worktree
-	})
-	slices.Sort(files)
-	return slices.Compact(files), nil
-}
-
-// builtOn returns the commit that the work of a task in a folder is built on.
-func builtOn(ctx context.Context, task *store.Task, folder string) (string, error) {
-	if worktree := task.WorktreePaths[folder]; foldercopy.Is(worktree) {
-		return foldercopy.FirstCommit(ctx, worktree)
-	}
-	return computer.ForkPoint(ctx, task, folder)
 }
 
 // tellOfSharedFiles tells a task that works, and every other one that works, which

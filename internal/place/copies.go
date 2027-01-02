@@ -199,6 +199,13 @@ type CopiedWork interface {
 	// or else the one that the person has checked out.
 	// Its name is there also with an error, when only the commits cannot be read.
 	Target(ctx context.Context, folder string) (Target, error)
+	// Begins returns the commit after which the changes in a folder begin. The error is a [NoBranch]
+	// when nothing says so any more, because the target is gone.
+	Begins(ctx context.Context, folder string) (commit string, err error)
+	// Changed returns the files in a folder that are others than where the work begins, committed or
+	// not, in the order of their names. Work that has no history in common with its target has no such
+	// place, which is an error here and not in Begins.
+	Changed(ctx context.Context, folder string) ([]string, error)
 	// CanGo reports whether files are on the disk that could come back after PutAway.
 	CanGo() bool
 	// OnlyHere returns the files, by folder, that git ignores, that somebody seems to have made and

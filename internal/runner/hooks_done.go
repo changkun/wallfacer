@@ -15,7 +15,6 @@ import (
 	"latere.ai/x/wallfacer/internal/hookfile"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -76,7 +75,7 @@ func (r *Runner) hooksOf(ctx context.Context, task *store.Task, at hooks.Moment)
 // hasWork reports whether a task has changed something in a folder. Where git cannot tell, it
 // has, so that no hook is left out in silence.
 func (r *Runner) hasWork(ctx context.Context, task *store.Task, folder string) bool {
-	files, err := changedIn(ctx, task, folder)
+	files, err := r.place.Work(task).Changed(ctx, folder)
 	if err != nil {
 		logger.Runner.Warn("a hook runs although it is not known whether files have changed", "task", task.ID, "folder", folder, "error", err)
 	}
@@ -304,7 +303,7 @@ func (x *taskRun) wasTold() bool {
 }
 
 func (x *taskRun) command(ctx context.Context, task *store.Task, d due, run store.HookRun) (hookEnd, error) {
-	base, err := computer.WorkBegins(ctx, task, d.folder)
+	base, err := x.r.place.Work(task).Begins(ctx, d.folder)
 	if err != nil {
 		return hookEnd{}, err
 	}

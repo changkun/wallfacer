@@ -365,15 +365,15 @@ func (x *taskRun) sayUnchanged(ctx context.Context) {
 	}
 	if task, err := x.read(); err != nil {
 		x.check("whether files have changed", err)
-	} else if hasNoChange(ctx, task) {
+	} else if x.r.hasNoChange(ctx, task) {
 		x.filesUnchanged(true)
 	}
 }
 
 // hasNoChange reports whether a task is known to have not a single changed file.
-func hasNoChange(ctx context.Context, task *store.Task) bool {
+func (r *Runner) hasNoChange(ctx context.Context, task *store.Task) bool {
 	for folder := range task.WorktreePaths {
-		files, err := changedIn(ctx, task, folder)
+		files, err := r.place.Work(task).Changed(ctx, folder)
 		if err != nil {
 			logger.Runner.Warn("a task does not know whether it has changed files", "task", task.ID, "folder", folder, "error", err)
 			return false

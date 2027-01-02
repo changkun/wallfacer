@@ -64,7 +64,7 @@ func (x *taskRun) checkedLast(ctx context.Context) bool {
 		return false
 	}
 	for folder, worktree := range task.WorktreePaths {
-		files, err := changedIn(ctx, task, folder)
+		files, err := x.r.place.Work(task).Changed(ctx, folder)
 		if err != nil {
 			logger.Runner.Warn("the evidence counts as older than the files", "task", x.id, "folder", folder, "error", err)
 			return false

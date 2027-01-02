@@ -13,7 +13,6 @@ import (
 	"latere.ai/x/wallfacer/internal/hookfile"
 	"latere.ai/x/wallfacer/internal/look"
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
-	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workcopy"
 )
@@ -34,7 +33,7 @@ func (r *Runner) ToLookAt(ctx context.Context, task *store.Task) ([]look.File, e
 		if !away && !onDisk(c.Dir) {
 			continue // it has landed there, or is lost, which the landing says
 		}
-		from, err := computer.WorkBegins(ctx, task, folder)
+		from, err := r.place.Work(task).Begins(ctx, folder)
 		if err != nil {
 			return nil, err
 		}

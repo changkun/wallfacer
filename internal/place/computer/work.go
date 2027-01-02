@@ -37,7 +37,7 @@ type work struct {
 func (w work) Patches(ctx context.Context) ([]place.Patch, error) {
 	var patches []place.Patch
 	for folder, worktree := range w.task.WorktreePaths {
-		diff, err := workspaceDiff(ctx, w.task, folder, worktree)
+		diff, err := w.patch(ctx, folder, worktree)
 		if err != nil {
 			return nil, fmt.Errorf("diff of %s: %w", folder, err)
 		}
@@ -113,34 +113,34 @@ func (w work) Dir(folder string) string {
 	return ""
 }
 
-func workspaceDiff(ctx context.Context, task *store.Task, workspace, worktree string) (string, error) {
+func (w work) patch(ctx context.Context, folder, worktree string) (string, error) {
 	info, _ := os.Stat(worktree)
-	c := workcopy.Copy{Folder: workspace, Dir: worktree}
-	switch exists, isRepo, away := info != nil, gitfolder.IsIn(workspace), c.State() == workcopy.Away; {
-	case isRepo && (!exists && !away || hasLanded(ctx, task, workspace, workcopy.At(worktree))):
-		return landedDiff(ctx, workspace, task), nil
+	c := workcopy.Copy{Folder: folder, Dir: worktree}
+	switch exists, isRepo, away := info != nil, gitfolder.IsIn(folder), c.State() == workcopy.Away; {
+	case isRepo && (!exists && !away || hasLanded(ctx, w.task, folder, workcopy.At(worktree))):
+		return landedDiff(ctx, folder, w.task), nil
 	case away:
-		return awayDiff(ctx, task, c)
+		return w.awayPatch(ctx, c)
 	case isRepo:
-		base, err := WorkBegins(ctx, task, workspace)
+		base, err := w.Begins(ctx, folder)
 		if err != nil {
 			base = "HEAD" // the branch is gone, and what is not committed can still be shown
 		}
 		return worktreeDiff(ctx, worktree, base)
 	case exists && gitfolder.IsIn(worktree): // a copy of a plain folder
-		base, err := WorkBegins(ctx, task, workspace)
+		base, err := w.Begins(ctx, folder)
 		if err != nil {
 			return "", err
 		}
 		return worktreeDiff(ctx, worktree, base)
 	default:
-		return task.SnapshotDiffs[workspace], nil
+		return w.task.SnapshotDiffs[folder], nil
 	}
 }
 
-// awayDiff is worktreeDiff for a working copy whose files are away.
-func awayDiff(ctx context.Context, task *store.Task, c workcopy.Copy) (string, error) {
-	base, err := WorkBegins(ctx, task, c.Folder)
+// awayPatch is worktreeDiff for a working copy whose files are away.
+func (w work) awayPatch(ctx context.Context, c workcopy.Copy) (string, error) {
+	base, err := w.Begins(ctx, c.Folder)
 	if err != nil {
 		return "", err
 	}
