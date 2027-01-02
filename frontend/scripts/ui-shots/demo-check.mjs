@@ -38,7 +38,7 @@ const KEPT_OUT = /^Blocked script execution in 'about:srcdoc'/;
 const loading = new WeakMap();
 
 /** A window with the demo, and what goes wrong in it. */
-async function open({ width, height, theme }, address, ready = '.app-main', reducedMotion = 'reduce') {
+async function open({ width, height, theme, time }, address, ready = '.app-main', reducedMotion = 'reduce') {
   const context = await browser.newContext({ viewport: { width, height }, colorScheme: theme, reducedMotion, timezoneId: 'Europe/Berlin' });
   // Under this name the website keeps the theme. A change in the frame would change the page around it.
   await context.addInitScript((chosen) => { if (window === top) localStorage.setItem('theme', chosen); }, theme);
@@ -54,7 +54,7 @@ async function open({ width, height, theme }, address, ready = '.app-main', redu
   page.on('pageerror', (e) => wrong.add(`error in the browser: ${e.message}`));
   page.on('console', (message) => { if (['error', 'warning'].includes(message.type()) && !KEPT_OUT.test(message.text())) wrong.add(`the browser says: ${message.text()}`); });
   // The time of the page goes as fast as the test wants.
-  await page.clock.install();
+  await page.clock.install(time && { time });
   await page.goto(new URL(address, site.demo).href);
   await page.locator(ready).first().waitFor();
   return { page, wrong, close: () => context.close() };
@@ -120,11 +120,14 @@ const FILMS = [...STEPS.keys()];
 /** How long the longest film may take. */
 const LONGEST_S = 120;
 
+/** The films that show a week, and days on which to play them as well: in its middle, and its last one. */
+const ON_DAYS = { schedule: ['2027-03-03', '2027-03-06'] };
+
 /** Plays a film in a frame, as the start page does. It says itself which control it does not find. */
-async function film(name, lang, phone) {
+async function film(name, lang, phone, day) {
   const size = phone ? { width: 390, height: 640 } : { width: 1240, height: 720 };
-  const form = `${lang}${phone ? ', phone' : ''}`;
-  const { page, wrong, close } = await open({ ...size, theme: 'light' }, `${site.website}empty`, 'body', 'no-preference');
+  const form = `${lang}${phone ? ', phone' : ''}${day ? `, ${day}` : ''}`;
+  const { page, wrong, close } = await open({ ...size, theme: 'light', time: day && `${day}T10:00:00+01:00` }, `${site.website}empty`, 'body', 'no-preference');
   try {
     await page.evaluate((address) => {
       window.said = [];
@@ -299,7 +302,10 @@ const jobs = VIEWS.filter((view) => !wanted.length || wanted.includes(view.name)
   ...(!only.length || only.includes('pages') ? parts.map((part) => () => pages(view, part)) : []),
   ...(view.name === 'phone' && (!only.length || only.includes('texts')) ? texted.map((part) => () => texts(view, part)) : []),
 ]);
-if (!only.length || only.includes('films') || FILMS.some((name) => only.includes(name))) for (const name of FILMS.filter((name) => !only.length || only.includes('films') || only.includes(name))) for (const lang of ['en', 'zh']) for (const phone of [false, true]) if (phone || name !== 'phone') jobs.push(() => film(name, lang, phone));
+if (!only.length || only.includes('films') || FILMS.some((name) => only.includes(name))) for (const name of FILMS.filter((name) => !only.length || only.includes('films') || only.includes(name))) for (const phone of [false, true]) {
+  if (phone || name !== 'phone') for (const lang of ['en', 'zh']) jobs.push(() => film(name, lang, phone));
+  for (const day of ON_DAYS[name] ?? []) jobs.push(() => film(name, 'en', phone, day));
+}
 const began = Date.now();
 await inParallel(jobs, AT_ONCE, (job) => job());
 await browser.close();

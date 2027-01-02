@@ -1,5 +1,6 @@
 // The short films: one for each part of the console. Each begins on its page and shows one thing that is done there.
 import { t } from '../../src/i18n';
+import { addDays, startOfWeek } from '../../src/lib/days';
 import { BACK, control, controlFrom, field, MORE_ACTIONS, MORE_PAGES, part, partWith } from './find';
 import { ERROR, ISSUE } from '../stories/arrived';
 import { TODAY } from '../stories/today';
@@ -180,7 +181,10 @@ export const schedule: Film = {
   parts: [10],
   async play(stage) {
     await stage.wait(900);
-    if (stage.phone) await stage.press(part('.day-strip__day.today + .day-strip__day'));
+    // The meeting is tomorrow, which is in the next week on the last day of one.
+    const turns = startOfWeek(addDays(Date.now(), 1)) > Date.now();
+    if (turns) await stage.press(control(t('Next week')));
+    if (stage.phone) await stage.press(part(turns ? '.day-strip__day:first-child' : '.day-strip__day.today + .day-strip__day'));
     await stage.press(partWith('.week__entry', 'finance'));
     await stage.wait(2200);
     await stage.escape();
