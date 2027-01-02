@@ -153,7 +153,7 @@ func dateCounts(t *store.Task) bool {
 func (b *Board) startReadyTasks(ctx context.Context, s *store.Store, tasks []uuid.UUID, comeFirst func() bool) (started int) {
 	started, full := b.whileRoom(tasks, func(id uuid.UUID) error {
 		err := b.Work.Start(ctx, id, store.TriggerAutoPromote, func(t *store.Task) bool { return b.canStart(ctx, s, t) && !comeFirst() })
-		b.promoted(id, err, "promoted")
+		b.promoted(id, err)
 		return err
 	})
 	if full {
@@ -196,16 +196,15 @@ func isNoRoom(err error) bool {
 }
 
 // promoted counts a task that the automation has put to work, or that it could not.
-func (b *Board) promoted(task uuid.UUID, err error, as string) bool {
+func (b *Board) promoted(task uuid.UUID, err error) {
 	switch {
 	case err == nil:
-		b.incAutoimplementAction("auto_promoter", as)
+		b.incAutoimplementAction("auto_promoter", "promoted")
 		b.breakers["auto-promote"].recordSuccess()
 	case !work.IsRefusal(err):
 		logger.Core.Error("automation could not start a task", "task", task, "error", err)
 		b.breakers["auto-promote"].recordFailure(err.Error())
 	}
-	return err == nil
 }
 
 // promoteWhenDue has the next scheduled task started at its time, instead of
