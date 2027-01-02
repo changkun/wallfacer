@@ -7,10 +7,11 @@ affects:
   - internal/coordinator/
   - internal/server/web.go
   - internal/edge/coordination.go
+  - internal/edge/organization.go
   - internal/auth/
 effort: large
 created: 2026-06-14
-updated: 2026-12-27
+updated: 2027-01-02
 author: changkun
 dispatched_task_id: null
 ---
@@ -44,13 +45,15 @@ design. The manifest has no `host_label` yet, and its only capability is `commen
 ## Package layout
 
 - `internal/coordinator/`: the accept side, mounted on the wf.latere.ai
-  front-end server (`internal/server/web.go`, `RunWeb`, service `wallfacer-web`). It
+  front-end server (`internal/server/web.go`, `Run`, service `wallfacer-web`). It
   has one handler, `GET /api/coordination/ws`, behind that server's auth path. It
   owns the registry (below) and a wire codec shared with the client.
-- `internal/coordinator/client`: the dial side, started by `startCoordination`
-  (`internal/edge/coordination.go`) when `wallfacer run` comes up. Shares the wire
-  types with the accept side. A hosted shared instance runs both: it serves
-  browsers and dials the coordinator.
+- `internal/coordinator/client`: the dial side. `links.connect`
+  (`internal/edge/organization.go`) makes one in `wallfacer run` for each
+  organization that the computer has joined, or, while it has joined none, for the
+  server in `WALLFACER_COORDINATION_URL`. Shares the wire types with the accept
+  side. A hosted shared instance runs both: it serves browsers and dials the
+  coordinator.
 
 ## Opt-in gate and open precondition
 
@@ -99,8 +102,7 @@ each instance can read now.
 
 ### Instance id (persisted)
 
-`instance_id` is generated once and stored at `<configDir>/instance-id`, the same
-load-or-create pattern as `loadOrCreateCookieKey` (`internal/edge/signin.go`). It
+`instance_id` is generated once and stored at `<configDir>/instance-id`. It
 survives restart and is what the logs call the instance. The registry does not go by
 it: a person can copy the config folder to another computer, and a member can send the
 ID of a colleague. Each connection is an entry of its own, with a number that the
@@ -275,7 +277,7 @@ never on the critical path of a local task.
    coordinator does not close it earlier, because two computers with a copied folder would
    otherwise throw each other out without end.
 5. Two instances on the same repo by **git remote URL** (different local paths,
-   different `GroupKey`) register the same `remote` and both appear under that
+   different data keys) register the same `remote` and both appear under that
    `remote-url` index; an instance on a remote-less workspace registers no remote.
 6. The wire codec ignores an unknown frame `type` without dropping the connection.
 7. **Multi-replica.** Two instances connected to **different** replicas appear in

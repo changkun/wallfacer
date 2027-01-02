@@ -7,13 +7,14 @@ affects:
   - internal/coordinator/
   - internal/server/web.go
   - internal/edge/coordination.go
+  - internal/edge/organization.go
   - internal/auth/
   - internal/handler/
   - frontend/src/shell/
   - frontend/src/board/
 effort: xlarge
 created: 2026-06-14
-updated: 2026-12-27
+updated: 2027-01-02
 author: changkun
 dispatched_task_id: null
 ---
@@ -63,15 +64,15 @@ does not learn that there is a second wire.
 ### Where the code lives
 
 - **Coordinator (accept side):** the package `internal/coordinator/`, mounted
-  on the server of `wallfacer web` (`internal/server/web.go`, `RunWeb`, service
-  `wallfacer-web`), which has no pages and no sign-in of its own. The
-  coordinator has one handler, `GET /api/coordination/ws`, which checks the actor
-  token of the instance.
+  on the server of `wallfacer web` (`internal/server/web.go`, `Run`, service
+  `wallfacer-web`). The coordinator has one handler, `GET /api/coordination/ws`,
+  which checks the actor token of the instance.
 - **Client (dial side):** a connector in `internal/coordinator/client`, which
-  shares the wire types with the accept side. `startCoordination`
-  (`internal/edge/coordination.go`) starts it when `wallfacer run` comes up. A
-  hosted shared instance runs **both**: it serves browsers and dials the
-  coordinator.
+  shares the wire types with the accept side. `links.connect`
+  (`internal/edge/organization.go`) makes one in `wallfacer run` for each
+  organization that the computer has joined, or, while it has joined none, for the
+  server in `WALLFACER_COORDINATION_URL`. A hosted shared instance runs **both**:
+  it serves browsers and dials the coordinator.
 
 ### Open
 
@@ -253,10 +254,10 @@ is empty and the merge is the coordinator snapshot alone.
 
 ## Cross-machine workspace identity
 
-The local key stays the local key. `GroupKey`
-(`internal/workspace/groups.go`, SHA-256 of sorted local paths) differs per
-machine and cannot mean "same workspace" to two teammates, so it stays the
-instance-local routing key only. `NormalizeRemoteURL`
+The local key stays the local key. The data key of a workspace
+(`Workspace.DataKey` in `internal/workspace/groups.go`, random for a new one)
+differs per machine and cannot mean "same workspace" to two teammates, so it
+stays the instance-local routing key only. `NormalizeRemoteURL`
 (`internal/coordinator/identity.go`) strips scheme, credentials and the `.git`
 suffix and lowercases the host, which gives the canonical `host/owner/repo` as the
 **cross-machine join key** from `git remote get-url origin`. A workspace
@@ -320,7 +321,7 @@ carries its own slice.
    their own laptop instance appears as exactly **one** row in the presence list
    (merge by `Sub`).
 5. Two teammates on the same repo by **git remote URL** (different local paths,
-   different `GroupKey`) join the same workspace presence; a teammate on a
+   different data keys) join the same workspace presence; a teammate on a
    workspace with no remote never appears in org collaboration.
 6. The allow-list regression test fails if any field outside the enumerated set
    (notably a local path or diff) is added to a coordinator-bound frame.
@@ -332,9 +333,8 @@ carries its own slice.
 
 `instance_id` is a **persisted id**, not per-process, so the logs and a
 remote-control target name the same instance after a restart. It is generated once
-and stored at `<configDir>/instance-id`, the same load-or-create pattern as the
-public-client cookie key (`loadOrCreateCookieKey`, `internal/edge/signin.go`). The
-`host_label` travels alongside for the picker UI but is not the identity.
+and stored at `<configDir>/instance-id`. The `host_label` travels alongside for the
+picker UI but is not the identity.
 
 It does not tell two connections apart. The instance writes it itself, a person can copy
 the config folder to another computer, two instances with different `--data` dirs share

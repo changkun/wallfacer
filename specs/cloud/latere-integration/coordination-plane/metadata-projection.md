@@ -10,7 +10,7 @@ affects:
   - frontend/src/analytics/
 effort: large
 created: 2026-06-14
-updated: 2026-12-25
+updated: 2027-01-02
 author: changkun
 dispatched_task_id: null
 ---
@@ -233,11 +233,12 @@ Strictly from the projection. Nothing reads back into an instance.
 - **Spec visibility.** The org's spec tree shape with titles, statuses, and
   progress counts, per shared workspace.
 
-The coordinator has no pages today: `wallfacer web` serves the connection and
-nothing else, and `frontend/src/` is the console of `wallfacer run`. Where the
-dashboards live is open. They read a coordinator API over the projection. No dashboard surfaces any
-excluded field; a dashboard that needs source, a diff, or a prompt is out of
-scope by construction (that data never left the instance).
+Where a service to sign in with is set, `wallfacer web` has pages and a sign-in
+of its own (`frontend/src/server/`). None of the pages shows the projection, and
+where the dashboards live is open. They read a coordinator API over the
+projection. No dashboard surfaces any excluded field; a dashboard that needs
+source, a diff, or a prompt is out of scope by construction (that data never left
+the instance).
 
 ## Test plan
 
