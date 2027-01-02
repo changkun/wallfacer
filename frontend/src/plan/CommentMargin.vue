@@ -46,7 +46,7 @@ async function follow() {
   measure();
 }
 onMounted(() => {
-  if (typeof ResizeObserver !== 'undefined') observer = new ResizeObserver(measure);
+  observer = new ResizeObserver(measure);
   void follow();
 });
 onBeforeUnmount(() => observer?.disconnect());

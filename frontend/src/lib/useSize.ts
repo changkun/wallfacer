@@ -9,7 +9,6 @@ export function useSize(el: Ref<HTMLElement | null>): { width: number; height: n
   watch(el, (now, _, onCleanup) => {
     if (!now) return;
     measure();
-    if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(measure);
     observer.observe(now);
     onCleanup(() => observer.disconnect());
@@ -26,10 +25,10 @@ export const ONE_PANE = '(max-width: 1100px)';
 
 /** For what the script has to know of the window; what only looks different is a media query of the style. */
 export function useMedia(condition: string): Ref<boolean> {
-  const query = typeof window.matchMedia === 'function' ? window.matchMedia(condition) : null;
-  const holds = ref(!!query?.matches);
-  const onChange = () => { holds.value = !!query?.matches; };
-  query?.addEventListener('change', onChange);
-  onScopeDispose(() => query?.removeEventListener('change', onChange));
+  const query = window.matchMedia(condition);
+  const holds = ref(query.matches);
+  const onChange = () => { holds.value = query.matches; };
+  query.addEventListener('change', onChange);
+  onScopeDispose(() => query.removeEventListener('change', onChange));
   return holds;
 }

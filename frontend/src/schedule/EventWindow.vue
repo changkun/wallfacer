@@ -35,7 +35,7 @@ function find() {
 onMounted(() => {
   find();
   // One that a reminder leads to, or that is new, can be further down the list.
-  anchor.value?.scrollIntoView?.({ block: 'nearest' });
+  anchor.value?.scrollIntoView({ block: 'nearest' });
 });
 watch(() => [props.entries, props.pressed], find, { flush: 'post' });
 

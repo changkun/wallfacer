@@ -18,7 +18,7 @@ defineExpose({ step });
 
 const radio = () => list.value?.querySelector<HTMLElement>('[aria-checked="true"]');
 // On a narrow screen the row is longer than the panel.
-watch(chosen, () => radio()?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }), { flush: 'post' });
+watch(chosen, () => radio()?.scrollIntoView({ block: 'nearest', inline: 'nearest' }), { flush: 'post' });
 
 const STEPS: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
 async function onKey(e: KeyboardEvent) {

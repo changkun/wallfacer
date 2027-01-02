@@ -47,10 +47,8 @@ function reach() {
 function give() { to = 0; }
 onMounted(() => {
   kept.follow(scroller.value!);
-  if (typeof ResizeObserver !== 'undefined') {
-    sizes = new ResizeObserver(reach);
-    sizes.observe(content.value!);
-  }
+  sizes = new ResizeObserver(reach);
+  sizes.observe(content.value!);
   reach();
 });
 onBeforeUnmount(() => sizes?.disconnect());

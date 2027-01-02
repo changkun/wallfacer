@@ -21,7 +21,6 @@ export function useSideWidth(pane: Ref<HTMLElement | null>) {
     const el = pane.value!;
     const measure = () => { own.value = el.offsetWidth; page.value = el.parentElement?.clientWidth ?? 0; };
     measure();
-    if (typeof ResizeObserver === 'undefined') return;
     sizes = new ResizeObserver(measure);
     for (const it of [el, el.parentElement]) if (it) sizes.observe(it);
   });

@@ -17,10 +17,10 @@ function measure(el: HTMLElement) {
 /** For the element of the class "side-list". It is false while the list has the page alone. */
 export const vSideList: Directive<HTMLElement, boolean | undefined> = {
   mounted(el, { value = true }) {
-    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(() => { measure(el); });
+    const observer = new ResizeObserver(() => { measure(el); });
     watched.set(el, { observer, stands: value });
-    observer?.observe(el);
-    if (el.parentElement) observer?.observe(el.parentElement);
+    observer.observe(el);
+    if (el.parentElement) observer.observe(el.parentElement);
     measure(el);
   },
   updated(el, { value = true }) {

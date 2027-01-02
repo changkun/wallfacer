@@ -12,15 +12,15 @@ function mark(wide: HTMLElement) {
   else wide.removeAttribute('data-goes-on');
 }
 function markWide(all: HTMLElement[]): () => void {
-  const sizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => all.forEach(mark));
+  const sizes = new ResizeObserver(() => all.forEach(mark));
   const onScroll = (e: Event) => mark(e.currentTarget as HTMLElement);
   for (const wide of all) {
     mark(wide);
     wide.addEventListener('scroll', onScroll, { passive: true });
-    sizes?.observe(wide);
+    sizes.observe(wide);
   }
   return () => {
-    sizes?.disconnect();
+    sizes.disconnect();
     for (const wide of all) wide.removeEventListener('scroll', onScroll);
   };
 }

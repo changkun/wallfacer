@@ -36,12 +36,10 @@ function measure(el: HTMLElement) {
 export const vAside: Directive<HTMLElement, boolean | undefined> = {
   mounted(el, { value }) {
     hidden.set(el, value === false);
-    if (typeof ResizeObserver !== 'undefined') {
-      const observer = new ResizeObserver(() => { measure(el); });
-      watched.set(el, observer);
-      // The page changes its size when a panel is docked, and the pane mostly does not.
-      for (const it of [el, el.parentElement]) if (it) observer.observe(it);
-    }
+    const observer = new ResizeObserver(() => { measure(el); });
+    watched.set(el, observer);
+    // The page changes its size when a panel is docked, and the pane mostly does not.
+    for (const it of [el, el.parentElement]) if (it) observer.observe(it);
     measure(el);
   },
   updated(el, { value }) {

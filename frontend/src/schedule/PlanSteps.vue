@@ -44,7 +44,7 @@ async function setTask(on: boolean) {
   if (!on && props.steps.task) emit('change', { task: undefined });
   await nextTick();
   // A card that is as high as the window scrolls.
-  field.value?.element().closest('.md-field')?.scrollIntoView?.({ block: 'nearest' });
+  field.value?.element().closest('.md-field')?.scrollIntoView({ block: 'nearest' });
 }
 const text = computed(() => draft.value ?? props.steps.task);
 </script>

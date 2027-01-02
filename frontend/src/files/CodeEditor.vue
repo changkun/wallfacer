@@ -86,17 +86,17 @@ async function speak() {
 // --- Below lines ---
 
 const boxes = shallowRef(new Map<number, HTMLElement>());
-const heights = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => view.requestMeasure());
+const heights = new ResizeObserver(() => view.requestMeasure());
 function newBox() {
   const el = document.createElement('div');
   el.className = 'code-editor__box';
-  heights?.observe(el);
+  heights.observe(el);
   return el;
 }
 function showBoxes() {
   const before = boxes.value;
   boxes.value = new Map(props.below.map((line) => [line, before.get(line) ?? newBox()]));
-  for (const [line, el] of before) if (!boxes.value.has(line)) heights?.unobserve(el);
+  for (const [line, el] of before) if (!boxes.value.has(line)) heights.unobserve(el);
   showLines(view, props.signs, boxes.value);
 }
 watch(() => [props.signs, props.below], showBoxes);
@@ -117,7 +117,7 @@ onMounted(() => {
 });
 onBeforeUnmount(() => {
   themes.disconnect();
-  heights?.disconnect();
+  heights.disconnect();
   view.destroy();
 });
 

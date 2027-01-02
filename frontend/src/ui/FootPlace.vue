@@ -18,7 +18,7 @@ let sizes: ResizeObserver | undefined;
 watch(box, (el) => {
   props.of.el.value = el;
   sizes?.disconnect();
-  if (!el || typeof ResizeObserver === 'undefined') return;
+  if (!el) return;
   sizes = new ResizeObserver(measure);
   sizes.observe(el);
 }, { flush: 'post' });

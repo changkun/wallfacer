@@ -44,7 +44,7 @@ async function move(row: TreeRow | undefined) {
 watch(() => props.current, async (key) => {
   at.value = key;
   await nextTick();
-  element(key)?.scrollIntoView?.({ block: 'nearest' });
+  element(key)?.scrollIntoView({ block: 'nearest' });
 }, { immediate: true });
 
 function act(row: TreeRow) {

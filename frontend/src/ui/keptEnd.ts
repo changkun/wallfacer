@@ -10,7 +10,7 @@ export function useKeptEnd(foot: Ref<HTMLElement | null>, panes: () => (HTMLElem
   let sizes: ResizeObserver | undefined;
   watch(foot, (el) => {
     sizes?.disconnect();
-    if (!el || typeof ResizeObserver === 'undefined') return;
+    if (!el) return;
     let height = el.offsetHeight;
     sizes = new ResizeObserver(() => {
       const grown = el.offsetHeight - height;

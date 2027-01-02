@@ -55,7 +55,7 @@ async function move(step: number) {
   const at = rows.value.indexOf(row.value);
   picked.value = rows.value[(at + step + rows.value.length) % rows.value.length].id;
   await nextTick();
-  list.value?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' });
+  list.value?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
 }
 /** The pointer selects, but not on its way to the menu of another row. */
 function point(r: Row) {

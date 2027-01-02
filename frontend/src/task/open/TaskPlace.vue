@@ -28,7 +28,6 @@ onMounted(() => {
   const page = box.value!.parentElement!;
   const measure = () => { space.value = page.clientWidth; right.value = page.getBoundingClientRect().right; };
   measure();
-  if (typeof ResizeObserver === 'undefined') return;
   sizes = new ResizeObserver(measure);
   sizes.observe(page);
 });

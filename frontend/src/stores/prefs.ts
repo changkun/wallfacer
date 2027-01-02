@@ -44,13 +44,13 @@ function readPalette(): PaletteName {
   return PALETTES.find((p) => p.name === v)?.name ?? 'graphite';
 }
 
-const systemIsDark = window.matchMedia?.('(prefers-color-scheme: dark)');
+const systemIsDark = window.matchMedia('(prefers-color-scheme: dark)');
 
 export const usePrefsStore = defineStore('prefs', () => {
   const theme = ref<Theme>(readTheme());
   const palette = ref<PaletteName>(readPalette());
-  const system = ref<Mode>(systemIsDark?.matches ? 'dark' : 'light');
-  systemIsDark?.addEventListener('change', () => { system.value = systemIsDark.matches ? 'dark' : 'light'; });
+  const system = ref<Mode>(systemIsDark.matches ? 'dark' : 'light');
+  systemIsDark.addEventListener('change', () => { system.value = systemIsDark.matches ? 'dark' : 'light'; });
 
   /** What the theme comes to here and now. */
   const mode = computed<Mode>(() => (theme.value === 'auto' ? system.value : theme.value));

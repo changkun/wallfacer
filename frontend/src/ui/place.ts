@@ -88,7 +88,7 @@ export function usePlace(anchor: Ref<Anchor | null>, panel: Ref<HTMLElement | nu
   }
 
   // A panel at the side can grow beyond the screen, and its anchor is a part of the page that can change.
-  const sizes = options.beside && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(update) : undefined;
+  const sizes = options.beside ? new ResizeObserver(update) : undefined;
 
   watch([open, anchor, panel], ([now]) => {
     follow(now);

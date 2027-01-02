@@ -119,7 +119,7 @@ async function fill(on: boolean) {
 const strip = ref<HTMLElement | null>(null);
 const selected = () => strip.value?.querySelector<HTMLElement>('[aria-selected="true"]');
 // On a phone the tabs are wider than the screen.
-const showSelected = () => selected()?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+const showSelected = () => selected()?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 onMounted(showSelected);
 // The tab is in the address, which changes a moment after the key.
 let byKeys = false;

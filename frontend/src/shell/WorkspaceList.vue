@@ -104,7 +104,7 @@ async function move(step: 1 | -1) {
   const at = row.value ? all.indexOf(row.value) : step > 0 ? -1 : 0;
   selected.value = all[(at + step + all.length) % all.length];
   await nextTick();
-  list.value?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' });
+  list.value?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
 }
 function onEnter(e: KeyboardEvent) {
   if (!isComposing(e)) run(row.value);
