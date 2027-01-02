@@ -14,20 +14,9 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"latere.ai/x/wallfacer/internal/edge/edgetest"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
-
-func testDocsFS() fstest.MapFS {
-	return fstest.MapFS{
-		"docs/guide/automation.md": {Data: []byte(
-			"# Automation\n\nEach toggle drives one server-side watcher that promotes backlog tasks.\n")},
-		"docs/guide/workspaces.md": {Data: []byte(
-			"# Workspaces\n\nA workspace scopes every task to a directory on disk.\n")},
-		"docs/internals/architecture.md": {Data: []byte(
-			"# Architecture\n\nThe server embeds a watcher engine for automation lifecycles.\n")},
-		"docs/guide/images/board.png": {Data: []byte("not markdown")},
-	}
-}
 
 // searchDocs asks the documentation in files for query.
 func searchDocs(t *testing.T, files fs.FS, query string) []docSearchHit {
@@ -45,7 +34,7 @@ func TestSearchDocsTitleMatchRanksFirst(t *testing.T) {
 	t.Parallel()
 	// "automation" matches the title of automation.md AND the body of
 	// architecture.md; the title hit must come first.
-	hits := searchDocs(t, testDocsFS(), "automation")
+	hits := searchDocs(t, edgetest.Docs(), "automation")
 	if len(hits) < 2 {
 		t.Fatalf("want >=2 hits, got %d: %+v", len(hits), hits)
 	}
@@ -68,7 +57,7 @@ func TestSearchDocs_ShortText(t *testing.T) {
 	t.Parallel()
 	for query, want := range map[string]string{"er": "", "sco": "guide/workspaces"} {
 		var got string
-		for _, h := range searchDocs(t, testDocsFS(), query) {
+		for _, h := range searchDocs(t, edgetest.Docs(), query) {
 			got += h.Slug
 		}
 		if got != want {
@@ -80,7 +69,7 @@ func TestSearchDocs_ShortText(t *testing.T) {
 func TestSearchDocsBodyOnlyMatch(t *testing.T) {
 	t.Parallel()
 	// "directory" appears only in the body of workspaces.md, never a title.
-	hits := searchDocs(t, testDocsFS(), "directory")
+	hits := searchDocs(t, edgetest.Docs(), "directory")
 	if len(hits) != 1 {
 		t.Fatalf("want 1 hit, got %d: %+v", len(hits), hits)
 	}
@@ -141,7 +130,7 @@ func TestSearchDocsReadsNoMarkdown(t *testing.T) {
 func TestSearchDocsShortQueryFindsNothing(t *testing.T) {
 	t.Parallel()
 	for _, query := range []string{"a", "   ", ""} {
-		if hits := searchDocs(t, testDocsFS(), query); len(hits) != 0 {
+		if hits := searchDocs(t, edgetest.Docs(), query); len(hits) != 0 {
 			t.Errorf("search %q found %+v", query, hits)
 		}
 	}
@@ -149,7 +138,7 @@ func TestSearchDocsShortQueryFindsNothing(t *testing.T) {
 
 func TestSearchDocsCaseInsensitive(t *testing.T) {
 	t.Parallel()
-	if hits := searchDocs(t, testDocsFS(), "WORKSPACE"); len(hits) == 0 {
+	if hits := searchDocs(t, edgetest.Docs(), "WORKSPACE"); len(hits) == 0 {
 		t.Error("search should be case-insensitive")
 	}
 }
