@@ -37,34 +37,31 @@ const debounceInterval = 150 * time.Millisecond
 // the package's slog messages so different consumers' logs are
 // distinguishable (e.g. "agents", "flows", "prompts").
 //
-// An empty dir is a no-op: a nil-safe stop function is returned and
-// no goroutine is started. A missing directory is created best-effort
-// so the watcher can attach; if that fails the error surfaces.
+// An empty dir is a no-op, and no goroutine is started. A missing
+// directory is created best-effort so the watcher can attach; if that
+// fails the error surfaces.
 //
-// The returned stop function detaches the watcher and stops the
-// goroutine. Cancelling ctx also stops the watcher.
-func Watch(ctx context.Context, label, dir string, onChange func()) (stop func(), err error) {
+// The end of ctx detaches the watcher and stops the goroutine.
+func Watch(ctx context.Context, label, dir string, onChange func()) error {
 	if dir == "" {
-		return func() {}, nil
+		return nil
 	}
-	if mkErr := os.MkdirAll(dir, 0o755); mkErr != nil && !errors.Is(mkErr, os.ErrExist) {
-		return func() {}, mkErr
+	if err := os.MkdirAll(dir, 0o755); err != nil && !errors.Is(err, os.ErrExist) {
+		return err
 	}
 	w, err := fsnotify.NewWatcher()
 	if err != nil {
-		return func() {}, err
+		return err
 	}
 	if err := w.Add(dir); err != nil {
 		_ = w.Close()
-		return func() {}, err
+		return err
 	}
-
-	wCtx, cancel := context.WithCancel(ctx)
 	go func() {
 		defer func() { _ = w.Close() }()
-		run(wCtx, w.Events, w.Errors, label, dir, onChange)
+		run(ctx, w.Events, w.Errors, label, dir, onChange)
 	}()
-	return cancel, nil
+	return nil
 }
 
 // run calls onChange, debounced, for the YAML events a watcher on dir reports.

@@ -19,11 +19,9 @@ func TestWatch_IgnoresNonYAML(t *testing.T) {
 	ctx := t.Context()
 
 	var fired atomic.Int32
-	stop, err := Watch(ctx, "test", dir, func() { fired.Add(1) })
-	if err != nil {
+	if err := Watch(ctx, "test", dir, func() { fired.Add(1) }); err != nil {
 		t.Fatalf("Watch: %v", err)
 	}
-	defer stop()
 
 	if err := os.WriteFile(filepath.Join(dir, "README.md"), []byte("notes"), 0o644); err != nil {
 		t.Fatalf("write: %v", err)
@@ -42,11 +40,9 @@ func TestWatch_DebouncesBursts(t *testing.T) {
 	ctx := t.Context()
 
 	var fired atomic.Int32
-	stop, err := Watch(ctx, "test", dir, func() { fired.Add(1) })
-	if err != nil {
+	if err := Watch(ctx, "test", dir, func() { fired.Add(1) }); err != nil {
 		t.Fatalf("Watch: %v", err)
 	}
-	defer stop()
 
 	for range 5 {
 		path := filepath.Join(dir, "a.yaml")
@@ -70,7 +66,7 @@ func TestWatch_CancelStopsGoroutine(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 
 	var fired atomic.Int32
-	if _, err := Watch(ctx, "test", dir, func() { fired.Add(1) }); err != nil {
+	if err := Watch(ctx, "test", dir, func() { fired.Add(1) }); err != nil {
 		t.Fatalf("Watch: %v", err)
 	}
 

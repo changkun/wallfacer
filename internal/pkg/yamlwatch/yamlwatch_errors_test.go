@@ -4,6 +4,7 @@
 package yamlwatch
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -17,11 +18,9 @@ import (
 )
 
 func TestWatchWithoutADirectoryDoesNothing(t *testing.T) {
-	stop, err := Watch(t.Context(), "test", "", func() { t.Error("onChange ran") })
-	if err != nil {
+	if err := Watch(t.Context(), "test", "", func() { t.Error("onChange ran") }); err != nil {
 		t.Fatalf("Watch: %v", err)
 	}
-	stop()
 }
 
 func TestWatchReportsADirectoryItCannotCreate(t *testing.T) {
@@ -29,11 +28,9 @@ func TestWatchReportsADirectoryItCannotCreate(t *testing.T) {
 	if err := os.WriteFile(file, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	stop, err := Watch(t.Context(), "test", filepath.Join(file, "agents"), func() { t.Error("onChange ran") })
-	if err == nil {
+	if err := Watch(t.Context(), "test", filepath.Join(file, "agents"), func() { t.Error("onChange ran") }); err == nil {
 		t.Error("Watch returned no error for a directory below a file")
 	}
-	stop()
 }
 
 func TestWatchReportsADirectoryItCannotRead(t *testing.T) {
@@ -44,11 +41,9 @@ func TestWatchReportsADirectoryItCannotRead(t *testing.T) {
 	if err := os.Mkdir(dir, 0o000); err != nil {
 		t.Fatal(err)
 	}
-	stop, err := Watch(t.Context(), "test", dir, func() { t.Error("onChange ran") })
-	if err == nil {
+	if err := Watch(t.Context(), "test", dir, func() { t.Error("onChange ran") }); err == nil {
 		t.Error("Watch returned no error for a directory it cannot read")
 	}
-	stop()
 }
 
 // TestRunContinuesAfterAnError checks that an error the watcher reports, such
@@ -91,7 +86,7 @@ func TestWatchSurvivesAPanicInOnChange(t *testing.T) {
 	dir := t.TempDir()
 	calls := make(chan int32, 16)
 	var n atomic.Int32
-	stop, err := Watch(t.Context(), "test", dir, func() {
+	err := Watch(t.Context(), "test", dir, func() {
 		i := n.Add(1)
 		calls <- i
 		if i == 1 {
@@ -101,7 +96,6 @@ func TestWatchSurvivesAPanicInOnChange(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Watch: %v", err)
 	}
-	defer stop()
 	for want := int32(1); want <= 2; want++ {
 		if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("%d.yaml", want)), []byte("slug: x\n"), 0o600); err != nil {
 			t.Fatal(err)
@@ -114,14 +108,15 @@ func TestWatchSurvivesAPanicInOnChange(t *testing.T) {
 	}
 }
 
-// TestStopCancelsAPendingReload stops the watcher right after a change, while
+// TestTheEndCancelsAPendingReload ends the watcher right after a change, while
 // the debounce for it is still running. The reload must not run after that:
 // its owner may be gone.
-func TestStopCancelsAPendingReload(t *testing.T) {
+func TestTheEndCancelsAPendingReload(t *testing.T) {
 	dir := t.TempDir()
 	var fired atomic.Int32
-	stop, err := Watch(t.Context(), "test", dir, func() { fired.Add(1) })
-	if err != nil {
+	ctx, stop := context.WithCancel(t.Context())
+	defer stop()
+	if err := Watch(ctx, "test", dir, func() { fired.Add(1) }); err != nil {
 		t.Fatalf("Watch: %v", err)
 	}
 	// Each write starts the debounce again, so one is pending at the end.
