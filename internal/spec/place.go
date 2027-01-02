@@ -133,7 +133,7 @@ func (p Place) Has(address string) bool {
 // a hidden file is none: a file manager leaves them behind.
 func (p Place) files() ([]string, error) {
 	var files []string
-	err := place.Walk(p.held(), p.InGit(Usual), func(file string, d fs.DirEntry, err error) error {
+	err := fs.WalkDir(p.held(), p.InGit(Usual), func(file string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}

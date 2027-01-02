@@ -117,8 +117,7 @@ type WritesFiles interface {
 	//
 	// For: a file that is saved in the explorer.
 	Write(name string, content []byte) error
-	// WriteSync is Write for a file that is there after a crash of the computer as well. It has the
-	// permissions of a new one.
+	// WriteSync is Write for a file that is there after a crash of the computer as well.
 	//
 	// For: the roadmap of specs, when it gets a row or the text of another one.
 	WriteSync(name string, content []byte) error
@@ -186,7 +185,7 @@ func (*Taken) Error() string { return "a file is already there" }
 // Walk is [fs.WalkDir] for a folder that can be a link itself. It does not go into one, as into none
 // below it, and do gets the link alone.
 //
-// For: the files that a prompt can name, and what is among the specs and in their archive.
+// For: the specs that are moved or written, and what is in their archive.
 func Walk(in ReadsFiles, root string, do fs.WalkDirFunc) error {
 	info, err := in.Lstat(root)
 	if err == nil && info.IsDir() {

@@ -72,12 +72,15 @@ func moveFiles(p Place, moved map[string]string) error {
 }
 
 // above returns the directories below specs/ that files are in, each before the one that it is in, as
-// paths in [Place.Versioned].
+// paths in [Place.Versioned]. A link to a directory is none: taken away, all other files in there would
+// be gone from the specs.
 func (p Place) above(files []string) []string {
 	dirs := map[string]bool{}
 	for _, file := range files {
 		for dir := path.Dir(file); strings.HasPrefix(dir, specsPrefix); dir = path.Dir(dir) {
-			dirs[p.InGit(dir)] = true
+			if info, err := p.held().Lstat(p.InGit(dir)); err == nil && info.IsDir() {
+				dirs[p.InGit(dir)] = true
+			}
 		}
 	}
 	return slices.SortedFunc(maps.Keys(dirs), func(a, b string) int { return cmp.Compare(len(b), len(a)) })
