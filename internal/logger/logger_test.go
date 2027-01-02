@@ -375,20 +375,19 @@ func TestPrettyValue(t *testing.T) {
 // bridge: without it, the named loggers keep their own local handler and the
 // bridge sees nothing.
 func TestAdoptRoutesNamedLoggersThroughBase(t *testing.T) {
-	t.Cleanup(func() { Init("text") })
+	t.Cleanup(func() { Init() })
 
 	var buf bytes.Buffer
 	Adopt(slog.New(slog.NewJSONHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug})))
 
 	named := map[string]*slog.Logger{
-		"main":     Main,
-		"core":     Core,
-		"runner":   Runner,
-		"store":    Store,
-		"git":      Git,
-		"handler":  Handler,
-		"recovery": Recovery,
-		"prompts":  Prompts,
+		"main":    Main,
+		"core":    Core,
+		"runner":  Runner,
+		"store":   Store,
+		"git":     Git,
+		"handler": Handler,
+		"prompts": Prompts,
 	}
 	for component, lg := range named {
 		buf.Reset()

@@ -26,33 +26,31 @@ import (
 // Each component that needs structured logging imports this package and
 // references the appropriate var directly (e.g. logger.Runner.Info(...)).
 var (
-	Main     *slog.Logger
-	Core     *slog.Logger
-	Runner   *slog.Logger
-	Store    *slog.Logger
-	Git      *slog.Logger
-	Handler  *slog.Logger
-	Recovery *slog.Logger
-	Prompts  *slog.Logger
+	Main    *slog.Logger
+	Core    *slog.Logger
+	Runner  *slog.Logger
+	Store   *slog.Logger
+	Git     *slog.Logger
+	Handler *slog.Logger
+	Prompts *slog.Logger
 )
 
 // init sets up default text-format loggers so that any package importing logger
 // gets working loggers even if Init is never called explicitly.
 func init() {
-	Init("text")
+	Init()
 }
 
-// Init configures all named loggers.
-// format is "text" (colored, human-friendly) or "json" (structured JSON).
-func Init(format string) {
-	Adopt(slog.New(NewFormatHandler(format, slog.LevelInfo)))
+// Init configures all named loggers to write lines for a person, until [Adopt] gives them
+// another base.
+func Init() {
+	Adopt(slog.New(NewFormatHandler("text", slog.LevelInfo)))
 }
 
 // NewFormatHandler returns the local slog handler for a log format: a colored,
 // human-friendly handler for "text" and a structured JSON handler for "json". It leaves
 // out what is below level.
-// It is the handler Init builds, exposed so a process can hand the same local
-// formatting to otel.Bootstrap as Config.Stdout. Bootstrap then tees records to
+// A process hands it to otel.Bootstrap as Config.Stdout. Bootstrap then tees records to
 // both this handler and the OTLP log bridge, which is what puts wallfacer's
 // terminal output on the same pipe as its traces.
 func NewFormatHandler(format string, level slog.Level) slog.Handler {
@@ -75,7 +73,6 @@ func Adopt(base *slog.Logger) {
 	Store = base.With("component", "store")
 	Git = base.With("component", "git")
 	Handler = base.With("component", "handler")
-	Recovery = base.With("component", "recovery")
 	Prompts = base.With("component", "prompts")
 }
 

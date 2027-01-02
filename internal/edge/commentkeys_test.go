@@ -167,7 +167,7 @@ func TestCommentKeys_ANewOneEachWeek(t *testing.T) {
 func TestCommentKeys_KeptWhenSomethingFails(t *testing.T) {
 	var log bytes.Buffer
 	logger.Adopt(slog.New(slog.NewTextHandler(&log, nil)))
-	t.Cleanup(func() { logger.Init("text") })
+	t.Cleanup(func() { logger.Init() })
 	host := testrepo.New(t, "a.md", "A")
 	ada, _ := reading(t, host, testrepo.Write)
 	ada.look(t.Context(), false)

@@ -282,7 +282,7 @@ func TestTheKeyIsInNoErrorAndNoAnswer(t *testing.T) {
 func TestWhatCannotBeKept(t *testing.T) {
 	var log bytes.Buffer
 	logger.Adopt(slog.New(slog.NewTextHandler(&log, nil)))
-	t.Cleanup(func() { logger.Init("text") })
+	t.Cleanup(func() { logger.Init() })
 	server := lineartest.New(t, "ENG")
 	c, kept := connected(t, server)
 	folder := filepath.Dir(kept.EnvFile)
