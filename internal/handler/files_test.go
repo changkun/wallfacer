@@ -45,6 +45,23 @@ func newTestHandlerWithTwoWorkspaces(t *testing.T) (*Board, string, string) {
 	return h, ws1, ws2
 }
 
+// TestGetFiles_FolderThatIsALink lists the files behind a link, which a person can have chosen as the
+// folder of a workspace.
+func TestGetFiles_FolderThatIsALink(t *testing.T) {
+	t.Parallel()
+	h, folder, _ := newTestHandlerWithTwoWorkspaces(t)
+	if err := os.WriteFile(filepath.Join(folder, "main.go"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(t.TempDir(), "app")
+	if err := os.Symlink(folder, link); err != nil {
+		t.Skipf("no links here: %v", err)
+	}
+	if got := h.FilesIn(link, 9); len(got) != 1 || got[0] != "app/main.go" {
+		t.Errorf("the folder has %q", got)
+	}
+}
+
 // TestGetFiles_MaxCapEnforcedAcrossWorkspaces verifies that when the combined
 // file count across workspaces exceeds constants.MaxFileListSize the response is capped.
 func TestGetFiles_MaxCapEnforcedAcrossWorkspaces(t *testing.T) {

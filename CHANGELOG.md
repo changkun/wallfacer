@@ -799,6 +799,9 @@ See [Signing in](https://github.com/changkun/wallfacer/blob/main/docs/guide/gett
 - **`__init__` keeps its underscores** in tasks, answers and messages. It was shown in bold as
   "init" before.
 
+- **`@` offers the files of a folder that you have added by a link.** It offered only the name of
+  the folder.
+
 - **You stay signed in when the sign-in service does not answer for a while.** You were signed out
   before.
 

@@ -12,7 +12,6 @@ import (
 	"strings"
 
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/place"
 )
 
 // skipDirs lists directory names that should never be traversed during file listing.
@@ -34,7 +33,7 @@ var skipDirs = map[string]bool{
 func (a *App) FilesIn(folder string, limit int) []string {
 	var files []string
 	base := filepath.Base(folder)
-	err := place.Walk(a.place.Files(folder), ".", func(name string, d fs.DirEntry, err error) error {
+	err := fs.WalkDir(a.place.Files(folder), ".", func(name string, d fs.DirEntry, err error) error {
 		switch {
 		case err != nil:
 			logger.Core.Warn("a folder is missing in the list of files", "folder", folder, "path", name, "error", err)
