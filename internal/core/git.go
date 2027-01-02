@@ -24,8 +24,7 @@ type FolderGit struct {
 	Name            string `json:"name"`
 	IsGitRepo       bool   `json:"is_git_repo"`
 	Branch          string `json:"branch,omitempty"` // empty when no branch is checked out
-	RemoteURL       string `json:"remote_url,omitempty"`
-	HasRemote       bool   `json:"has_remote"` // whether the branch follows one of a remote
+	HasRemote       bool   `json:"has_remote"`       // whether the branch follows one of a remote
 	AheadCount      int    `json:"ahead_count"`
 	BehindCount     int    `json:"behind_count"`
 	MainBranch      string `json:"main_branch,omitempty"` // the default branch of the remote
@@ -58,7 +57,7 @@ func (a *App) gitOf(ctx context.Context, folder string) FolderGit {
 	now, is := a.place.Repository(folder).State(ctx)
 	return FolderGit{
 		Path: folder, Name: filepath.Base(folder), IsGitRepo: is,
-		Branch: now.Branch, RemoteURL: now.Remote, HasRemote: now.Follows, AheadCount: now.Ahead, BehindCount: now.Behind,
+		Branch: now.Branch, HasRemote: now.Follows, AheadCount: now.Ahead, BehindCount: now.Behind,
 		MainBranch: now.Main, BehindMainCount: now.BehindMain,
 	}
 }

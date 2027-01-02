@@ -31,7 +31,6 @@ func (r repository) State(ctx context.Context) (place.State, bool) {
 	}
 	var s place.State
 	s.Branch, _ = gitref.Branch(ctx, folder)
-	s.Remote = gitorigin.Address(folder)
 	followed, _ := gitbranch.Followed(ctx, folder)
 	if followed == "" {
 		return s, true

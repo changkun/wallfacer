@@ -70,7 +70,6 @@ type Repository interface {
 // A State is what git says about a folder.
 type State struct {
 	Branch string // the one that is checked out; empty when none is
-	Remote string // the address of the remote
 	// Follows reports whether the branch follows one of the remote. The rest is known only then,
 	// as of the last fetch.
 	Follows       bool

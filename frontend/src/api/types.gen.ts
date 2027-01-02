@@ -1411,7 +1411,6 @@ export interface FolderGit {
   is_git_repo: boolean;
   /** empty when no branch is checked out */
   branch?: string;
-  remote_url?: string;
   /** whether the branch follows one of a remote */
   has_remote: boolean;
   ahead_count: number;

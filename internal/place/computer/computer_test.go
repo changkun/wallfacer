@@ -94,7 +94,7 @@ func TestRepository_State(t *testing.T) {
 	git(t, folder, "clone", "-q", "-c", "user.name=O", "-c", "user.email=o@example.com", origin, other)
 	commit(t, other, "main.txt", "theirs\n")
 	git(t, other, "push", "-q", "origin", "HEAD:main", "HEAD:feature")
-	want := place.State{Branch: "feature", Remote: origin, Follows: true, Ahead: 1, Main: "main"}
+	want := place.State{Branch: "feature", Follows: true, Ahead: 1, Main: "main"}
 	if now, _ := repo.State(ctx); now != want {
 		t.Errorf("before it is asked: %+v, want %+v", now, want)
 	}

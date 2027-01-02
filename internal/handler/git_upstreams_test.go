@@ -28,7 +28,7 @@ func TestGitStatus_WithoutAStartOfGit(t *testing.T) {
 	}
 	const want = `"branch":"work"`
 	first := status()
-	for _, part := range []string{`"is_git_repo":true`, want, `origin.git"`, `"has_remote":true`, `"ahead_count":1`, `"behind_count":0`, `"main_branch":"main"`, `"behind_main_count":0`} {
+	for _, part := range []string{`"is_git_repo":true`, want, `"has_remote":true`, `"ahead_count":1`, `"behind_count":0`, `"main_branch":"main"`, `"behind_main_count":0`} {
 		if !strings.Contains(first, part) {
 			t.Errorf("the answer is %s, without %s", first, part)
 		}
