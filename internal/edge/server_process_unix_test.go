@@ -35,10 +35,11 @@ import (
 // serverProcess is a server in a process of its own, which can die.
 type serverProcess struct {
 	*testing.T
-	cmd  *exec.Cmd
-	pipe io.Closer // that out reads
-	out  *bufio.Reader
-	url  string
+	cmd       *exec.Cmd
+	configDir string
+	pipe      io.Closer // that out reads
+	out       *bufio.Reader
+	url       string
 }
 
 // startProcess starts a server in the folder of s, with this command line, and returns when
@@ -58,7 +59,7 @@ func (s *workspaceServer) launch(line ...string) *serverProcess {
 	hangup := make(chan os.Signal, 1)
 	signal.Notify(hangup, syscall.SIGHUP)
 	defer signal.Stop(hangup)
-	p := &serverProcess{T: s.t, cmd: exec.CommandContext(s.t.Context(), line[0], line[1:]...)}
+	p := &serverProcess{T: s.t, configDir: s.configDir, cmd: exec.CommandContext(s.t.Context(), line[0], line[1:]...)}
 	p.cmd.Env = append(os.Environ(), processVar+"="+s.configDir)
 	out, err := p.cmd.StdoutPipe()
 	if err != nil {
@@ -142,7 +143,8 @@ func (p *serverProcess) end() {
 	_ = p.cmd.Wait() // a signal is no way to end without an error
 }
 
-// begin starts a task and returns the marks of the processes that its agent then has.
+// begin starts a task and returns the marks of the processes that its agent then has. The server
+// has written down by then that the agent runs, which it does a moment after the start.
 func (p *serverProcess) begin(task, pids string) []procgroup.Mark {
 	p.Helper()
 	req, err := http.NewRequestWithContext(p.Context(), http.MethodPatch, p.url+task, strings.NewReader(`{"status":"in_progress"}`))
@@ -183,6 +185,8 @@ func (p *serverProcess) begin(task, pids string) []procgroup.Mark {
 	if len(marks) != 2 {
 		p.Fatalf("the agent has written %q, want its id and the one of what it has started", raw)
 	}
+	record := filepath.Join(agentsIn(p.configDir), strconv.Itoa(marks[0].PID)+".json")
+	testwait.Until(p, func() bool { _, err := os.Stat(record); return err == nil }, "the server to write down that the agent runs")
 	return marks
 }
 
