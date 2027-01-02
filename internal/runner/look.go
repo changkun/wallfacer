@@ -13,6 +13,7 @@ import (
 	"latere.ai/x/wallfacer/internal/hookfile"
 	"latere.ai/x/wallfacer/internal/look"
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workcopy"
 )
@@ -29,8 +30,8 @@ func (r *Runner) ToLookAt(ctx context.Context, task *store.Task) ([]look.File, e
 	var all []look.File
 	for _, folder := range slices.Sorted(maps.Keys(task.WorktreePaths)) {
 		paths, c := r.lookPaths(h, folder), workcopy.Copy{Folder: folder, Dir: task.WorktreePaths[folder]}
-		away := c.State() == workcopy.Away
-		if !away && !onDisk(c.Dir) {
+		stands := r.place.Copy(folder, c.Dir).Stands(ctx)
+		if stands == place.Missing {
 			continue // it has landed there, or is lost, which the landing says
 		}
 		from, err := r.place.Work(task).Begins(ctx, folder)
@@ -38,7 +39,7 @@ func (r *Runner) ToLookAt(ctx context.Context, task *store.Task) ([]look.File, e
 			return nil, err
 		}
 		to := ""
-		if away {
+		if stands == place.Away {
 			if to, err = c.Content(ctx); err != nil {
 				return nil, err
 			}

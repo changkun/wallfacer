@@ -102,7 +102,7 @@ func (r *Runner) pushWork(ctx context.Context, task *store.Task, folder string) 
 	if err != nil || !has {
 		return teamboard.Work{}, err
 	}
-	head, err := workcopy.Copy{Folder: folder, Dir: worktree}.Deliver(ctx)
+	head, err := r.place.Copy(folder, worktree).Deliver(ctx)
 	if err != nil {
 		return teamboard.Work{}, err
 	}

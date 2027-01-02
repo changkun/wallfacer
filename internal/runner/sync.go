@@ -19,10 +19,10 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/pkg/sentence"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 // syncRun brings the targets of a task into its worktrees.
@@ -107,7 +107,7 @@ func (x *syncRun) syncRepo(ctx context.Context, task *store.Task, repo string) e
 	case task.Syncs != nil:
 		x.skip(name, "the task itself syncs its branch when it is merged")
 		return nil
-	case !onDisk(worktree) && (workcopy.Copy{Folder: repo, Dir: worktree}).State() == workcopy.Lost:
+	case x.r.place.Copy(repo, worktree).Stands(ctx) == place.Missing:
 		x.skip(name, "its working copy no longer exists")
 		return nil
 	}

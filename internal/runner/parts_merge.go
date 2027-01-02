@@ -137,7 +137,7 @@ func (m *partMerge) open(ctx context.Context) error {
 			continue
 		}
 		var err error
-		if p.base, err = m.ofLead(p).Deliver(ctx); err != nil {
+		if p.base, err = m.r.place.Copy(p.folder, m.ofLead(p).Dir).Deliver(ctx); err != nil {
 			return err
 		}
 	}
@@ -178,7 +178,7 @@ func (m *partMerge) move(p *share) (err error) {
 	if p.plain {
 		return m.apply(p)
 	}
-	if p.tip, err = p.copy().Deliver(m.ctx); err != nil || p.tip == p.base {
+	if p.tip, err = m.r.place.Copy(p.folder, p.worktree).Deliver(m.ctx); err != nil || p.tip == p.base {
 		return err
 	}
 	if err := m.landedIn(p.folder, store.LandedCommits{Base: p.base, Tip: p.tip}); err != nil {

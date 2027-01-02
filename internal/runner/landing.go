@@ -364,10 +364,7 @@ func (p *share) hasNoTarget() error { return &place.NoBranch{Folder: p.folder, B
 // landing removes.
 func (l *landing) isThere(task *store.Task, p *share, here string) (bool, error) {
 	recorded := cmp.Or(task.CommitHashes[p.folder], task.BaseCommitHashes[p.folder])
-	if recorded == "" || here == "" || onDisk(p.worktree) {
-		return false, nil
-	}
-	if p.copy().State() != workcopy.Lost {
+	if recorded == "" || here == "" || l.r.place.Copy(p.folder, p.worktree).Stands(l.ctx) != place.Missing {
 		return false, nil
 	}
 	return gitbranch.Has(l.ctx, p.folder, here, recorded)
@@ -517,7 +514,7 @@ func (l *landing) findBase(ctx context.Context, p *share) error {
 		}
 	}
 	var err error
-	if p.tip, err = p.copy().Deliver(ctx); err != nil {
+	if p.tip, err = l.r.place.Copy(p.folder, p.worktree).Deliver(ctx); err != nil {
 		return err
 	}
 	if _, err := l.isMerged(ctx, p); err != nil || p.merged {
@@ -608,7 +605,7 @@ func (l *landing) putOnBase(ctx context.Context, task *store.Task, p *share) err
 		return err
 	}
 	var err error
-	p.tip, err = p.copy().Deliver(ctx)
+	p.tip, err = l.r.place.Copy(p.folder, p.worktree).Deliver(ctx)
 	return err
 }
 
