@@ -35,7 +35,7 @@ func (r repository) Main(ctx context.Context) string {
 }
 
 func (r repository) Tips(ctx context.Context, branch string) (place.Tips, error) {
-	at, err := TipsAt(ctx, string(r), branch, branch)
+	at, err := tipsAt(ctx, string(r), branch, branch)
 	return place.Tips{Here: at.Here, Remote: at.Remote}, err
 }
 

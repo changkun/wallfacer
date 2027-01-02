@@ -8,8 +8,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
-	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -64,24 +62,4 @@ func (x *branchSync) isHandedOver(ctx context.Context, at store.Syncs) (uuid.UUI
 		return uuid.Nil, err
 	}
 	return task.ID, nil
-}
-
-// toSync returns what a task still has to bring together in a folder whose target is at the commit
-// here, and the commit that the work goes on. It is nil for all other tasks, and when the person
-// has moved the branch elsewhere: then the work lands on it like any other.
-func (r *Runner) toSync(ctx context.Context, task *store.Task, folder, here string) (*store.Syncs, string, error) {
-	if task.Syncs == nil || here == "" {
-		return nil, "", nil
-	}
-	onto, err := gitref.Tip(ctx, folder, task.Syncs.Onto)
-	if err != nil || onto == "" {
-		return nil, "", err
-	}
-	if has, err := gitbranch.Has(ctx, folder, here, task.Syncs.Commit); err != nil || !has {
-		return nil, "", err
-	}
-	if has, err := gitbranch.Has(ctx, folder, here, onto); err != nil || has {
-		return nil, "", err
-	}
-	return task.Syncs, onto, nil
 }

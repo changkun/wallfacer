@@ -18,7 +18,7 @@ import (
 // creates the task. It has a branch of its own on this computer, where the person may
 // have one with the name of that of the pull request.
 func (r *Runner) TakeOver(ctx context.Context, id uuid.UUID, folder, target string, pull github.Pull) (store.Work, error) {
-	if err := fetchMissing(ctx, folder, pull.Head, pull.Ref()); err != nil {
+	if _, err := r.place.Repository(folder).Bring(ctx, pull.Head, place.Source{Pull: pull.Number}); err != nil {
 		return store.Work{}, err
 	}
 	planned, err := r.place.Plan(id.String(), []string{folder})

@@ -184,12 +184,15 @@ func (e *Conflict) Error() string { return "conflicts in " + strings.Join(e.File
 // again.
 type Clash struct{ Theirs []Theirs }
 
-func (e *Clash) Error() string {
+func (e *Clash) Error() string { return "somebody else has changed " + strings.Join(e.Files(), ", ") }
+
+// Files names the files that both have changed.
+func (e *Clash) Files() []string {
 	files := make([]string, len(e.Theirs))
 	for i, t := range e.Theirs {
 		files[i] = t.File
 	}
-	return "somebody else has changed " + strings.Join(files, ", ")
+	return files
 }
 
 // Theirs is the version that somebody else has of a file.

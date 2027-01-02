@@ -153,7 +153,7 @@ func (c workingCopy) rebase(ctx context.Context, onto place.Onto) error {
 			return err
 		}
 	}
-	from, err := BeginningOf(ctx, c.at.Dir, start, []string{onto.Commit})
+	from, err := beginningOf(ctx, c.at.Dir, start, []string{onto.Commit})
 	if err != nil {
 		return err
 	}

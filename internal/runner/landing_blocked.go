@@ -12,21 +12,20 @@ import (
 	"strings"
 
 	"latere.ai/x/wallfacer/internal/constants"
-	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
-	"latere.ai/x/wallfacer/internal/pkg/gitcommit"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
 // inTheWay puts into words what keeps a branch of this computer from moving.
 func (l *landing) inTheWay(p *share, err error) error {
-	if errors.Is(err, gitbranch.ErrMoved) {
-		return errMoved
+	if errors.Is(err, place.ErrMoved) {
+		return err
 	}
-	if conflict, ok := errors.AsType[*gitbranch.Conflict](err); ok { // of a branch that is synced
+	if conflict, ok := errors.AsType[*place.Conflict](err); ok { // of a branch that is synced
 		return forPerson(store.ProblemConflict, nil, "%s in %s has newer commits that conflict with this work in %s. Cancel this task, then sync %s again.",
 			p.target, p.name(), few(conflict.Files), p.target)
 	}
-	blocked, ok := errors.AsType[*gitbranch.InTheWay](err)
+	blocked, ok := errors.AsType[*place.InTheWay](err)
 	if !ok {
 		return err
 	}
@@ -39,12 +38,16 @@ func (l *landing) inTheWay(p *share, err error) error {
 		stop.Text, stop.Detail = fmt.Sprintf("Git cannot update %s in %s.", p.target, p.name()), blocked.Said
 		return &toPerson{stop}
 	default:
-		mine, err := gitcommit.Uncommitted(l.ctx, blocked.Folder, blocked.Files)
+		mine, err := l.r.place.Repository(blocked.Folder).Edited(l.ctx, blocked.Files...)
 		if err != nil {
 			return err
 		}
 		if len(mine) == len(blocked.Files) {
-			stop.Uncommitted = []store.UncommittedFiles{{Folder: blocked.Folder, Files: mine}}
+			names := make([]string, len(mine))
+			for i, file := range mine {
+				names[i] = file.File
+			}
+			stop.Uncommitted = []store.UncommittedFiles{{Folder: blocked.Folder, Files: names}}
 		} else { // git ignores one, and does not commit it
 			remedy = "Move them out of the folder"
 		}
@@ -53,7 +56,7 @@ func (l *landing) inTheWay(p *share, err error) error {
 	return &toPerson{stop}
 }
 
-func whatIsInTheWay(b *gitbranch.InTheWay) string {
+func whatIsInTheWay(b *place.InTheWay) string {
 	switch {
 	case b.Busy:
 		return "an unfinished rebase, merge or bisect"
@@ -132,7 +135,7 @@ func (l *landing) commitForPerson() error {
 	}
 	if err := l.step(store.StepCommit, constants.LandingStepTimeout, func(ctx context.Context) error {
 		for _, in := range wanted {
-			done, err := gitcommit.Files(ctx, in.Folder, messageFor(in.Files), in.Files)
+			done, err := l.r.place.Repository(in.Folder).Save(ctx, place.Saving{Message: messageFor(in.Files), Files: in.Files})
 			if err != nil {
 				return &toPerson{store.LandingStop{
 					Problem: store.ProblemCommit, Text: fmt.Sprintf("Git rejected the commit of your changes in %s.", filepath.Base(in.Folder)),

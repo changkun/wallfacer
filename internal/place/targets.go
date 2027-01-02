@@ -21,7 +21,7 @@ type Targets interface {
 	// work goes onto: the one that is checked out or, while none is, the first one of the remote.
 	Target(ctx context.Context, branch string) (Target, error)
 	// Base finds the commit that work is put on to land on a branch in this way, as of the last fetch.
-	// The branch has a name here. syncs is what the task brings together, and nil for all others.
+	// Without a name the branch is that of Target. syncs is what the task brings together, and nil for all others.
 	Base(ctx context.Context, branch string, land shipchoice.Land, syncs *store.Syncs) (Base, error)
 	// IsPartOf reports whether a commit is in the history of another one. Unlike [Past.IsIn] it says when
 	// it cannot tell, for somebody who would lose or repeat work by a wrong no.

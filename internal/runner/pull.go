@@ -11,10 +11,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
-	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
-	"latere.ai/x/wallfacer/internal/pkg/gitref"
-	"latere.ai/x/wallfacer/internal/pkg/gitremote"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
@@ -62,7 +59,7 @@ func (l *landing) askHost(ctx context.Context, p *share, way shipchoice.Land) er
 	}
 	pull, err := l.pullOf(ctx, repo, p)
 	if err == nil && pull != nil && pull.State == github.PullMerged {
-		err = fetchMerged(ctx, p.folder, *pull)
+		err = l.r.fetchMerged(ctx, p.folder, *pull)
 	}
 	switch {
 	case err != nil && needed:
@@ -132,15 +129,15 @@ func (l *landing) hear(ctx context.Context, p *share, pull github.Pull, way ship
 
 // nothingElse finds out whether the shares of a landing that nobody has accepted
 // have more than what was merged.
-func nothingElse(shares []*share) error {
+func (l *landing) nothingElse(shares []*share) error {
 	for _, p := range shares {
 		more := !p.empty && !p.merged
 		if p.plain {
-			changes, err := foldercopy.Compare(p.worktree, p.folder)
+			back, err := l.r.place.Copy(p.folder, p.worktree).IsBack(l.ctx)
 			if err != nil {
 				return err
 			}
-			more = !changes.Empty()
+			more = !back
 		}
 		if more {
 			return forPerson(store.ProblemMerged, nil, "A pull request of this work was merged without the changes in %s. Select Merge to merge them.", p.name())
@@ -168,17 +165,11 @@ func (l *landing) keepPull(p *share, ref store.PullRef) error {
 
 // fetchMerged gets the commit as which a pull request was merged, and its last one
 // before that: others may have pushed it, and its branch may be gone.
-func fetchMerged(ctx context.Context, folder string, pull github.Pull) error {
-	return cmp.Or(fetchMissing(ctx, folder, pull.Merged), fetchMissing(ctx, folder, pull.Head, pull.Ref()))
-}
-
-// fetchMissing brings the branches of the remote, or the refs, unless the commit is
-// here already.
-func fetchMissing(ctx context.Context, folder, commit string, refs ...string) error {
-	if here, err := gitref.Tip(ctx, folder, commit); err != nil || here != "" {
-		return err
-	}
-	return gitremote.Fetch(ctx, folder, refs...)
+func (r *Runner) fetchMerged(ctx context.Context, folder string, pull github.Pull) error {
+	repo := r.place.Repository(folder)
+	_, err := repo.Bring(ctx, pull.Merged, place.Source{})
+	_, before := repo.Bring(ctx, pull.Head, place.Source{Pull: pull.Number})
+	return cmp.Or(err, before)
 }
 
 // isMerged reports whether the pull request of a share was merged with all of its
@@ -187,14 +178,11 @@ func (l *landing) isMerged(ctx context.Context, p *share) (bool, error) {
 	if p.pull.Merged == "" {
 		return false, nil
 	}
-	all, err := gitbranch.Has(ctx, p.folder, p.pull.Head, p.tip)
+	before, all, err := l.r.place.Repository(p.folder).BeforeMerge(ctx, p.pull.Merged, p.pull.Head, p.tip)
 	if err != nil || !all {
 		return false, err
 	}
-	if p.base, err = gitbranch.Before(ctx, p.folder, p.pull.Merged, p.pull.Head); err != nil {
-		return false, err
-	}
-	p.tip, p.merged, p.published = p.pull.Merged, true, true
+	p.base, p.tip, p.merged, p.published = before, p.pull.Merged, true, true
 	return true, nil
 }
 
@@ -212,64 +200,6 @@ func (l *landing) hostRefuses(ctx context.Context, p *share, err error) error {
 	default:
 		return &standstill{&Question{Folder: p.folder, Branch: p.target, NoAnswer: err.Error()}}
 	}
-}
-
-// grow puts the work of a share on its base when others can have its branch
-// already. The branch keeps its commits then, so that no push overwrites one and
-// a review keeps its place. A conflict is told with the name of the other side.
-func (r *Runner) grow(ctx context.Context, p *share, published string) error {
-	if p.pull.Head != "" {
-		// An agent that has rewritten its commits means what it has now.
-		if err := gitbranch.Supersede(ctx, p.worktree, p.pull.Head, "Replace the earlier commits"); err != nil {
-			return err
-		}
-	}
-	fork, err := gitbranch.Fork(ctx, p.worktree, "HEAD", published)
-	if err != nil {
-		return err
-	}
-	common, err := gitbranch.Has(ctx, p.worktree, p.base, fork)
-	if err != nil {
-		return err
-	}
-	if common { // nothing of this work: it is left from an earlier attempt at the task
-		if err := gitbranch.Supersede(ctx, p.worktree, published, "Replace the earlier attempt"); err != nil {
-			return err
-		}
-	} else if err := r.merge(ctx, p, p.branchThere(), published); err != nil {
-		return err
-	}
-	return r.merge(ctx, p, p.target, p.base)
-}
-
-// merge brings a commit of the branch with this name into the work of a share.
-func (r *Runner) merge(ctx context.Context, p *share, branch, commit string) error {
-	err := gitbranch.Merge(ctx, p.worktree, commit, "Merge "+branch)
-	if conflict, ok := errors.AsType[*gitbranch.Conflict](err); ok {
-		return r.conflictMessage(ctx, p, incoming{branch: branch, commit: commit, merges: true}, conflict.Files)
-	}
-	return err
-}
-
-// goOn puts what was not merged with the pull request of a share on its base. It
-// does nothing for a share whose pull request was not merged.
-func (r *Runner) goOn(ctx context.Context, p *share) error {
-	if p.pull.Merged == "" {
-		return nil
-	}
-	for _, q := range []struct{ in, commit string }{{p.base, p.pull.Merged}, {"HEAD", p.pull.Head}} {
-		if has, err := gitbranch.Has(ctx, p.worktree, q.in, q.commit); err != nil || !has {
-			return err // it was merged into another branch, or the agent has begun anew
-		}
-	}
-	if has, err := gitbranch.Has(ctx, p.worktree, "HEAD", p.pull.Merged); err != nil || has {
-		return err // done by an earlier try
-	}
-	err := gitbranch.Continue(ctx, p.worktree, p.pull.Head, p.base)
-	if conflict, ok := errors.AsType[*gitbranch.Conflict](err); ok {
-		return r.conflictMessage(ctx, p, incoming{branch: p.target, commit: p.base, merges: true}, conflict.Files)
-	}
-	return err
 }
 
 // propose pushes the branch of a share and opens a pull request for it, unless it

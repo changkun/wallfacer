@@ -11,8 +11,6 @@ import (
 
 	"latere.ai/x/wallfacer/internal/hookfile"
 	"latere.ai/x/wallfacer/internal/hooks"
-	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
-	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -69,19 +67,13 @@ func (r *Runner) hookFileToJudge(ctx context.Context, h home, task *store.Task, 
 // tipFor returns the commit that the work of a task in a folder would be put on if it landed
 // now, as far as this computer knows.
 func (r *Runner) tipFor(ctx context.Context, h home, task *store.Task, folder string) (string, error) {
-	at, err := r.place.Work(task).Target(ctx, folder)
+	base, err := r.place.Repository(folder).Base(ctx, task.Targets[folder], r.wayOf(ctx, h, task, folder), task.Syncs)
 	if err != nil {
 		return "", err
 	}
-	if syncs, tip, err := r.toSync(ctx, task, folder, at.Here); err != nil || syncs != nil {
-		return tip, err
-	}
-	tip, err := baseOf(ctx, folder, at, r.wayOf(ctx, h, task, folder))
-	if _, stands := errors.AsType[*standstill](err); err != nil && !stands {
-		return "", err
-	}
-	if tip = cmp.Or(tip, at.Here, at.Remote); tip == "" {
-		return "", &place.NoBranch{Folder: folder, Branch: at.Branch}
+	tip := cmp.Or(base.Commit, base.Here, base.Remote)
+	if tip == "" {
+		return "", &place.NoBranch{Folder: folder, Branch: base.Branch}
 	}
 	return tip, nil
 }
@@ -139,17 +131,17 @@ func (r *Runner) NewWorkHeld(ctx context.Context, key string) (*hookfile.File, e
 // work begins.
 func (r *Runner) hookFilesNow(ctx context.Context, h home, folder string) ([]*hookfile.File, error) {
 	commits := []string{""}
-	if r.place.Repository(folder).HasCommit() {
-		begins, err := gitref.Tip(ctx, folder, "HEAD")
+	if repo := r.place.Repository(folder); repo.HasCommit() {
+		begins, err := repo.Commit(ctx, "HEAD")
 		if err != nil {
 			return nil, err
 		}
-		target, err := gitbranch.CheckedOut(ctx, folder)
+		target, err := repo.Target(ctx, "")
 		if err != nil {
 			return nil, err
 		}
 		commits = []string{begins}
-		if tip, err := r.tipFor(ctx, h, &store.Task{Targets: map[string]string{folder: target}}, folder); err == nil && tip != begins {
+		if tip, err := r.tipFor(ctx, h, &store.Task{Targets: map[string]string{folder: target.Branch}}, folder); err == nil && tip != begins {
 			commits = []string{tip, begins} // without a branch there is only the commit
 		}
 	}

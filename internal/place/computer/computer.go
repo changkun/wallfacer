@@ -5,8 +5,8 @@
 // working copies of tasks beside them.
 //
 // Agents and the commands of hooks run here, in the working copy of a task or in another folder. It
-// also makes, repairs, puts away and removes these copies, and tells what was done in them. What
-// lands work still is in [latere.ai/x/wallfacer/internal/runner].
+// also makes, repairs, puts away and removes these copies, tells what was done in them, and brings
+// their work to where it lands.
 package computer
 
 import (

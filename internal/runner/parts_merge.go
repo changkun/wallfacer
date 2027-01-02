@@ -14,9 +14,8 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
+	"latere.ai/x/wallfacer/internal/place"
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 // workOfLead names to the agent of a part what its work has to fit.
@@ -119,7 +118,7 @@ func (m *partMerge) open(ctx context.Context) error {
 		if dir == "" { // the workspace has got the folder since the part has begun
 			continue
 		}
-		p := &share{folder: folder, worktree: dir, plain: foldercopy.Is(dir), target: workOfLead, branch: m.part.BranchName}
+		p := &share{folder: folder, worktree: dir, plain: m.r.place.Copy(folder, dir).Plain(), target: workOfLead, branch: m.part.BranchName}
 		m.shares = append(m.shares, p)
 		if err := errors.Join(m.r.readyCopy(m.lead, m.task, folder), m.r.readyCopy(m.taskRecord, m.part, folder)); err != nil {
 			return err
@@ -132,11 +131,8 @@ func (m *partMerge) open(ctx context.Context) error {
 		return err
 	}
 	for _, p := range m.shares {
-		if p.plain {
-			continue
-		}
 		var err error
-		if p.base, err = m.r.place.Copy(p.folder, m.ofLead(p).Dir).Deliver(ctx); err != nil {
+		if p.base, err = m.ofLead(p).Deliver(ctx); err != nil {
 			return err
 		}
 	}
@@ -144,8 +140,8 @@ func (m *partMerge) open(ctx context.Context) error {
 }
 
 // ofLead returns the working copy of the lead for the folder of a share.
-func (m *partMerge) ofLead(p *share) workcopy.Copy {
-	return workcopy.Copy{Folder: p.folder, Dir: m.task.WorktreePaths[p.folder]}
+func (m *partMerge) ofLead(p *share) place.Copy {
+	return m.r.place.Copy(p.folder, m.task.WorktreePaths[p.folder])
 }
 
 // bases returns the commits of the lead that the work has to fit, by folder.
@@ -162,51 +158,26 @@ func (m *partMerge) bases() map[string]string {
 // fit puts the work of the part in one folder on that of the lead, in the copy of the part. The
 // error is a [*toAgent] when its agent has to bring the two together.
 func (m *partMerge) fit(ctx context.Context, p *share) (err error) {
-	if !p.plain {
-		return m.r.rebase(ctx, p)
+	p.changes, err = m.r.place.Copy(p.folder, p.worktree).Fit(ctx, place.Onto{Commit: p.base, Branch: p.target, Copy: m.task.WorktreePaths[p.folder]})
+	if clash, ok := errors.AsType[*place.Clash](err); ok {
+		return p.clash(clash, p.target, fmt.Sprintf("Files in %s were also changed by another part or by the lead: %s. The agent merges both.", p.name(), few(clash.Files())))
 	}
-	if p.changes, err = foldercopy.Compare(p.worktree, m.ofLead(p).Dir); err != nil || len(p.changes.Clash) == 0 {
-		return err
-	}
-	return p.clash(workOfLead, fmt.Sprintf("Files in %s were also changed by another part or by the lead: %s. The agent merges both.", p.name(), few(p.changes.Clash)))
+	return m.r.conflictOf(p, err)
 }
 
 // move brings the copy of the lead in one folder to the work of the part, which fits everywhere.
 // What moves is on record before, for a server that stops in between.
 func (m *partMerge) move(p *share) (err error) {
-	if p.plain {
-		return m.apply(p)
-	}
-	if p.tip, err = m.r.place.Copy(p.folder, p.worktree).Deliver(m.ctx); err != nil || p.tip == p.base {
+	if p.tip, err = m.r.place.Copy(p.folder, p.worktree).Deliver(m.ctx); err != nil {
 		return err
 	}
-	if err := m.landedIn(p.folder, store.LandedCommits{Base: p.base, Tip: p.tip}); err != nil {
-		return err
-	}
-	return m.ofLead(p).Forward(m.ctx, p.tip)
-}
-
-// apply is move for a folder without git, whose copies have nothing in common but their files.
-func (m *partMerge) apply(p *share) error {
-	if p.changes.Empty() {
+	if p.tip == p.base && len(p.changes.Files) == 0 { // nothing was changed
 		return nil
 	}
-	diff, err := copyDiff(m.ctx, p.worktree)
-	if err != nil {
+	if err := m.landedIn(p.folder, store.LandedCommits{Base: p.base, Tip: p.tip, Diff: p.changes.Diff}); err != nil {
 		return err
 	}
-	if err := m.landedIn(p.folder, store.LandedCommits{Diff: diff}); err != nil {
-		return err
-	}
-	if err := p.changes.Apply(); err != nil {
-		return err
-	}
-	ofLead := m.r.place.Copy(p.folder, m.ofLead(p).Dir)
-	stat, err := ofLead.Pending(m.ctx)
-	if err != nil || stat == "" {
-		return err
-	}
-	return ofLead.Save(m.ctx, m.part.Label(), true)
+	return m.ofLead(p).Receive(m.ctx, place.Part{Dir: p.worktree, Commit: p.tip, Files: p.changes.Files, Message: m.part.Label()})
 }
 
 // end stores that the work of the part is with that of the lead, and removes its copies.

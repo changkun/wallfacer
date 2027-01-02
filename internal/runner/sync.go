@@ -14,13 +14,8 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
-	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
-	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
-	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/pkg/sentence"
 	"latere.ai/x/wallfacer/internal/place"
-	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -100,14 +95,15 @@ func (x *syncRun) skip(name, why string) {
 // task has to go on with it.
 func (x *syncRun) syncRepo(ctx context.Context, task *store.Task, repo string) error {
 	name, worktree := filepath.Base(repo), task.WorktreePaths[repo]
+	folder, copied := x.r.place.Repository(repo), x.r.place.Copy(repo, worktree)
 	switch {
-	case foldercopy.Is(worktree), !gitfolder.IsIn(repo):
+	case copied.Plain(), !folder.Exists():
 		x.skip(name, "it is not a git repository")
 		return nil
 	case task.Syncs != nil:
 		x.skip(name, "the task itself syncs its branch when it is merged")
 		return nil
-	case x.r.place.Copy(repo, worktree).Stands(ctx) == place.Missing:
+	case copied.Stands(ctx) == place.Missing:
 		x.skip(name, "its working copy no longer exists")
 		return nil
 	}
@@ -120,28 +116,25 @@ func (x *syncRun) syncRepo(ctx context.Context, task *store.Task, repo string) e
 	}
 	target, way := before.Branch, x.r.wayOf(ctx, x.home, task, repo)
 	if way != shipchoice.LandHere {
-		if err := gitremote.Fetch(ctx, repo); err != nil {
+		if err := folder.Fetch(ctx); err != nil {
 			logger.Runner.Warn("sync: fetch", "task", x.id, "repo", repo, "error", err)
 			x.note(fmt.Sprintf("%s could not be fetched from its remote. The local commits are used: %v", name, err))
 		}
 	}
-	at, err := computer.TipsOf(ctx, repo, target)
+	at, err := folder.Base(ctx, target, way, nil)
 	if err != nil {
 		return err
 	}
-	base, err := baseOf(ctx, repo, at, way)
-	if still, ok := errors.AsType[*standstill](err); ok {
+	if still := apart(repo, at); still != nil {
 		x.skip(name, still.Error())
 		return nil
 	}
-	if err != nil {
-		return err
-	}
+	base := at.Commit
 	if base == "" {
 		x.skip(name, fmt.Sprintf("the branch %s no longer exists", target))
 		return nil
 	}
-	behind, err := gitbranch.Missing(ctx, worktree, base)
+	behind, err := x.r.place.Work(task).Behind(ctx, repo, way)
 	if err != nil {
 		x.skip(name, fmt.Sprintf("it could not be compared with %s: %v", target, err))
 		return nil
@@ -151,28 +144,14 @@ func (x *syncRun) syncRepo(ctx context.Context, task *store.Task, repo string) e
 		return nil
 	}
 	there := x.onto(ctx, x.r.place, task, repo, base)
-	if err := x.rebase(ctx, &share{folder: repo, worktree: worktree, target: target, base: base, pull: task.Pulls[repo]}); err != nil {
-		return err
+	// What is not committed moves along, or is what the conflict is about.
+	pull := task.Pulls[repo]
+	if _, err := copied.Fit(ctx, place.Onto{Commit: base, Branch: target, Head: pull.Head, Merged: pull.Merged, Loose: true}); err != nil {
+		return x.r.conflictOf(&share{folder: repo, worktree: worktree}, err)
 	}
 	there()
 	x.note(fmt.Sprintf("Synced %s with %s (%s).", name, target, commits(behind)))
 	return nil
-}
-
-// rebase rebases a worktree. Its uncommitted changes are in a commit of their own
-// meanwhile, so that they move along or are what the conflict is about.
-func (x *syncRun) rebase(ctx context.Context, p *share) error {
-	if err := gitbranch.Park(ctx, p.worktree); err != nil {
-		return err
-	}
-	err := x.r.goOn(ctx, p)
-	if err == nil {
-		err = x.r.rebase(ctx, p)
-	}
-	if unparkErr := gitbranch.Unpark(context.WithoutCancel(ctx), p.worktree); unparkErr != nil {
-		return errors.Join(err, unparkErr)
-	}
-	return err
 }
 
 // handOver gives the task's own agent a turn with a worktree that the sync could

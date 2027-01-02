@@ -208,8 +208,8 @@ func (r repository) Uncommitted(ctx context.Context) (int, error) {
 	return gitcommit.Changed(ctx, string(r))
 }
 
-func (r repository) Edited(ctx context.Context, path string) ([]place.Edited, error) {
-	files, err := gitcommit.Uncommitted(ctx, string(r), []string{path})
+func (r repository) Edited(ctx context.Context, paths ...string) ([]place.Edited, error) {
+	files, err := gitcommit.Uncommitted(ctx, string(r), paths)
 	edited := make([]place.Edited, len(files))
 	for i, file := range files {
 		edited[i].File = file

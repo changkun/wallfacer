@@ -11,38 +11,15 @@ import (
 	"strings"
 
 	"latere.ai/x/wallfacer/internal/hooks"
-	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
-	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/record"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// finishMessages writes into the commits of a share what no agent can know: the issue that
-// the work resolves, and the record of who accepted it. A record that an agent wrote is
-// taken out, also where none is kept, because it could be taken for one.
-func (l *landing) finishMessages(ctx context.Context, task *store.Task, p *share) error {
-	others := []string{p.base}
-	if p.way.ByPull() {
-		published, err := gitref.Tip(ctx, p.folder, gitbranch.Remote(p.branchThere()))
-		if err != nil {
-			return err
-		}
-		if published != "" {
-			others = append(others, published)
-		}
-	}
-	closes, kept := l.closes(ctx, task, p), l.keeps(ctx, task, p)
-	messages, err := gitbranch.Messages(ctx, p.worktree, others)
-	if err != nil {
-		return err
-	}
-	finish(messages, closes, kept)
-	return gitbranch.Reword(ctx, p.worktree, others, messages)
-}
-
-// finish writes the line closes and a record, which can both be missing, into the messages of commits.
-// The last commit has all of the record.
+// finish writes into the messages of commits what no agent can know: the line closes with the issue that
+// the work resolves, and the record of who accepted it. Both can be missing, and the last commit has all
+// of the record. A record that an agent wrote is taken out, also where none is kept, because it could be
+// taken for one.
 func finish(messages []string, closes string, kept *record.Entry) {
 	said := closes == ""
 	for i, m := range messages {

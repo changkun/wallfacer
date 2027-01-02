@@ -36,7 +36,7 @@ func (r repository) Target(ctx context.Context, branch string) (place.Target, er
 			return place.Target{}, err
 		}
 	}
-	return TipsOf(ctx, string(r), branch)
+	return tipsAt(ctx, string(r), branch, gitbranch.Upstream(ctx, string(r), branch))
 }
 
 // Base has commits that only this computer has pushed along with the work. When the remote has others,

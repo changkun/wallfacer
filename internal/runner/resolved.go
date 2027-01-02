@@ -8,10 +8,8 @@ import (
 	"fmt"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strings"
 
-	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/sentence"
 	"latere.ai/x/wallfacer/internal/review"
 	"latere.ai/x/wallfacer/internal/store"
@@ -24,24 +22,13 @@ import (
 // askedToLook matches the line by which the prompt for a conflict has the agent ask for a person.
 var askedToLook = regexp.MustCompile(`(?m)^[^\w\n]*REVIEW[^\w\n]+(\S.*)$`)
 
-// whyLook returns why a person has to look at how an agent has resolved a conflict, as a sentence,
-// or "" when it did nothing else. dir has the result checked out.
-func whyLook(ctx context.Context, dir string, c store.LandingConflict) (string, error) {
-	more, err := gitbranch.Besides(ctx, dir, c.Work, c.With, "HEAD")
-	more = slices.DeleteFunc(more, func(file string) bool { return slices.Contains(c.Files, file) })
-	if err != nil || len(more) == 0 {
-		return "", err
-	}
-	return fmt.Sprintf("The agent also changed files without a conflict: %s.", few(more)), nil
-}
-
 // wantNoMarkers sends the work of a share back to its agent when a conflict is in it as git has
 // written it, however it came there and whoever has accepted the work.
 func (l *landing) wantNoMarkers(ctx context.Context, p *share) error {
 	if p.plain || p.empty || p.published || l.byMerge { // whoever merged it on the host has others to ask
 		return nil
 	}
-	files, err := gitbranch.Committed(ctx, p.worktree, p.base, "HEAD")
+	files, err := l.r.place.Copy(p.folder, p.worktree).Marked(ctx, p.base)
 	if err != nil {
 		return err
 	}
@@ -75,12 +62,10 @@ func (l *landing) wantResolved(task *store.Task) error {
 		return nil
 	}
 	dir := task.WorktreePaths[c.Folder]
-	if has, err := gitbranch.Has(l.ctx, dir, "HEAD", c.With); err != nil || !has {
-		return err // it is not resolved, which git finds out once more
-	}
-	left, err := gitbranch.Markers(l.ctx, dir, "HEAD", c.With, c.Work)
-	if err != nil {
-		return err
+	copied := l.r.place.Copy(c.Folder, dir)
+	done, left, err := copied.Resolved(l.ctx, *c)
+	if err != nil || !done {
+		return err // when it is not resolved, git finds that out once more
 	}
 	if err := stillMarked(dir, left, c); err != nil {
 		return err
@@ -93,9 +78,10 @@ func (l *landing) wantResolved(task *store.Task) error {
 	var text string
 	if asked := askedToLook.FindAllStringSubmatch(answer, -1); len(asked) > 0 {
 		text = sentence.All(fmt.Sprintf("The agent resolved a conflict in %s and says: “%s”", name, review.Sentence(asked[len(asked)-1][1])), then)
-	} else if why, err := whyLook(l.ctx, dir, *c); err != nil || why == "" {
+	} else if more, err := copied.Besides(l.ctx, *c); err != nil || len(more) == 0 {
 		return err
 	} else {
+		why := fmt.Sprintf("The agent also changed files without a conflict: %s.", few(more))
 		text = sentence.All(fmt.Sprintf("The agent resolved a conflict in %s.", name), why, then)
 	}
 	if said := strings.TrimSpace(askedToLook.ReplaceAllString(answer, "")); said != strings.TrimSpace(answer) {

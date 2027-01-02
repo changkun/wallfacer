@@ -49,9 +49,9 @@ type Versions interface {
 
 	// Uncommitted counts the files with changes that are in no commit.
 	Uncommitted(ctx context.Context) (int, error)
-	// Edited returns the files at and below a path with changes that are in no commit. There are
+	// Edited returns the files at and below some paths with changes that are in no commit. There are
 	// none outside of a repository.
-	Edited(ctx context.Context, path string) ([]Edited, error)
+	Edited(ctx context.Context, paths ...string) ([]Edited, error)
 	// Outline says in a few lines for somebody who reads it how much has changed in these files
 	// since the last commit, and which are new.
 	Outline(ctx context.Context, files ...string) string

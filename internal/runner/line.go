@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"path/filepath"
 	"slices"
 	"sync"
 
@@ -17,9 +16,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/place"
-	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -220,11 +217,11 @@ func (n *line) settle(repo string, q *Question) {
 // Question returns why nothing lands in the repository of a folder at present, or
 // nil. One that the person has answered by hand is settled by it.
 func (r *Runner) Question(ctx context.Context, folder string) *Question {
-	repo := repositoryOf(ctx, folder)
+	repo := r.place.Repository(folder).ID(ctx)
 	r.line.mu.Lock()
 	q := r.line.stopped[repo]
 	r.line.mu.Unlock()
-	if q == nil || !q.isAnswered(ctx) {
+	if q == nil || !r.isAnswered(ctx, q) {
 		return q
 	}
 	r.line.settle(repo, q)
@@ -233,11 +230,11 @@ func (r *Runner) Question(ctx context.Context, folder string) *Question {
 
 // isAnswered reports whether the branches are not as they were when the question
 // came up.
-func (q *Question) isAnswered(ctx context.Context) bool {
+func (r *Runner) isAnswered(ctx context.Context, q *Question) bool {
 	if q.NoAnswer != "" {
 		return false
 	}
-	now, err := computer.TipsOf(ctx, q.Folder, q.Branch)
+	now, err := r.place.Repository(q.Folder).Target(ctx, q.Branch)
 	if err != nil {
 		logger.Runner.Warn("look at a branch whose line stands still", "folder", q.Folder, "error", err)
 		return false
@@ -250,7 +247,7 @@ func (q *Question) isAnswered(ctx context.Context) bool {
 // this computer has goes to the remote with the work that waits. A remote that did not answer is
 // asked again. s names the folder.
 func (r *Runner) Settle(ctx context.Context, s BranchSync) (Synced, error) {
-	repo, q := repositoryOf(ctx, s.Folder), r.Question(ctx, s.Folder)
+	repo, q := r.place.Repository(s.Folder).ID(ctx), r.Question(ctx, s.Folder)
 	switch {
 	case q == nil:
 		return Synced{}, nil // settled by hand
@@ -270,7 +267,7 @@ func (r *Runner) askAgain(ctx context.Context) {
 	questions := maps.Clone(r.line.stopped)
 	r.line.mu.Unlock()
 	for repo, q := range questions {
-		if q.NoAnswer != "" || q.isAnswered(ctx) {
+		if q.NoAnswer != "" || r.isAnswered(ctx, q) {
 			r.line.settle(repo, q)
 		}
 	}
@@ -280,7 +277,7 @@ func (r *Runner) askAgain(ctx context.Context) {
 // release is called, and returns when what lands there now is done. It is for a
 // command that must not run while the branch moves, such as a release.
 func (r *Runner) HoldRepository(ctx context.Context, folder string) (release func(), err error) {
-	n, repo := &r.line, repositoryOf(ctx, folder)
+	n, repo := &r.line, r.place.Repository(folder).ID(ctx)
 	if ctx.Err() != nil {
 		return nil, context.Cause(ctx) // git may not have said which repository it is
 	}
@@ -372,17 +369,4 @@ func (n *line) tooLate(l *landing, late bool) error {
 	}
 	l.late = late
 	return nil
-}
-
-// repositoryOf names the repository of a folder. Several working copies of one
-// have the same name. A folder that is no repository is one by itself.
-func repositoryOf(ctx context.Context, folder string) string {
-	dir := folder
-	if at, err := gitfolder.Of(ctx, folder); err == nil {
-		dir = at.Common
-	}
-	if resolved, err := filepath.EvalSymlinks(dir); err == nil {
-		return resolved
-	}
-	return filepath.Clean(dir)
 }

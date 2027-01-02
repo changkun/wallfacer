@@ -39,13 +39,8 @@ func checkedOut(ctx context.Context, repo string) (string, error) {
 	return branch, nil
 }
 
-// TipsOf returns where a target is here, and the branch of the remote that it follows.
-func TipsOf(ctx context.Context, repo, branch string) (place.Target, error) {
-	return TipsAt(ctx, repo, branch, gitbranch.Upstream(ctx, repo, branch))
-}
-
-// TipsAt is [TipsOf] for a target that is known to follow the branch upstream.
-func TipsAt(ctx context.Context, repo, branch, upstream string) (place.Target, error) {
+// tipsAt returns where a target is that follows the branch upstream of the remote.
+func tipsAt(ctx context.Context, repo, branch, upstream string) (place.Target, error) {
 	at := place.Target{Branch: branch, Follows: upstream}
 	var err error
 	if at.Here, err = gitref.Tip(ctx, repo, gitbranch.Local(branch)); err == nil {
@@ -88,7 +83,7 @@ func forkPoint(ctx context.Context, task *store.Task, repo string) (string, erro
 	} else if len(all) == 0 {
 		return gitbranch.Fork(ctx, worktree, "HEAD", start)
 	}
-	return BeginningOf(ctx, worktree, start, all)
+	return beginningOf(ctx, worktree, start, all)
 }
 
 // whereAPartBegins is forkPoint for a part, which goes on no branch of the person. Its work builds
@@ -99,7 +94,7 @@ func whereAPartBegins(ctx context.Context, part *store.Task, repo string) (strin
 	if err != nil {
 		return "", err
 	}
-	return BeginningOf(ctx, workcopy.At(part.WorktreePaths[repo]), start, []string{cmp.Or(part.BaseCommitHashes[repo], start)})
+	return beginningOf(ctx, workcopy.At(part.WorktreePaths[repo]), start, []string{cmp.Or(part.BaseCommitHashes[repo], start)})
 }
 
 // targetsOf returns the commits that a target is at: here, on the remote, and on the remote as
@@ -117,9 +112,9 @@ func targetsOf(ctx context.Context, worktree string, at place.Target) (on []stri
 	return on, nil
 }
 
-// BeginningOf is forkPoint for a working copy that was begun at start, and the commits that its
+// beginningOf is forkPoint for a working copy that was begun at start, and the commits that its
 // target is at.
-func BeginningOf(ctx context.Context, worktree, start string, on []string) (string, error) {
+func beginningOf(ctx context.Context, worktree, start string, on []string) (string, error) {
 	head, err := gitref.Tip(ctx, worktree, "HEAD")
 	if err != nil {
 		return "", err

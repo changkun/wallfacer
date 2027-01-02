@@ -15,24 +15,15 @@ import (
 	"strings"
 	"time"
 
-	"latere.ai/x/pkg/cmdexec"
-
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/hookfile"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
-	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
-	"latere.ai/x/wallfacer/internal/pkg/gitpatch"
-	"latere.ai/x/wallfacer/internal/pkg/gitref"
-	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/pkg/sentence"
 	"latere.ai/x/wallfacer/internal/place"
-	"latere.ai/x/wallfacer/internal/place/computer"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 // landing brings the accepted work of one task onto its targets. It waits for
@@ -49,7 +40,7 @@ type landing struct {
 	ctx      context.Context // ends when the task is taken out or the server stops
 	cancel   context.CancelCauseFunc
 	accepted time.Time
-	repos    map[string]string // the repository of each folder, as repositoryOf names it
+	repos    map[string]string // the repository of each folder, see [place.Targets.ID]
 	places   map[string]store.LandingIn
 	onHost   bool // the work is in pull requests, and nobody has accepted it anew since
 	byMerge  bool // and nobody has accepted it but whoever has merged one of them
@@ -75,7 +66,7 @@ func newLanding(r *Runner, h home, task store.Task) *landing {
 	}
 	l.ctx, l.cancel = context.WithCancelCause(r.shutdownCtx)
 	for folder := range task.WorktreePaths {
-		l.repos[folder] = repositoryOf(l.ctx, folder)
+		l.repos[folder] = r.place.Repository(folder).ID(l.ctx)
 	}
 	return l
 }
@@ -135,9 +126,6 @@ func (l *landing) run() {
 		return // it was deleted, or an earlier landing has settled it
 	}
 	err = l.land(task)
-	if gone, ok := errors.AsType[*gitbranch.Gone](err); ok { // when it was to be moved
-		err = &place.NoBranch{Folder: gone.Repo, Branch: gone.Branch}
-	}
 	if gone, ok := errors.AsType[*place.NoBranch](err); ok { // whichever step has met it
 		err = forPerson(store.ProblemLost, nil, "The branch %s no longer exists in %s.", gone.Branch, filepath.Base(gone.Folder))
 	}
@@ -257,11 +245,11 @@ type share struct {
 
 	made, hooks []hooks.Hook // the commands that get the copy ready, and those that run before it is published
 
-	syncs *store.Syncs // the work has commits of the target in another form, see [Runner.toSync]
+	syncs *store.Syncs // the work has commits of the target in another form, see [place.Base]
 
-	base, tip string // what is published: the commit that the work is on, and its last one
-	empty     bool   // there is nothing to bring
-	changes   *foldercopy.Changes
+	base, tip string        // what is published: the commit that the work is on, and its last one
+	empty     bool          // there is nothing to bring
+	changes   place.Changes // for a plain folder, what it gets
 
 	pull   store.PullRef // as far as it is known; without an ID there is none
 	wanted bool          // the person has chosen a pull request for the task
@@ -273,10 +261,6 @@ type share struct {
 }
 
 func (p *share) name() string { return filepath.Base(p.folder) }
-
-// copy returns the working copy of a share that is not plain. The remote and the branches are
-// reached from the person's folder, which has the commits of the work once they are delivered.
-func (p *share) copy() workcopy.Copy { return workcopy.Copy{Folder: p.folder, Dir: p.worktree} }
 
 // land does all steps, and waits for its turn after the first.
 func (l *landing) land(task *store.Task) error {
@@ -367,11 +351,8 @@ func (l *landing) isThere(task *store.Task, p *share, here string) (bool, error)
 	if recorded == "" || here == "" || l.r.place.Copy(p.folder, p.worktree).Stands(l.ctx) != place.Missing {
 		return false, nil
 	}
-	return gitbranch.Has(l.ctx, p.folder, here, recorded)
+	return l.r.place.Repository(p.folder).IsPartOf(l.ctx, recorded, here)
 }
-
-// errMoved reports that a target has got commits after its base was found.
-var errMoved = errors.New("the target has moved")
 
 // bringAll does the steps after the first for all shares, again when a target
 // moves meanwhile. What has reached its place stays there.
@@ -379,7 +360,7 @@ func (l *landing) bringAll(task *store.Task, shares []*share) error {
 	for try := 1; ; try++ {
 		open := slices.DeleteFunc(slices.Clone(shares), func(p *share) bool { return p.landed || p.away })
 		err := l.bring(task, open)
-		if !errors.Is(err, errMoved) {
+		if !errors.Is(err, place.ErrMoved) {
 			return err
 		}
 		if try == constants.MaxLandingTries {
@@ -408,7 +389,7 @@ func (l *landing) bring(task *store.Task, shares []*share) error {
 		return err
 	}
 	if l.byMerge {
-		if err := nothingElse(shares); err != nil {
+		if err := l.nothingElse(shares); err != nil {
 			return err
 		}
 	}
@@ -504,9 +485,10 @@ func (l *landing) findBase(ctx context.Context, p *share) error {
 		return nil
 	}
 	p.base, p.published, p.empty, p.merged = "", false, false, false
-	p.way, p.onto = l.r.wayOf(ctx, l.home, l.task, p.folder), gitbranch.Upstream(ctx, p.folder, p.target)
+	repo := l.r.place.Repository(p.folder)
+	p.way = l.r.wayOf(ctx, l.home, l.task, p.folder)
 	if p.way != shipchoice.LandHere || p.pull.IsOpen() {
-		if err := gitremote.Fetch(ctx, p.folder); err != nil && (ctx.Err() != nil || p.way != shipchoice.LandHere) {
+		if err := repo.Fetch(ctx); err != nil && (ctx.Err() != nil || p.way != shipchoice.LandHere) {
 			if ctx.Err() != nil {
 				return err
 			}
@@ -523,22 +505,20 @@ func (l *landing) findBase(ctx context.Context, p *share) error {
 	if err := l.askHost(ctx, p, p.way); err != nil || p.published {
 		return err
 	}
-	at, err := computer.TipsAt(ctx, p.folder, p.target, p.onto)
+	base, err := repo.Base(ctx, p.target, p.way, l.task.Syncs)
 	if err != nil {
 		return err
 	}
-	if p.syncs, p.base, err = l.r.toSync(ctx, l.task, p.folder, at.Here); err != nil {
+	if err := apart(p.folder, base); err != nil {
 		return err
 	}
-	if p.syncs == nil {
-		if p.base, err = baseOf(ctx, p.folder, at, p.way); err != nil {
-			return err
-		}
+	if p.syncs = nil; base.Syncs {
+		p.syncs = l.task.Syncs
 	}
-	if p.base == "" {
+	if p.base, p.onto = base.Commit, base.Follows; p.base == "" {
 		return p.hasNoTarget()
 	}
-	if p.empty, err = gitbranch.Has(ctx, p.worktree, p.base, p.tip); err != nil || !p.empty {
+	if p.empty, err = repo.IsPartOf(ctx, p.tip, p.base); err != nil || !p.empty {
 		return err
 	}
 	// The target has the last commit of the worktree: because nothing was changed,
@@ -557,133 +537,62 @@ func (l *landing) findBase(ctx context.Context, p *share) error {
 	return nil
 }
 
-// baseOf returns the commit that work is put on, or "" when the branch does not
-// exist. Commits that only this computer has are pushed along with the work. When
-// the remote has others, a person decides.
-func baseOf(ctx context.Context, folder string, at place.Target, way shipchoice.Land) (string, error) {
-	switch {
-	case way.ByPull(): // the host merges into its own branch, whatever is here
-		return at.Remote, nil
-	case way == shipchoice.LandHere || at.Remote == "":
-		return at.Here, nil
-	case at.Here == "":
-		return at.Remote, nil
+// apart returns the question for a person when both sides of a branch have commits that the other one
+// does not have.
+func apart(folder string, base place.Base) error {
+	if base.Ahead == 0 {
+		return nil
 	}
-	here, remote, err := gitbranch.Apart(ctx, folder, at.Here, at.Remote)
-	switch {
-	case err != nil:
-		return "", err
-	case here > 0 && remote > 0:
-		return "", &standstill{&Question{Folder: folder, Branch: at.Branch, Here: here, Remote: remote, at: at}}
-	case here > 0:
-		return at.Here, nil
-	default:
-		return at.Remote, nil
-	}
+	return &standstill{&Question{Folder: folder, Branch: base.Branch, Here: base.Ahead, Remote: base.Behind, at: base.Target}}
 }
 
 // putOnBase puts the work of a share on the base that was found for it.
 func (l *landing) putOnBase(ctx context.Context, task *store.Task, p *share) error {
-	if p.plain {
-		return l.compareCopy(ctx, p)
-	}
 	if p.empty || p.published {
 		return nil
 	}
-	if err := l.r.place.Copy(p.folder, p.worktree).ReturnTo(ctx, task.BranchName); err != nil {
+	copied := l.r.place.Copy(p.folder, p.worktree)
+	if err := copied.ReturnTo(ctx, task.BranchName); err != nil {
 		return l.sentBack(err, p, task.BranchName)
 	}
+	onto := place.Onto{Commit: p.base, Branch: p.target, Head: p.pull.Head, Merged: p.pull.Merged}
+	if p.syncs != nil { // all that this computer has is the work, wherever the copy was begun
+		onto.Branch, onto.All = p.syncs.Remote(), true
+	}
+	if p.way.ByPull() {
+		onto.Published = p.branchThere()
+	}
 	there := l.onto(ctx, l.r.place, task, p.folder, p.base)
-	if err := l.r.build(ctx, p, p.way); err != nil {
-		return err
+	var err error
+	if p.changes, err = copied.Fit(ctx, onto); err != nil {
+		return l.doesNotFit(p, err)
 	}
 	there()
-	if err := l.finishMessages(ctx, task, p); err != nil {
+	messages, err := copied.Messages(ctx, p.base, onto.Published)
+	if err != nil {
 		return err
 	}
-	if head, err := p.copy().Head(ctx); err != nil || head == p.tip { // the folder has it already
-		return err
-	}
-	var err error
-	p.tip, err = l.r.place.Copy(p.folder, p.worktree).Deliver(ctx)
+	finish(messages, l.closes(ctx, task, p), l.keeps(ctx, task, p))
+	p.tip, err = copied.Reword(ctx, p.base, onto.Published, messages)
 	return err
 }
 
-// build puts the commits of a share on its base, in one line unless others can have
-// them already.
-func (r *Runner) build(ctx context.Context, p *share, way shipchoice.Land) error {
-	if err := r.goOn(ctx, p); err != nil {
+// conflictOf tells the agent of a task that its work does not fit any more. Any other error stays as it
+// is.
+func (r *Runner) conflictOf(p *share, err error) error {
+	c, ok := errors.AsType[*place.Conflict](err)
+	if !ok {
 		return err
-	}
-	if way.ByPull() {
-		published, err := gitref.Tip(ctx, p.folder, gitbranch.Remote(p.branchThere()))
-		if err != nil {
-			return err
-		}
-		if published != "" {
-			return r.grow(ctx, p, published)
-		}
-	}
-	return r.rebase(ctx, p)
-}
-
-func (r *Runner) rebase(ctx context.Context, p *share) error {
-	start, err := workcopy.Start(ctx, p.worktree)
-	if err != nil {
-		return err
-	}
-	onto := p.target
-	if p.syncs != nil { // all that this computer has is the work, wherever the copy was begun
-		start, onto = "", p.syncs.Remote()
-	}
-	from, err := computer.BeginningOf(ctx, p.worktree, start, []string{p.base})
-	if err != nil {
-		return err
-	}
-	err = gitbranch.Rebase(ctx, p.worktree, p.base, from)
-	if conflict, ok := errors.AsType[*gitbranch.Conflict](err); ok {
-		return r.conflictMessage(ctx, p, incoming{branch: onto, commit: p.base, from: from}, conflict.Files)
-	}
-	if err != nil || start == p.base {
-		return err
-	}
-	return p.copy().Rebased(ctx, p.base)
-}
-
-// incoming is a commit that work does not fit on.
-type incoming struct {
-	branch, commit string
-	from           string // where the work begins; empty when it is to be merged
-	merges         bool   // it has to be merged, because others can have the branch of the task
-}
-
-// conflictMessage tells the agent of a task that its work does not fit any more.
-func (r *Runner) conflictMessage(ctx context.Context, p *share, with incoming, files []string) error {
-	fork, err := gitbranch.Fork(ctx, p.worktree, "HEAD", with.commit)
-	if err != nil {
-		return err
-	}
-	came, err := gitbranch.Subjects(ctx, p.worktree, fork, with.commit, 20)
-	if err != nil {
-		return err
-	}
-	work, err := gitref.Tip(ctx, p.worktree, "HEAD")
-	if err != nil {
-		return err
-	}
-	from := with.from
-	if from == fork {
-		from = "" // git finds it by itself
 	}
 	return &toAgent{
 		From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutConflict,
 		Text: r.promptsMgr.ConflictResolution(prompts.ConflictData{
-			ContainerPath: p.worktree, DefaultBranch: with.branch, Commit: with.commit, From: from, Merge: with.merges, Files: files, CameIn: came,
+			ContainerPath: p.worktree, DefaultBranch: c.Branch, Commit: c.With, From: c.From, Merge: c.Merge, Files: c.Files, CameIn: c.Came,
 		}),
-		note:   fmt.Sprintf("The work conflicts with %s of %s in %s.", with.branch, p.name(), few(files)),
-		detail: strings.Join(files, "\n"),
+		note:   fmt.Sprintf("The work conflicts with %s of %s in %s.", c.Branch, p.name(), few(c.Files)),
+		detail: strings.Join(c.Files, "\n"),
 
-		conflict: &store.LandingConflict{Folder: p.folder, Work: work, With: with.commit, Files: files},
+		conflict: &store.LandingConflict{Folder: p.folder, Work: c.Work, With: c.With, Files: c.Files},
 	}
 }
 
@@ -706,37 +615,16 @@ func first(names []string) string {
 	return fmt.Sprintf("%s and %d more", strings.Join(names[:most], ", "), len(names)-most)
 }
 
-// compareCopy finds what a plain folder does not have yet. It has no history that
-// would keep what a person changed there, so their agent brings the two together
-// and they see the result before it is written over their files.
-func (l *landing) compareCopy(ctx context.Context, p *share) error {
-	var err error
-	if p.tip, err = gitref.Tip(ctx, p.worktree, "HEAD"); err != nil {
-		return err
-	}
-	if p.changes, err = foldercopy.Compare(p.worktree, p.folder); err != nil {
-		return err
-	}
-	if len(p.changes.Clash) == 0 {
-		return nil
-	}
-	return p.clash(p.folder, fmt.Sprintf("Files in %s were also changed by someone else: %s. The agent merges both. Check the result, then %s.", p.name(), few(p.changes.Clash), l.mergeAgain()))
-}
-
 // clash has the agent of a task bring the work in the copy of a folder without git together with
 // what somebody has changed at the place that is named. note is for the person.
-func (p *share) clash(where, note string) error {
-	theirs, err := p.changes.TakeTheirs()
-	if err != nil {
-		return err
-	}
+func (p *share) clash(clash *place.Clash, where, note string) error {
 	var list strings.Builder
-	for _, t := range theirs {
+	for _, t := range clash.Theirs {
 		at := "`" + t.At + "`"
 		if t.At == "" {
 			at = "removed"
 		}
-		fmt.Fprintf(&list, "- `%s`: %s\n", t.Path, at)
+		fmt.Fprintf(&list, "- `%s`: %s\n", t.File, at)
 	}
 	return &toAgent{
 		From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutConflict,
@@ -747,12 +635,22 @@ func (p *share) clash(where, note string) error {
 	}
 }
 
+// doesNotFit gives a share back to its agent when its work does not fit any more. The files of a plain
+// folder have no history that would keep what a person has changed there, so the person sees the result
+// before it is written over theirs.
+func (l *landing) doesNotFit(p *share, err error) error {
+	if clash, ok := errors.AsType[*place.Clash](err); ok {
+		return p.clash(clash, p.folder, fmt.Sprintf("Files in %s were also changed by someone else: %s. The agent merges both. Check the result, then %s.", p.name(), few(clash.Files()), l.mergeAgain()))
+	}
+	return l.r.conflictOf(p, err)
+}
+
 // runHook runs a hook on exactly what will be published.
 func (l *landing) runHook(ctx context.Context, p *share, hook hooks.Hook) error {
 	base := p.base
 	if p.plain {
 		var err error
-		if base, err = foldercopy.FirstCommit(ctx, p.worktree); err != nil {
+		if base, err = l.r.place.Work(l.task).Begins(ctx, p.folder); err != nil {
 			return err
 		}
 	}
@@ -836,10 +734,12 @@ func lastPart(text string, limit int) string {
 func (l *landing) canPublish(shares []*share) error {
 	var blocked []error
 	for _, p := range shares {
-		if p.plain || p.empty || p.merged || p.way != shipchoice.LandHere {
+		if p.empty || p.merged || p.way != shipchoice.LandHere {
 			continue
 		}
-		err := l.inTheWay(p, gitbranch.CanForward(l.ctx, p.folder, p.target, p.tip))
+		home := p.home()
+		home.Instead = ""
+		err := l.inTheWay(p, l.r.place.Copy(p.folder, p.worktree).CanLand(l.ctx, home))
 		if _, isBlocked := errors.AsType[*toPerson](err); isBlocked {
 			blocked = append(blocked, err)
 		} else if err != nil {
@@ -886,13 +786,13 @@ func (l *landing) push(ctx context.Context, p *share) error {
 
 // send pushes the work of a share to a branch of the remote.
 func (l *landing) send(ctx context.Context, p *share, onto string) error {
-	err := gitremote.Push(ctx, p.folder, p.tip+":refs/heads/"+onto)
-	refused, isRefusal := errors.AsType[*gitremote.Refused](err)
+	err := l.r.place.Repository(p.folder).Publish(ctx, p.tip, onto)
+	refused, isRefusal := errors.AsType[*place.Refused](err)
 	switch {
 	case err == nil:
 		return nil
 	case isRefusal && refused.Moved:
-		return errMoved
+		return place.ErrMoved
 	case isRefusal:
 		text := fmt.Sprintf("The remote of %s rejected the push to %s.", p.name(), onto)
 		if _, known := l.r.repoOnHost(p.folder); known && onto == p.target {
@@ -911,13 +811,8 @@ func (l *landing) moveHere(ctx context.Context, p *share) error {
 	got := store.LandedCommits{Base: p.base, Tip: p.tip}
 	switch {
 	case p.plain:
-		var err error
-		if got.Diff, err = copyDiff(ctx, p.worktree); err != nil {
-			return err
-		}
-		if err := p.changes.Apply(); errors.Is(err, foldercopy.ErrChanged) {
-			return errMoved
-		} else if err != nil {
+		got.Diff = p.changes.Diff // the copy is gone afterwards, and with it the way to ask
+		if err := l.moveTarget(ctx, p); err != nil {
 			return err
 		}
 		l.note(fmt.Sprintf("The changes are in %s.", p.name()))
@@ -955,11 +850,12 @@ func (l *landing) leavePull(p *share) {
 // followMerge is follow for a pull request, which somebody can have merged into
 // another branch.
 func (l *landing) followMerge(ctx context.Context, p *share) error {
-	at, err := computer.TipsAt(ctx, p.folder, p.target, p.onto)
+	repo := l.r.place.Repository(p.folder)
+	at, err := repo.Target(ctx, p.target)
 	if err != nil || at.Remote == "" {
 		return err
 	}
-	if has, err := gitbranch.Has(ctx, p.folder, at.Remote, p.tip); err != nil || !has {
+	if has, err := repo.IsPartOf(ctx, p.tip, at.Remote); err != nil || !has {
 		return err
 	}
 	l.follow(ctx, p)
@@ -969,16 +865,16 @@ func (l *landing) followMerge(ctx context.Context, p *share) error {
 // follow moves the branch of this computer to what was published. The work is
 // safe by now, so what keeps the branch where it is does not hold up the task.
 func (l *landing) follow(ctx context.Context, p *share) {
-	if here, err := gitref.Tip(ctx, p.folder, gitbranch.Local(p.target)); err == nil && here == "" {
+	if at, err := l.r.place.Repository(p.folder).Target(ctx, p.target); err == nil && at.Here == "" {
 		return // the person has no such branch
 	}
 	err := l.moveTarget(ctx, p)
-	blocked, isBlocked := errors.AsType[*gitbranch.InTheWay](err)
+	blocked, isBlocked := errors.AsType[*place.InTheWay](err)
 	switch {
 	case err == nil:
 	case isBlocked:
 		l.note(fmt.Sprintf("%s in %s was not updated because of %s.", p.target, p.name(), whatIsInTheWay(blocked)))
-	case errors.Is(err, gitbranch.ErrMoved):
+	case errors.Is(err, place.ErrMoved):
 		l.note(fmt.Sprintf("%s in %s has new commits and was not updated.", p.target, p.name()))
 	default:
 		l.note(fmt.Sprintf("%s in %s was not updated: %v", p.target, p.name(), err))
@@ -987,24 +883,16 @@ func (l *landing) follow(ctx context.Context, p *share) {
 
 // moveTarget has the target on this computer go to the work of a share.
 func (l *landing) moveTarget(ctx context.Context, p *share) error {
+	return l.r.place.Copy(p.folder, p.worktree).Land(ctx, p.home())
+}
+
+// home is where the work of a share goes on this computer.
+func (p *share) home() place.Home {
+	home := place.Home{Branch: p.target, Commit: p.tip, Files: p.changes.Files}
 	if p.syncs != nil {
-		return gitbranch.Replace(ctx, p.folder, p.target, p.syncs.Commit, p.tip, l.r.tmpDir)
+		home.Instead = p.syncs.Commit
 	}
-	return gitbranch.Forward(ctx, p.folder, p.target, p.tip)
+	return home
 }
 
 func short(commit string) string { return commit[:min(8, len(commit))] }
-
-// copyDiff returns what the work has changed in the copy of a folder. The copy is
-// gone afterwards, and with it the way to ask.
-func copyDiff(ctx context.Context, copied string) (string, error) {
-	first, err := foldercopy.FirstCommit(ctx, copied)
-	if err != nil {
-		return "", err
-	}
-	out, err := cmdexec.Git(copied, gitpatch.Args("diff", first, "HEAD", "--")...).WithContext(ctx).OutputBytes()
-	if err != nil {
-		return "", fmt.Errorf("read what has changed in %s: %w", copied, err)
-	}
-	return string(out), nil
-}

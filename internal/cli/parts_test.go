@@ -161,18 +161,8 @@ func theCoreSignsNobodyIn(t *testing.T, all map[string][]string) {
 	}
 }
 
-// besidePlaces are the packages that decide and still do something to the code of a person, or
-// start an agent or a command of a project, without asking a place. Each says how. What moves behind
-// internal/place leaves the list, and nothing is added to it, see specs/shared/places.md.
-var besidePlaces = map[string][]string{
-	"runner": {
-		"cmdexec", "pkg/gitbranch", "pkg/gitcommit", "pkg/gitfolder",
-		"pkg/gitref", "pkg/gitremote", "place/computer", "workcopy",
-	},
-}
-
-// The core decides, and a place has the code. So neither the core nor what answers a request runs
-// git or a program itself, and what else does is known.
+// Whoever decides asks a place for the code of a person, for an agent and for the commands of a
+// project, see specs/shared/places.md. So only what is below that border runs git or a program.
 func theCodeIsReachedThroughAPlace(t *testing.T, all map[string][]string) {
 	const inside = module + "internal/"
 	// gitpatch reads and writes the text of a change as well, which needs no repository.
@@ -200,14 +190,9 @@ func theCodeIsReachedThroughAPlace(t *testing.T, all map[string][]string) {
 				does = append(does, how)
 			}
 		}
-		slices.Sort(does)
-		if want := besidePlaces[name]; !slices.Equal(does, want) {
-			t.Errorf("%s reaches the code with %q, and the list has %q: ask internal/place, or take out of the list what is gone", name, does, want)
-		}
-	}
-	for name := range besidePlaces {
-		if _, exists := all[inside+name]; !exists {
-			t.Errorf("there is no package %s any more; take it out of the list", name)
+		if len(does) > 0 {
+			slices.Sort(does)
+			t.Errorf("%s reaches the code with %q: ask internal/place", name, does)
 		}
 	}
 	for _, pkg := range []string{core, api, inside + "agentsession", inside + "hookfile", inside + "hooks", inside + "spec", inside + "specplace"} {

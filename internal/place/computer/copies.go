@@ -212,7 +212,7 @@ func (c workingCopy) adopt(ctx context.Context, of place.Origin) error {
 			return err
 		}
 	}
-	tips, err := TipsOf(ctx, folder, target)
+	tips, err := repository(folder).Target(ctx, target)
 	if err != nil {
 		return err
 	}
