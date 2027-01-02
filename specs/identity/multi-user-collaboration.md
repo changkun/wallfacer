@@ -19,7 +19,7 @@ affects:
   - docs/guide/
 effort: xlarge
 created: 2026-04-18
-updated: 2026-12-25
+updated: 2027-01-02
 author: changkun
 dispatched_task_id: null
 ---
@@ -32,8 +32,9 @@ dispatched_task_id: null
 >
 > - **The tenant model.** The design assumes one hosted instance per
 >   organization, provisioned and hibernated by an infrastructure layer. No such
->   layer exists, and one instance serves several contexts: a signed-in instance
->   scopes workspaces and tasks to the active personal account or organization.
+>   layer exists, and one instance holds the workspaces of several organizations.
+>   A workspace names the one that it belongs to (`Workspace.Organization`), and a
+>   sign-in hides no workspace and no task.
 >   The hosted board, if it ships, is one board for every principal
 >   ([cloud-infrastructure](../cloud/cloud-infrastructure.md)).
 > - **Authorization by scope.** The design grants permissions by scopes in the
@@ -57,7 +58,12 @@ dispatched_task_id: null
 
 ## Problem
 
-Wallfacer records who did something and does little with it. The store has `Task.CreatedBy` / `Task.OrgID` and `TaskEvent.ActorSub` / `TaskEvent.ActorType`, and handlers stamp the actor at the request boundary (see "Data Model" for what exists and what is missing). What is missing is the collaboration on top of those fields: presence, role gates, the audit log, optimistic concurrency, and attribution in the console. One person's action (creating a task, dragging it to *In Progress*, submitting feedback, switching automation on, changing the Anthropic API key) looks like any other's.
+Wallfacer records who did something and does little with it. The store has `Task.CreatedBy` and
+`TaskEvent.ActorSub` / `TaskEvent.ActorType`, and handlers stamp the actor at the request boundary
+(see "Data Model" for what exists and what is missing). What is missing is the collaboration on top
+of those fields: presence, role gates, the audit log, optimistic concurrency, and attribution in the
+console. One person's action (creating a task, dragging it to *In Progress*, submitting feedback,
+switching automation on, changing the Anthropic API key) looks like any other's.
 
 For a team that shares a board this means:
 
@@ -85,7 +91,8 @@ A tenant is one **organization** (a team), and one wallfacer instance serves one
 | Collaboration within a tenant | **Yes (primary goal)** |
 | Cross-tenant access | Forbidden (infrastructure layer) |
 
-One instance per tenant keeps the process simple: no store has to be keyed by a tenant id. The org-scoped read filter exists: `store.TasksForPrincipal` (internal/store/principal.go) filters tasks by `OrgID` for org callers and by `CreatedBy` for personal callers, with legacy (no-owner) tasks treated as deployment-shared.
+One instance per tenant keeps the process simple: no store has to be keyed by a tenant id. The store
+has no read filter by person or organization: whoever may use an instance sees all its tasks.
 
 The spec covers these deployment modes:
 
@@ -116,8 +123,8 @@ The actor that lands on a stored mutation is two flat fields, not a nested struc
 | Concept | Source | Field(s) | Example |
 |---|---|---|---|
 | Principal sub | `Identity.Sub` | `Task.CreatedBy`, `TaskEvent.ActorSub` | `u_01J8B…` |
-| Org | `Identity.OrgID` | `Task.OrgID` | `org_01J…` |
-| Actor type | `Identity.PrincipalType` / context | `TaskEvent.ActorType` | `"user"`, `"service"`, `""` |
+| Org | The choice of the person for a workspace | `Workspace.Organization` | `latere:org_01J…` |
+| Actor type | `Identity.Service` / context | `TaskEvent.ActorType` | `"user"`, `"service"`, `""` |
 | Service actor (future) | Constant sentinel | per-loop `ActorSub` | `service:autoimplement`, `service:auto-retry`, `service:title-gen` |
 
 The `store.ActorType` values are `ActorUser` (`"user"`) and `ActorService` (`"service"`); empty means an anonymous request, one with the server's API key only, or the runner. The planned "service actor" namespace (`service:<name>` sentinel **subs** for distinguishing automation loops) is a different thing from the `ActorService` **type** (which means "service-account JWT"). Reconciling the two is called out in Open Questions; it is not built.
@@ -133,7 +140,7 @@ The minimum viable permission set wallfacer recognizes:
 | Role (scope group) | Within wallfacer |
 |---|---|
 | `admin` | All editor permissions + settings, env, API keys, executor routing, autoimplement toggles, instruction templates, member removal (via auth service), task force-delete, audit log access |
-| `editor` | Create/update/cancel/feedback/delete-own tasks; edit specs; edit instructions; write in chats; dispatch specs |
+| `editor` | Create/update/cancel/feedback/delete-own tasks; edit specs; write in chats; dispatch specs |
 | `viewer` | Read-only: board, task events, diffs, oversight, usage, chat history, spec tree |
 
 Callers with no recognized scope default to `viewer`. The `platform_admin` role overrides all per-scope checks (used for latere.ai operations, not for regular members).
@@ -154,9 +161,8 @@ The canonical shape is two flat fields per record (`...Sub string` for the princ
 
 | Store record | File | Fields | Status | Meaning |
 |---|---|---|---|---|
-| `Task` | `internal/store/models.go` | `CreatedBy string`, `OrgID string` | **DONE** | Task creator (`Sub`) and owning org |
+| `Task` | `internal/store/models.go` | `CreatedBy string` | **DONE** | Task creator (`Sub`) |
 | `TaskEvent` | `internal/store/models.go` | `ActorSub string`, `ActorType string` | **DONE** | Who caused this event, critical for the timeline |
-| `Principal` + visibility filter | `internal/store/principal.go` | `Principal{Sub, OrgID}`, `TasksForPrincipal`, `Principal.Sees` | **DONE** | Org / personal / legacy read scoping |
 | Actor context carrier | `internal/store/actor.go` | `ActorType`, `WithActorPrincipal` | **DONE** | Stamps the actor onto writes made for a request |
 | `Task` | `internal/store/models.go` | `UpdatedBy string` | pending | Last mutator (distinct from creator) |
 | `Tombstone` | `internal/store/models.go` | `DeletedBy string` | pending | Who soft-deleted (Tombstone today carries only `DeletedAt`/`Reason`) |
@@ -180,12 +186,14 @@ Audit log (`data/.audit/`) is a new directory with one append-only file per day 
 
 Older per-task files lack the actor fields:
 
-1. `CreatedBy` is empty on them, and `Principal.Sees` treats an empty-`CreatedBy`, empty-`OrgID` task as deployment-shared (visible to any signed-in user and to local mode), preserving single-user-upgrades-to-cloud history. **DONE.**
-2. `OrgID` stays empty (local mode) until the workspace is migrated into an org on the cloud. **DONE.**
-3. `TaskEvent` entries without `ActorSub`/`ActorType` should render as `"unknown"` in the UI with a muted chip (UI pending).
-4. Audit log files only exist from the upgrade date forward (pending).
+1. `CreatedBy` is empty on them. They are visible to whoever may use the instance, as every task is,
+   which preserves single-user-upgrades-to-cloud history. **DONE.**
+2. `TaskEvent` entries without `ActorSub`/`ActorType` should render as `"unknown"` in the UI with a
+   muted chip (UI pending).
+3. Audit log files only exist from the upgrade date forward (pending).
 
-The migration is non-destructive: files are rewritten atomically (temp + rename) only when the task is next mutated, as `internal/store/migrate.go` does for other fields.
+The migration is non-destructive: `internal/migrate` converts the files of an earlier version once,
+at the first start of the new version, and fills in no actor.
 
 ### Workspace key
 
@@ -278,7 +286,10 @@ A thread is one chat with its history. Threads (internal/agentsession/sessions.g
 - **`private`** (default): only the thread creator can see, read, send, or dispatch from this thread. Peer members see nothing.
 - **`shared`**: any org member with `editor` or `admin` can read and send in the thread. Viewers can read but not send.
 
-The list of chats (`frontend/src/chat/ChatList.vue`) gains a lock icon for `private` threads. Thread creation UI offers the two options; default is `private` (least surprising). Switching a thread from `private` to `shared` requires admin, because the decision to expose prior chat turns to peers is non-trivial and the creator may not have anticipated it.
+The list of chats (`frontend/src/chat/ChatHistory.vue`) gains a lock icon for `private` threads.
+Thread creation UI offers the two options; default is `private` (least surprising). Switching a
+thread from `private` to `shared` requires admin, because the decision to expose prior chat turns to
+peers is non-trivial and the creator may not have anticipated it.
 
 ### Per-thread exec isolation
 
@@ -310,21 +321,10 @@ Legend: `A` = admin, `E` = editor, `V` = viewer. `self` means the actor can only
 | `POST …/tasks/{id}/done` | - | ✓ | ✓ | Mark done |
 | `POST …/tasks/{id}/resume` | - | ✓ | ✓ | Resume failed |
 | `POST …/tasks/{id}/sync` | - | ✓ | ✓ | Rebase worktrees |
-| `POST …/tasks/{id}/test` | - | ✓ | ✓ | Test verification |
 | `POST …/tasks/unarchive` | - | ✓ | ✓ | Unarchive several |
 | `POST …/tasks/archive-done` | - | - | ✓ | Bulk, admin only |
 | `DELETE …/tasks/{id}` | - | `self` | ✓ | Editors delete own tasks; admin deletes any |
 | `PATCH …/tasks/{id}` with `deleted: false` | - | `self` | ✓ | Restore own; admin restores any |
-
-### Ideation
-
-In the code: these routes do not exist, because the agent that proposed ideas was removed.
-
-| Endpoint | V | E | A | Notes |
-|---|:-:|:-:|:-:|---|
-| `GET /api/ideate` | ✓ | ✓ | ✓ | Ideation status |
-| `POST /api/ideate` | - | - | ✓ | Ideation creates tasks on behalf of the org, admin only |
-| `DELETE /api/ideate` | - | - | ✓ | Cancel ideation |
 
 ### Chats / Specs
 
@@ -338,14 +338,12 @@ In the code: these routes do not exist, because the agent that proposed ideas wa
 | `POST …/agent/sessions` | - | ✓ | ✓ | |
 | `PATCH …/agent/sessions/{id}`, renaming or archiving | - | `self` | ✓ | Own threads |
 | `PATCH …/agent/sessions/{id}`, activating | ✓ | ✓ | ✓ | UI preference, per-user, not a mutation of shared state |
-| `POST …/agent` (start) | - | ✓ | ✓ | |
-| `DELETE …/agent` (stop) | - | - | ✓ | Shared resource; admin only |
 
 ### File Explorer / Terminal
 
 | Endpoint | V | E | A | Notes |
 |---|:-:|:-:|:-:|---|
-| `GET /api/explorer/*` | ✓ | ✓ | ✓ | |
+| `GET …/explorer/*` | ✓ | ✓ | ✓ | |
 | `PUT …/explorer/file` | - | ✓ | ✓ | |
 | `GET …/terminal/ws` | - | - | ✓ | **Admin only**, terminal gives shell access to the wallfacer server pod |
 
@@ -359,11 +357,8 @@ In the code: these routes do not exist, because the agent that proposed ideas wa
 | `PUT /api/env` | - | - | ✓ | |
 | `POST /api/env/test` | - | - | ✓ | |
 | `GET /api/system-prompts`, `PUT/DELETE /api/system-prompts/{name}` | ✓/-/- | ✓/-/- | ✓ | Read is safe; writes change behavior for everyone |
-| `GET /api/instructions` | ✓ | ✓ | ✓ | |
-| `PUT /api/instructions` | - | ✓ | ✓ | Shared `AGENTS.md`, editor allowed; event-sourced so reversible |
-| `POST /api/instructions/reinit` | - | - | ✓ | Destructive regenerate, admin only |
 
-In the code: the three routes of `/api/instructions` do not exist. `AGENTS.md` is edited as a file.
+`AGENTS.md` is edited as a file, with `PUT …/explorer/file`.
 
 ### Workspaces
 
@@ -387,17 +382,19 @@ In the code: the three routes of `/api/instructions` do not exist. `AGENTS.md` i
 
 | Endpoint | V | E | A | Notes |
 |---|:-:|:-:|:-:|---|
-| `POST /api/auth/{provider}/*` (executor-creds OAuth) | - | - | ✓ | These write tokens into the org-shared env |
+| `POST /api/auth/{account}/*` (executor-creds OAuth) | - | - | ✓ | These write tokens into the org-shared env |
 | `GET /api/debug/*` | - | - | ✓ | Server internals |
 | `GET …/stats` | ✓ | ✓ | ✓ | Usage transparency |
 
 ### New endpoints this spec adds
 
-The current-user lookup with the organizations of the caller (`GET /api/me`) and org switching (`POST /api/me/switch-org`) exist. The additions:
+The current-user lookup exists: `GET /api/me` at `wallfacer run`, and `GET /api/me/profile` with the
+organizations of the caller at `wallfacer web`, where `PUT /api/me/organization` stores the
+organization that the caller has open. The additions:
 
 | Endpoint | V | E | A | Purpose |
 |---|:-:|:-:|:-:|---|
-| `GET /api/org/members` | ✓ | ✓ | ✓ | Members of the current org (fetched from auth service, cached). Distinct from `GET /api/me` (which lists the *orgs* a caller belongs to); this lists the *members* of one org |
+| `GET /api/org/members` | ✓ | ✓ | ✓ | Members of the current org (fetched from auth service, cached). Distinct from `GET /api/me/profile` (which lists the *orgs* a caller belongs to); this lists the *members* of one org |
 | `POST /api/presence/focus` | ✓ | ✓ | ✓ | Update focus hint |
 | `GET /api/audit` | - | - | ✓ | Query audit log (filter by actor, action, date) |
 | `GET /api/audit/stream` | - | - | ✓ | SSE live audit tail |
@@ -452,10 +449,9 @@ Append-only, admin-read. Covers every write the RBAC matrix labels as admin-only
 5. `git.checkout` / `git.rebase-on-main` - branch-level mutation. Payload: actor, workspace, from/to.
 6. `task.delete.admin` - admin force-deleted another user's task. Payload: actor, task, original-creator.
 7. `thread.visibility-change` - private → shared or vice versa. Payload: actor, thread, old, new.
-8. `instructions.reinit` - workspace instructions regenerated. In the code: nothing regenerates them.
-9. `system-prompt.override-write` / `system-prompt.override-delete`.
-10. `apikey.rotate` / `apikey.reveal` - sensitive env surface access.
-11. `automation.toggle` - autoimplement / auto-retry / auto-submit / auto-sync flipped.
+8. `system-prompt.override-write` / `system-prompt.override-delete`.
+9. `apikey.rotate` / `apikey.reveal` - sensitive env surface access.
+10. `automation.toggle` - autoimplement / auto-retry / auto-submit / auto-sync flipped.
 
 ### Storage
 
@@ -477,7 +473,8 @@ All UI work lives under `frontend/src/`. Pending.
 
 ### Header (`frontend/src/shell/Topbar.vue`)
 
-- The account menu of the logged-in user exists, in the rail (`frontend/src/shell/AccountControl.vue`): name, email, a role badge, the organizations, sign-out.
+- The account menu of the logged-in user exists, in the rail (`frontend/src/shell/AccountMenu.vue`):
+  name, email, sign-out. A role badge and the organizations are pending there.
 - Avatar stack for other present members in the bar over every page. Hover reveals name + what card / thread they have focused.
 
 ### Task card (`frontend/src/board/TaskCard.vue`)
@@ -490,7 +487,7 @@ All UI work lives under `frontend/src/`. Pending.
 
 Every event line prefixed with the actor (from `TaskEvent.ActorSub` / `ActorType`). Service actors rendered with a small gear icon; legacy events with empty actor render as a muted *"(unknown)"* chip.
 
-### Chat (`frontend/src/chat/ConversationView.vue`, `ChatList.vue`)
+### Chat (`frontend/src/chat/ConversationView.vue`, `ChatHistory.vue`)
 
 - Each message row shows the author's avatar + name on the left; agent messages keep their existing agent-icon styling.
 - List of chats: lock icon for private threads, globe icon for shared.
@@ -531,11 +528,14 @@ WebSocket is **not** introduced by this spec. The existing SSE + POST pattern is
 
 ## Security Considerations
 
-- **JWT validation is the single choke point.** If the auth middleware (internal/auth/middleware.go) fails open, RBAC collapses. Tests must include a "JWT validation failure → 401" case on every mutating route.
+- **JWT validation is the single choke point.** If the auth middleware (internal/auth/latere) fails
+  open, RBAC collapses. Tests must include a "JWT validation failure → 401" case on every mutating
+  route.
 - **Service-actor injection.** The `service:<name>` sub must never be accepted from the wire. A defense-in-depth check at the request boundary rejects any request whose resolved principal sub matches `^service:`. Only the automation loops, invoking store methods directly via `WithActorPrincipal`, can attach a service actor.
 - **Private threads.** The creator's `Sub` is part of the thread file path's permission check. A bug here leaks another member's chat. A dedicated test harness validates cross-member access returns 404 (not 403, we don't confirm existence).
 - **Audit log tamper resistance.** The NDJSON files are append-only from the app's perspective, but the filesystem allows rewrites. For latere.ai cloud, the audit files are uploaded to the cold tier with object-lock / versioning enabled (out of scope for this spec, delegated to the cloud filesystem layer).
-- **Cross-org data leak.** Not a concern of this spec. The instance-per-org invariant is the firewall; the in-process `TasksForPrincipal` filter is the second line of defense for shared-instance reads.
+- **Cross-org data leak.** Not a concern of this spec. The instance-per-org invariant is the only
+  firewall: inside an instance, no read is filtered by person or organization.
 
 ---
 
@@ -561,8 +561,13 @@ Explicitly out of scope, to keep the spec bounded:
 Sequenced to deliver value at each step and avoid a year-long landing. Each step is a dispatchable child spec once this one is validated.
 
 1. **Identity plumbing through the server** - actor context carrier (`store.WithActorPrincipal`), `auth.PrincipalFromContext`, JWT/cookie → Identity resolution, anonymous fallback. **DONE** (internal/auth/, internal/store/actor.go).
-2. **Actor fields on store records + migration** - `Task.CreatedBy`/`OrgID`, `TaskEvent.ActorSub`/`ActorType`, `Principal` + `TasksForPrincipal` read filter, legacy-record handling. **DONE** for the high-traffic records (internal/store/models.go, principal.go). Remaining records (`UpdatedBy`, `Tombstone.DeletedBy`, `TaskFeedback.Author`, etc.) are pending.
-3. **Authentication wire-up** - apply auth middleware to routes; keep `WALLFACER_SERVER_API_KEY` as a coexisting fallback. **PARTIAL**: middleware and principal resolution exist, and requests for a workspace the caller cannot see are refused; no route asks for a role.
+2. **Actor fields on store records + migration** - `Task.CreatedBy`,
+   `TaskEvent.ActorSub`/`ActorType`, legacy-record handling. **DONE** for the high-traffic records
+   (internal/store/models.go). Remaining records (`UpdatedBy`, `Tombstone.DeletedBy`,
+   `TaskFeedback.Author`, etc.) are pending.
+3. **Authentication wire-up** - apply auth middleware to routes; keep `WALLFACER_SERVER_API_KEY` as
+   a coexisting fallback. **PARTIAL**: middleware and principal resolution exist; no route asks for
+   a role, and no request is refused because of who may see its workspace.
 4. **RBAC middleware + matrix enforcement** - scope-aware gate wired on every mutating route per the matrix. Table-driven test on every route. **Pending.**
 5. **Service actors on automation loops** - each loop stamps `service:<name>`, reconciled with the `ActorType` values. **Pending.**
 6. **Audit log infrastructure** - backend append, `GET /api/audit`, admin-only UI tab. **Pending.**
@@ -601,7 +606,9 @@ Each child is `large` or smaller and dispatchable as a single agent task once it
 5. Editing the shared `AGENTS.md` concurrently from two admins: one commits, the other gets a merge UI showing both versions.
 6. Toggling autoimplement is admin-only; the audit log has a `config.edit` entry with the admin's actor and the old→new value. Every task promoted by autoimplement carries `service:autoimplement` as its state-change actor in the timeline.
 7. Creating a private thread and sending messages: a peer member's `GET …/agent/messages` for that thread returns 404 (not 403).
-8. Upgrading a pre-multi-user wallfacer installation preserves all existing tasks, which appear with empty (legacy) attribution rendered as *"(unknown)"* on legacy events and `admin`-equivalent behavior until the auth service is configured. (The store-side legacy handling exists in `Principal.Sees`.)
+8. Upgrading a pre-multi-user wallfacer installation preserves all existing tasks, which appear with
+   empty (legacy) attribution rendered as *"(unknown)"* on legacy events and `admin`-equivalent
+   behavior until the auth service is configured.
 9. Audit log endpoint rejects non-admin reads and never leaks token values: fuzz test with every admin-touched endpoint confirms no secret-shaped string appears in any audit entry.
 10. `GET /api/me` returns the caller's principal derived from the JWT/cookie; no local user table is introduced.
 
@@ -613,7 +620,11 @@ Each child is `large` or smaller and dispatchable as a single agent task once it
 2. **Authentication has no spec any more.** It is built, and [Accounts](../../docs/internals/auth-and-identity.md) describes it. Compare this spec with that page before the breakdown.
 3. **Service-actor naming vs `ActorType`.** The spec wants `service:<name>` sentinel **subs** to distinguish automation loops, but `ActorService` (`"service"`) means "service-account JWT", and the loops have no type at all. Reconcile: probably `ActorType "system"` plus a `service:<name>` sub, decided in `service-actors.md`.
 4. **Roles vs scopes.** A token of the platform has roles (`platform_admin`, and `owner`, `admin` or `member` in the organization) and no scopes, and `auth.Identity` keeps only whether the caller is the administrator. The admin/editor/viewer model must be defined as a scope-to-permission mapping in `rbac-matrix.md`; confirm the platform issues scopes granular enough to express the three groups. In the code: it issues none to Wallfacer.
-5. **`/api/org/members` vs `/api/me`.** Org *listing* and switching exist (`/api/me`, `/api/me/switch-org`). This spec's `/api/org/members` (members of one org) is related but distinct; confirm the auth service exposes a members endpoint to proxy, and whether the cached member list can reuse the existing orgs-list plumbing in `stores/auth.ts`.
+5. **`/api/org/members` vs `/api/me`.** Org *listing* and switching exist at `wallfacer web`
+   (`GET /api/me/profile`, `PUT /api/me/organization`). This spec's `/api/org/members` (members of
+   one org) is related but distinct; confirm the auth service exposes a members endpoint to proxy,
+   and whether the cached member list can reuse the existing orgs-list plumbing in
+   `frontend/src/server/profile.ts`.
 6. **Guest / external-reviewer role.** Common ask: invite a non-member to view one task. Deferred; would need per-task ACL in addition to the role system. Noted for follow-up.
 7. **Workspace-group per-member override.** Done by the address of a workspace: every tab shows the one that its address names, and nobody moves somebody else.
 8. **Agent actor identity in multi-user context.** When two users both trigger title generation on different tasks, the agents are indistinguishable from each other. Not a correctness issue but makes the timeline noisy. Considered for agent-side telemetry later.
