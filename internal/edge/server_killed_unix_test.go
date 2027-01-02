@@ -37,7 +37,7 @@ func TestServerProcess_KilledWhileItTestsAKey(t *testing.T) {
 			if err := os.WriteFile(agent, []byte(script), 0o755); err != nil {
 				t.Fatal(err)
 			}
-			settings := "WALLFACER_SERVER_API_KEY=key-1\n" + tc.program + "=" + agent + "\n"
+			settings := "WALLFACER_SERVER_API_KEY=key-1\nWALLFACER_AGENT_NICE=-1\n" + tc.program + "=" + agent + "\n"
 			if err := os.WriteFile(filepath.Join(s.configDir, ".env"), []byte(settings), 0o600); err != nil {
 				t.Fatal(err)
 			}
