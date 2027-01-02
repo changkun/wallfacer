@@ -18,13 +18,6 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// FileExists reports whether path names an existing regular file. A
-// directory at path reports false.
-func FileExists(path string) bool {
-	info, err := os.Stat(path)
-	return err == nil && !info.IsDir()
-}
-
 // Snapshot is an open workspace: what it is, where its data is, and its tasks.
 // It is a copy, except for the store.
 type Snapshot struct {
