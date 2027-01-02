@@ -4,6 +4,8 @@
 package core
 
 import (
+	"errors"
+	"fmt"
 	"io/fs"
 	"path"
 	"path/filepath"
@@ -55,4 +57,16 @@ func (a *App) FilesIn(folder string, limit int) []string {
 		logger.Core.Warn("the list of files is not complete", "folder", folder, "error", err)
 	}
 	return files
+}
+
+// CheckFolder returns why the programs of a task cannot run in its copy of a folder, or nil.
+func (a *App) CheckFolder(path string) error {
+	if path == "" {
+		return errors.New("the task has no copy of it")
+	}
+	info, err := a.place.Files(path).Stat(".")
+	if err == nil && !info.IsDir() {
+		return fmt.Errorf("%s is a file", path)
+	}
+	return err
 }

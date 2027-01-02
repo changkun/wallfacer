@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os"
 	"reflect"
 
 	"github.com/google/uuid"
@@ -131,7 +130,7 @@ func (b *Board) StartPreview(w http.ResponseWriter, r *http.Request) {
 		if task != nil {
 			root = runner.CopyOf(p.Folder, task.WorktreePaths)
 		}
-		if err := isFolder(root); err != nil {
+		if err := b.CheckFolder(root); err != nil {
 			fail(w, r, failPreviewNoCopy, fmt.Errorf("the folder of %s: %w", p.Name, err))
 			return
 		}
@@ -147,17 +146,6 @@ func (b *Board) StartPreview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	reply.JSON(w, http.StatusAccepted, statusAnswer{Status: "starting"})
-}
-
-func isFolder(path string) error {
-	if path == "" {
-		return errors.New("the task has no copy of it")
-	}
-	info, err := os.Stat(path)
-	if err == nil && !info.IsDir() {
-		return fmt.Errorf("%s is a file", path)
-	}
-	return err
 }
 
 // StopPreview ends a preview. The answer comes when nothing of it runs any more.
